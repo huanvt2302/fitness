@@ -1,0 +1,23 @@
+[package]
+name = "fitness-app"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lib]
+name = "fitness_app_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[lints]
+workspace = true
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2.13.1", features = [] }
+fitness-contracts = { path = "../../../crates/contracts" }
+fitness-domain = { path = "../../../crates/domain" }
+fitness-mobile-core = { path = "../../../crates/mobile-core" }
+uuid = "1.30.0"

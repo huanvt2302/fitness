@@ -1,0 +1,1 @@
+{"main":{"identifier":"main","description":"Exactly the commands the interface uses.","local":true,"windows":["main"],"permissions":["core:event:allow-listen","core:event:allow-unlisten","allow-app-status","allow-activity-create","allow-activity-list"]}}
