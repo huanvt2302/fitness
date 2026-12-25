@@ -8,6 +8,7 @@ use crate::activity::{ActivityType, DataSource};
 pub const OVERLAP_THRESHOLD: f64 = 0.5;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ExternalExercise {
     pub external_id: String,
     pub source_package: String,

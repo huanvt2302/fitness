@@ -2,12 +2,24 @@
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "main",
   "description": "Exactly the commands the interface uses.",
-  "windows": ["main"],
+  "windows": [
+    "main"
+  ],
   "permissions": [
     "core:event:allow-listen",
     "core:event:allow-unlisten",
     "allow-app-status",
     "allow-activity-create",
-    "allow-activity-list"
+    "allow-activity-list",
+    "allow-health-status",
+    "allow-health-request-permissions",
+    "allow-health-sync",
+    "allow-run-current",
+    "allow-run-start",
+    "allow-run-pause",
+    "allow-run-resume",
+    "allow-run-finish",
+    "allow-run-recover",
+    "allow-run-watch"
   ]
 }

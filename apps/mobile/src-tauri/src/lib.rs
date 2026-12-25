@@ -1,27 +1,69 @@
 //! Connects the interface and Android to the mobile core. Contains no business rules.
 
+#[cfg(any(target_os = "android", test))]
+mod bridge;
 mod commands;
-mod state;
+mod core;
+mod health_commands;
+mod health_source;
+#[cfg(target_os = "android")]
+mod jni;
+mod run_commands;
+mod spike;
 
-use tauri::Manager;
+use tauri::{Manager, RunEvent};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let result = tauri::Builder::default()
         .setup(|app| {
             let dir = app.path().app_data_dir()?;
-            app.manage(tauri::async_runtime::block_on(state::AppState::open(&dir))?);
+            app.manage(run_commands::Watcher::default());
+            app.manage(tauri::async_runtime::block_on(core::Core::get(&dir))?);
             Ok(())
         })
         .plugin(navigation_guard())
+        .plugin(tauri_plugin_android_platform::init())
         .invoke_handler(tauri::generate_handler![
             commands::app_status,
             commands::activity_create,
-            commands::activity_list
+            commands::activity_list,
+            health_commands::health_status,
+            health_commands::health_request_permissions,
+            health_commands::health_sync,
+            run_commands::run_current,
+            run_commands::run_start,
+            run_commands::run_pause,
+            run_commands::run_resume,
+            run_commands::run_finish,
+            run_commands::run_recover,
+            run_commands::run_watch,
+            spike::spike_reminders
         ])
-        .run(tauri::generate_context!());
-    if let Err(error) = result {
-        panic!("the app could not start: {error}");
+        .build(tauri::generate_context!());
+    match result {
+        Ok(app) => app.run(|app, event| match event {
+            // Tauri ends the process when its last window closes. That would also end an active run,
+            // so Android decides when the process ends.
+            RunEvent::ExitRequested { api, .. } => api.prevent_exit(),
+            #[cfg(target_os = "android")]
+            RunEvent::ActivityRequested { activity_id, .. } => reopen_window(app, activity_id),
+            _ => {
+                let _ = app;
+            }
+        }),
+        Err(error) => panic!("the app could not start: {error}"),
+    }
+}
+
+/// Opens the interface again in a process that a run kept alive.
+#[cfg(target_os = "android")]
+fn reopen_window(app: &tauri::AppHandle, activity_id: i32) {
+    let Some(config) = app.config().app.windows.first() else { return };
+    let window = tauri::WebviewWindowBuilder::from_config(app, config)
+        .and_then(|builder| builder.activity_id(activity_id).build());
+    if let Err(error) = window {
+        eprintln!("the window could not open again: {error}");
     }
 }
 

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-run-recover"
+description = "Enables the run_recover command without any pre-configured scope."
+commands.allow = ["run_recover"]
+
+[[permission]]
+identifier = "deny-run-recover"
+description = "Denies the run_recover command without any pre-configured scope."
+commands.deny = ["run_recover"]

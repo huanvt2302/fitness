@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-run-current"
+description = "Enables the run_current command without any pre-configured scope."
+commands.allow = ["run_current"]
+
+[[permission]]
+identifier = "deny-run-current"
+description = "Denies the run_current command without any pre-configured scope."
+commands.deny = ["run_current"]

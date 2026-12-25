@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-run-pause"
+description = "Enables the run_pause command without any pre-configured scope."
+commands.allow = ["run_pause"]
+
+[[permission]]
+identifier = "deny-run-pause"
+description = "Denies the run_pause command without any pre-configured scope."
+commands.deny = ["run_pause"]

@@ -23,7 +23,7 @@
         "form-action": "'none'",
         "frame-src": "'none'"
       },
-      "capabilities": ["main"]
+      "capabilities": ["main", "spike"]
     }
   },
   "bundle": {

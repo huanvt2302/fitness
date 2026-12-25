@@ -38,6 +38,7 @@ export type ActiveRun = { sessionId: string, state: RunState, startedAtMs: numbe
  * `null` until there is a usable signal.
  */
 distanceM: number | null, paceSPerKm: number | null, hasSignal: boolean, gapMs: number, savedPoints: number, };
+export type RunStartRequest = { utcOffsetMinutes: number, };
 export type RunRequest = { sessionId: string, };
 export type RecoveryChoice = "RESUME" | "SAVE" | "DISCARD";
 export type RunRecoverRequest = { sessionId: string, choice: RecoveryChoice, };
@@ -50,7 +51,7 @@ export type Commands = {
   health_request_permissions: { request: HealthPermissionRequest; response: HealthStatus };
   health_sync: { request: null; response: SyncResult };
   run_current: { request: null; response: ActiveRun | null };
-  run_start: { request: null; response: ActiveRun };
+  run_start: { request: RunStartRequest; response: ActiveRun };
   run_pause: { request: RunRequest; response: ActiveRun };
   run_resume: { request: RunRequest; response: ActiveRun };
   run_finish: { request: RunRequest; response: ActiveRun };

@@ -1,6 +1,6 @@
-import { invoke } from '@tauri-apps/api/core';
+import { Channel, invoke } from '@tauri-apps/api/core';
 
-import type { Commands, IpcError } from './bindings';
+import type { ActiveRun, Commands, IpcError } from './bindings';
 
 export type * from './bindings';
 
@@ -27,4 +27,10 @@ export async function call<K extends Name>(name: K, ...args: Args<K>): Promise<C
   } catch (error) {
     throw new CommandError(isIpcError(error) ? error : INTERNAL);
   }
+}
+
+/** Calls `update` with the current run, then after every change. Rust replaces an earlier watcher. */
+export async function watchRun(update: (run: ActiveRun | null) => void): Promise<void> {
+  const channel = new Channel<ActiveRun | null>(update);
+  await invoke('run_watch', { channel });
 }

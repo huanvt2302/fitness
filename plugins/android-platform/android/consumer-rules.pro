@@ -1,0 +1,1 @@
+-keep class vn.fluxion.fitnesscircle.platform.CoreBridge { *; }

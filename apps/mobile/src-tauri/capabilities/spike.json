@@ -1,0 +1,11 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "spike",
+  "description": "Phase 0 experiment, removed with task T051.",
+  "windows": [
+    "main"
+  ],
+  "permissions": [
+    "allow-spike-reminders"
+  ]
+}

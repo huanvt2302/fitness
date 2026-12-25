@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-health-sync"
+description = "Enables the health_sync command without any pre-configured scope."
+commands.allow = ["health_sync"]
+
+[[permission]]
+identifier = "deny-health-sync"
+description = "Denies the health_sync command without any pre-configured scope."
+commands.deny = ["health_sync"]

@@ -5,28 +5,28 @@ use fitness_domain::{DataSource, NewActivity};
 use fitness_mobile_core::{Clock, CoreError, SystemClock};
 use tauri::State;
 
-use crate::state::AppState;
+use crate::core::Core;
 
-type Reply<T> = Result<T, IpcError>;
+pub(crate) type Reply<T> = Result<T, IpcError>;
 
-fn failed(error: CoreError) -> IpcError {
+pub(crate) fn failed(error: CoreError) -> IpcError {
     // The log gets the cause. The interface gets a code.
     eprintln!("command failed: {error}");
     error.into()
 }
 
 #[tauri::command]
-pub async fn app_status(state: State<'_, AppState>) -> Reply<AppStatus> {
+pub async fn app_status(core: State<'_, &'static Core>) -> Reply<AppStatus> {
     Ok(AppStatus {
         app_version: env!("CARGO_PKG_VERSION").to_owned(),
-        schema_version: state.storage.schema_version().await.map_err(failed)?,
+        schema_version: core.storage.schema_version().await.map_err(failed)?,
         session: SessionState::SignedOut,
     })
 }
 
 #[tauri::command]
 pub async fn activity_create(
-    state: State<'_, AppState>,
+    core: State<'_, &'static Core>,
     request: CreateActivityRequest,
 ) -> Reply<ActivityDto> {
     let data = NewActivity {
@@ -41,13 +41,13 @@ pub async fn activity_create(
         avg_heart_rate_bpm: None,
         notes: request.notes,
     };
-    state.storage.create_activity(data, SystemClock.wall_ms()).await.map_err(failed)
+    core.storage.create_activity(data, SystemClock.wall_ms()).await.map_err(failed)
 }
 
 #[tauri::command]
 pub async fn activity_list(
-    state: State<'_, AppState>,
+    core: State<'_, &'static Core>,
     request: ListActivitiesRequest,
 ) -> Reply<Page<ActivityDto>> {
-    state.storage.list_activities(&request).await.map_err(failed)
+    core.storage.list_activities(&request).await.map_err(failed)
 }

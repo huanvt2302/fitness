@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="recording_channel">Active run</string>
+    <string name="recording_title">Recording your run</string>
+    <string name="recording_paused">Run paused</string>
+    <string name="recording_waiting">Waiting for GPS</string>
+    <string name="recording_progress">%1$s · %2$s km</string>
+    <string name="recording_pause">Pause</string>
+    <string name="recording_resume">Resume</string>
+    <string name="recording_interrupted_title">Your run was interrupted</string>
+    <string name="recording_interrupted_text">Open the app to continue or save it.</string>
+    <string name="reminder_channel">Workout reminders</string>
+    <string name="reminder_title">Time for your workout</string>
+    <string name="health_rationale_title">How FitnessCircle uses health data</string>
+    <string name="health_rationale_text">FitnessCircle reads the exercise, steps, distance and heart rate you allow, to show your own activity history and progress. It is stored on this phone. It is not used for advertising and not shared with other people unless you choose to share an activity. You can turn off each permission at any time in Health Connect.</string>
+</resources>

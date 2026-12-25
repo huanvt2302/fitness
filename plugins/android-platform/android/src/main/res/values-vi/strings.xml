@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="recording_channel">Buổi chạy đang ghi</string>
+    <string name="recording_title">Đang ghi buổi chạy</string>
+    <string name="recording_paused">Đã tạm dừng</string>
+    <string name="recording_waiting">Đang chờ GPS</string>
+    <string name="recording_progress">%1$s · %2$s km</string>
+    <string name="recording_pause">Tạm dừng</string>
+    <string name="recording_resume">Tiếp tục</string>
+    <string name="recording_interrupted_title">Buổi chạy bị gián đoạn</string>
+    <string name="recording_interrupted_text">Mở ứng dụng để chạy tiếp hoặc lưu lại.</string>
+    <string name="reminder_channel">Nhắc lịch tập</string>
+    <string name="reminder_title">Đến giờ tập rồi</string>
+    <string name="health_rationale_title">FitnessCircle dùng dữ liệu sức khỏe thế nào</string>
+    <string name="health_rationale_text">FitnessCircle đọc các buổi tập, số bước, quãng đường và nhịp tim mà bạn cho phép, để hiển thị lịch sử và tiến bộ của riêng bạn. Dữ liệu được lưu trên điện thoại này, không dùng cho quảng cáo và không chia sẻ với người khác trừ khi bạn chọn chia sẻ một hoạt động. Bạn có thể tắt từng quyền bất cứ lúc nào trong Health Connect.</string>
+</resources>
