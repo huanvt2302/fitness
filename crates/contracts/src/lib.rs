@@ -1,0 +1,336 @@
+//! Types shared by the interface, the mobile core and the API.
+//! `cargo run -p fitness-contracts --bin export-types` generates the TypeScript version.
+
+pub mod typescript;
+
+use fitness_domain::{ActivityType, DataSource, ValidationError};
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
+use uuid::Uuid;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+pub enum ErrorCode {
+    Validation,
+    Unauthenticated,
+    NotFound,
+    Conflict,
+    Offline,
+    RateLimited,
+    PermissionDenied,
+    CapabilityUnavailable,
+    Storage,
+    Internal,
+}
+
+impl ErrorCode {
+    #[must_use]
+    pub fn is_retryable(self) -> bool {
+        matches!(self, Self::Offline | Self::RateLimited | Self::Storage | Self::Internal)
+    }
+
+    fn message_key(self) -> &'static str {
+        match self {
+            Self::Validation => "error.validation",
+            Self::Unauthenticated => "error.unauthenticated",
+            Self::NotFound => "error.notFound",
+            Self::Conflict => "error.conflict",
+            Self::Offline => "error.offline",
+            Self::RateLimited => "error.rateLimited",
+            Self::PermissionDenied => "error.permissionDenied",
+            Self::CapabilityUnavailable => "error.capabilityUnavailable",
+            Self::Storage => "error.storage",
+            Self::Internal => "error.internal",
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct FieldError {
+    pub field: String,
+    pub reason: String,
+}
+
+/// The only error shape the interface receives. It never contains internal details.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct IpcError {
+    pub code: ErrorCode,
+    /// A translation key, not text to display.
+    pub message_key: String,
+    pub retryable: bool,
+    pub fields: Vec<FieldError>,
+}
+
+impl From<ErrorCode> for IpcError {
+    fn from(code: ErrorCode) -> Self {
+        Self {
+            code,
+            message_key: code.message_key().to_owned(),
+            retryable: code.is_retryable(),
+            fields: Vec::new(),
+        }
+    }
+}
+
+impl From<ValidationError> for IpcError {
+    fn from(error: ValidationError) -> Self {
+        Self {
+            fields: vec![FieldError { field: error.field.to_owned(), reason: error.reason.to_owned() }],
+            ..ErrorCode::Validation.into()
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct Page<T> {
+    pub items: Vec<T>,
+    pub next_cursor: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+pub enum SessionState {
+    SignedOut,
+    SignedIn,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct AppStatus {
+    pub app_version: String,
+    pub schema_version: i64,
+    pub session: SessionState,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+#[ts(rename = "ActivityType")]
+pub enum ActivityKind {
+    Gym,
+    Running,
+    Walking,
+    Cycling,
+    Swimming,
+    Other,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+#[ts(rename = "DataSource")]
+pub enum SourceKind {
+    Manual,
+    Timer,
+    Gym,
+    Gps,
+    HealthConnect,
+}
+
+impl From<ActivityKind> for ActivityType {
+    fn from(kind: ActivityKind) -> Self {
+        match kind {
+            ActivityKind::Gym => Self::Gym,
+            ActivityKind::Running => Self::Running,
+            ActivityKind::Walking => Self::Walking,
+            ActivityKind::Cycling => Self::Cycling,
+            ActivityKind::Swimming => Self::Swimming,
+            ActivityKind::Other => Self::Other,
+        }
+    }
+}
+
+impl From<ActivityType> for ActivityKind {
+    fn from(kind: ActivityType) -> Self {
+        match kind {
+            ActivityType::Gym => Self::Gym,
+            ActivityType::Running => Self::Running,
+            ActivityType::Walking => Self::Walking,
+            ActivityType::Cycling => Self::Cycling,
+            ActivityType::Swimming => Self::Swimming,
+            ActivityType::Other => Self::Other,
+        }
+    }
+}
+
+impl From<DataSource> for SourceKind {
+    fn from(source: DataSource) -> Self {
+        match source {
+            DataSource::Manual => Self::Manual,
+            DataSource::Timer => Self::Timer,
+            DataSource::Gym => Self::Gym,
+            DataSource::Gps => Self::Gps,
+            DataSource::HealthConnect => Self::HealthConnect,
+        }
+    }
+}
+
+/// Times are UTC milliseconds. A `null` metric is not available, which differs from zero.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct CreateActivityRequest {
+    pub activity_type: ActivityKind,
+    pub title: Option<String>,
+    pub started_at_ms: i64,
+    pub ended_at_ms: i64,
+    pub utc_offset_minutes: i32,
+    pub active_ms: i64,
+    pub distance_m: Option<f64>,
+    pub notes: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(rename = "Activity")]
+pub struct ActivityDto {
+    pub id: Uuid,
+    pub activity_type: ActivityKind,
+    pub source: SourceKind,
+    /// The app that supplied an imported activity.
+    pub source_app: Option<String>,
+    pub title: Option<String>,
+    pub started_at_ms: i64,
+    pub ended_at_ms: i64,
+    pub utc_offset_minutes: i32,
+    pub active_ms: i64,
+    pub distance_m: Option<f64>,
+    pub avg_heart_rate_bpm: Option<u16>,
+    pub notes: Option<String>,
+    /// Set when another record of the same activity is counted instead.
+    pub superseded_by: Option<Uuid>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ListActivitiesRequest {
+    /// Inclusive local dates, as `YYYY-MM-DD`.
+    pub from_date: String,
+    pub to_date: String,
+    pub cursor: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+pub enum HealthAvailability {
+    Available,
+    UpdateRequired,
+    Unavailable,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+pub enum HealthDataType {
+    Exercise,
+    Steps,
+    Distance,
+    HeartRate,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct HealthStatus {
+    pub availability: HealthAvailability,
+    pub granted: Vec<HealthDataType>,
+    pub last_sync_ms: Option<i64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct HealthPermissionRequest {
+    pub types: Vec<HealthDataType>,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct SyncResult {
+    pub added: u32,
+    pub updated: u32,
+    pub removed: u32,
+    pub unchanged: u32,
+    pub skipped: u32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+pub enum RunState {
+    Recording,
+    Paused,
+    Interrupted,
+    Completed,
+    Discarded,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct ActiveRun {
+    pub session_id: Uuid,
+    pub state: RunState,
+    pub started_at_ms: i64,
+    pub active_ms: i64,
+    /// `null` until there is a usable signal.
+    pub distance_m: Option<f64>,
+    pub pace_s_per_km: Option<u32>,
+    pub has_signal: bool,
+    pub gap_ms: i64,
+    pub saved_points: u32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct RunRequest {
+    pub session_id: Uuid,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+pub enum RecoveryChoice {
+    Resume,
+    Save,
+    Discard,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct RunRecoverRequest {
+    pub session_id: Uuid,
+    pub choice: RecoveryChoice,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn error_shape_is_stable() {
+        let error: IpcError = ErrorCode::Offline.into();
+        assert_eq!(
+            serde_json::to_value(error).unwrap(),
+            serde_json::json!({"code":"OFFLINE","messageKey":"error.offline","retryable":true,"fields":[]})
+        );
+        let error: IpcError = ValidationError { field: "title", reason: "tooLong" }.into();
+        assert_eq!(
+            serde_json::to_value(error).unwrap(),
+            serde_json::json!({"code":"VALIDATION","messageKey":"error.validation","retryable":false,
+                "fields":[{"field":"title","reason":"tooLong"}]})
+        );
+    }
+
+    #[test]
+    fn status_and_page_shape() {
+        let status =
+            AppStatus { app_version: "0.1.0".into(), schema_version: 1, session: SessionState::SignedOut };
+        let page = Page { items: vec![status], next_cursor: None };
+        assert_eq!(
+            serde_json::to_value(page).unwrap(),
+            serde_json::json!({"items":[{"appVersion":"0.1.0","schemaVersion":1,"session":"SIGNED_OUT"}],
+                "nextCursor":null})
+        );
+    }
+
+    #[test]
+    fn unknown_fields_are_refused() {
+        let json = r#"{"sessionId":"00000000-0000-0000-0000-000000000000","extra":1}"#;
+        assert!(serde_json::from_str::<RunRequest>(json).is_err());
+    }
+}

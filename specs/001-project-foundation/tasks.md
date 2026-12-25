@@ -6,7 +6,7 @@ description: "Tasks for project foundation and technical validation"
 
 **Input**: [Design documents](./)
 
-**Status**: Not approved. No task has been started.
+**Status**: Approved 2026-12-25, in progress.
 
 **Tests**: Required by the constitution. Test tasks come before the code they cover.
 

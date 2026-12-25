@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-25
 
-**Status**: Draft, awaiting product-owner approval
+**Status**: Approved 2026-12-25
 
 **Feature ID**: Phase 0 (enables F01 to F15)
 

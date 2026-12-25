@@ -2,7 +2,7 @@
 
 A private Android app for planning and recording physical activity, with optional photo sharing between close friends. Rust first, built with Tauri 2, Svelte 5 and Axum.
 
-**Status: planning.** There is no application code yet, and implementation has not been approved. Repository: `fluxion-prod/fitness`.
+**Status: Phase 0, technical validation.** Product features have not been started. Repository: `fluxion-prod/fitness`.
 
 | Read | For |
 |---|---|

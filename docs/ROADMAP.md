@@ -96,8 +96,8 @@ These need the product owner. Work proceeds on the recommendation where it can b
 | # | Decision | Recommendation | Needed before |
 |---|---|---|---|
 | D1 | Install the missing tools, initialize Spec Kit and create a git repository | Approved by the owner on 2026-12-25 and done. See [quickstart.md](../specs/001-project-foundation/quickstart.md) | Done |
-| D2 | Oldest supported Android version | Android 9 (API 28), the oldest that can run Health Connect; target API 37 | Phase 0 implementation |
-| D3 | Permanent Android application ID | Owner provided the domain fluxion.vn on 2026-12-25. Proposed ID: `vn.fluxion.fitnesscircle`. It cannot change after the first Play release | Phase 0 implementation |
+| D2 | Oldest supported Android version | Approved 2026-12-25: Android 9 (API 28), the oldest that can run Health Connect; target API 37 | Done |
+| D3 | Permanent Android application ID | Approved 2026-12-25: `vn.fluxion.fitnesscircle`. It cannot change after the first Play release | Done |
 | D4 | Phones and watches available for testing | At least one Samsung or Xiaomi phone and one watch, since emulators cannot prove battery behavior | Spikes S5 and S6 |
 | D5 | Hosting | Owner chose their own Mac mini for production on 2026-12-25. API and PostgreSQL run there ([PRODUCTION_SERVER.md](PRODUCTION_SERVER.md)). Still open: sign-in (Supabase Auth proposed) and photo storage (Cloudflare R2 proposed) | Phase 1 |
 | D6 | Route display | Draw the route shape without map tiles. Tiles would send users' locations to a map provider and may cost money | Phase 4 |

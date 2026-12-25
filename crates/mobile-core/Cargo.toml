@@ -1,0 +1,37 @@
+[package]
+name = "fitness-mobile-core"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+async-trait = "0.1.92"
+chrono = { version = "0.4.46", default-features = false, features = ["std"] }
+chrono-tz = "0.10.4"
+fitness-contracts = { version = "0.1.0", path = "../contracts" }
+fitness-domain = { version = "0.1.0", path = "../domain" }
+rustix = { version = "1.1.7", features = ["time"] }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "sqlite", "macros", "migrate"] }
+thiserror = "2.0.24"
+tokio = { version = "1.55.0", features = ["rt-multi-thread", "macros", "sync", "time"] }
+tracing = "0.1.45"
+uuid = { version = "1.30.0", features = ["v4", "v7", "serde"] }
+
+[dev-dependencies]
+tempfile = "3.27.0"
+tracing-subscriber = "0.3.24"
+
+[features]
+# Encrypts the local database. Used by spike S4 to measure the cost.
+sqlcipher = ["dep:libsqlite3-sys"]
+
+[dependencies.libsqlite3-sys]
+version = "0.37"
+optional = true
+features = ["bundled-sqlcipher-vendored-openssl"]

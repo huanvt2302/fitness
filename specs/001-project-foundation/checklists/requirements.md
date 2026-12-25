@@ -41,3 +41,5 @@ The marks are the author's own check. The product owner's review is still open.
 
 - "Written for non-technical stakeholders" stays open because this phase is technical by nature. Health Connect is named because it is a product requirement.
 - "Meets measurable outcomes" can be checked only after implementation.
+
+- On 2026-12-25 the product owner approved the plan, the start of Phase 0, the application ID `vn.fluxion.fitnesscircle` and Android 9 as the oldest version. The boxes above are left for the owner to tick.

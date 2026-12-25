@@ -1,6 +1,6 @@
 # FitnessCircle Constitution
 
-<!-- Status: DRAFT 1.0.0, awaiting product-owner ratification. Written by hand from the Spec Kit v1.5.1 constitution template because Spec Kit is not installed yet. -->
+<!-- Ratified by the product owner through approval of the plan on 2026-12-25. -->
 
 ## Core Principles
 
@@ -56,4 +56,4 @@ No feature code is written before the product owner approves its specification, 
 
 This constitution takes precedence over other project documents. An amendment needs a written reason, product-owner approval and an update to affected specifications. Versions follow semantic versioning: major for removing or redefining a principle, minor for adding one, patch for wording. Each implementation plan includes a Constitution Check, and any exception is recorded in its Complexity Tracking table.
 
-**Version**: 1.0.0-draft | **Ratified**: pending product-owner approval | **Last Amended**: 2026-12-25
+**Version**: 1.0.0 | **Ratified**: 2026-12-25 | **Last Amended**: 2026-12-25
