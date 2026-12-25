@@ -255,12 +255,6 @@
           "markdownDescription": "Enables the run_watch command without any pre-configured scope."
         },
         {
-          "description": "Enables the spike_reminders command without any pre-configured scope.",
-          "type": "string",
-          "const": "allow-spike-reminders",
-          "markdownDescription": "Enables the spike_reminders command without any pre-configured scope."
-        },
-        {
           "description": "Denies the activity_create command without any pre-configured scope.",
           "type": "string",
           "const": "deny-activity-create",
@@ -337,12 +331,6 @@
           "type": "string",
           "const": "deny-run-watch",
           "markdownDescription": "Denies the run_watch command without any pre-configured scope."
-        },
-        {
-          "description": "Denies the spike_reminders command without any pre-configured scope.",
-          "type": "string",
-          "const": "deny-spike-reminders",
-          "markdownDescription": "Denies the spike_reminders command without any pre-configured scope."
         },
         {
           "description": "Default core plugins set.\n#### This default permission set includes:\n\n- `core:path:default`\n- `core:event:default`\n- `core:window:default`\n- `core:webview:default`\n- `core:app:default`\n- `core:image:default`\n- `core:resources:default`\n- `core:menu:default`\n- `core:tray:default`",

@@ -13,7 +13,6 @@ const COMMANDS: &[&str] = &[
     "run_finish",
     "run_recover",
     "run_watch",
-    "spike_reminders",
 ];
 
 fn main() {

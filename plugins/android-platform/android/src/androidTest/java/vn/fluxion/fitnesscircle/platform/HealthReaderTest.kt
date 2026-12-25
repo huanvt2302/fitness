@@ -37,9 +37,11 @@ class HealthReaderTest {
     /** `-e keep true` leaves the records, so that the app can import them. */
     private val keep = InstrumentationRegistry.getArguments().getString("keep") == "true"
 
+    private val available get() = reader.availability() == "AVAILABLE"
+
     @Before
     fun prepare() = runBlocking {
-        assumeTrue(reader.availability() == "AVAILABLE")
+        assumeTrue(available)
         for (name in listOf("EXERCISE", "DISTANCE", "HEART_RATE")) for (kind in listOf("READ", "WRITE")) {
             val command = "pm grant ${context.packageName} android.permission.health.${kind}_$name"
             ParcelFileDescriptor.AutoCloseInputStream(instrumentation.uiAutomation.executeShellCommand(command))
@@ -49,7 +51,7 @@ class HealthReaderTest {
     }
 
     @After
-    fun finish() = runBlocking { if (!keep) clean() }
+    fun finish() = runBlocking { if (available && !keep) clean() }
 
     @Test
     fun readsASessionWithItsOwnMetrics() = runBlocking<Unit> {

@@ -27,7 +27,7 @@ tempfile = "3.27.0"
 tracing-subscriber = "0.3.24"
 
 [features]
-# Encrypts the local database. Used by spike S4 to measure the cost.
+# Encrypts the local database. Off until decision D9 is made; the benchmark example compares both.
 sqlcipher = ["dep:libsqlite3-sys"]
 
 [dependencies.libsqlite3-sys]

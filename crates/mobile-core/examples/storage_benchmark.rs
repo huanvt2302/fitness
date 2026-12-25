@@ -1,4 +1,4 @@
-//! Measures storing and reading 100,000 route points. Phase 0 spike S4.
+//! Measures storing and reading 100,000 route points.
 //! Usage: storage_benchmark <folder> [key]
 #![allow(clippy::unwrap_used, clippy::print_stdout)]
 

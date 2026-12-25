@@ -9,7 +9,6 @@ mod health_source;
 #[cfg(target_os = "android")]
 mod jni;
 mod run_commands;
-mod spike;
 
 use tauri::{Manager, RunEvent};
 
@@ -37,8 +36,7 @@ pub fn run() {
             run_commands::run_resume,
             run_commands::run_finish,
             run_commands::run_recover,
-            run_commands::run_watch,
-            spike::spike_reminders
+            run_commands::run_watch
         ])
         .build(tauri::generate_context!());
     match result {
