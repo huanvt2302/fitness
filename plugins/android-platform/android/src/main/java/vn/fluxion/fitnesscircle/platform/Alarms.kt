@@ -14,10 +14,17 @@ import java.util.TimeZone
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** Keeps Android's alarms equal to the last list from Rust. */
+/**
+ * Keeps Android's alarms equal to the last list from Rust.
+ *
+ * Each reminder has two alarms. `setWindow` is on time while the phone is in use, but waits while it sleeps
+ * deeply. `setAndAllowWhileIdle` works in deep sleep, but may be later. The first one to arrive counts.
+ */
 internal object Alarms {
     private const val WINDOW_MS = 10 * 60 * 1000L
     private const val DAY_MS = 24 * 60 * 60 * 1000L
+    private const val WINDOW = "window"
+    private const val IDLE = "idle"
     const val MAINTENANCE_ID = -1L
 
     @Synchronized
@@ -25,22 +32,35 @@ internal object Alarms {
         val manager = context.getSystemService(AlarmManager::class.java)
         val saved = context.getSharedPreferences("alarms", Context.MODE_PRIVATE)
         for (id in saved.getStringSet("ids", emptySet()).orEmpty()) {
-            manager.cancel(intentFor(context, id.toLong()))
+            cancel(context, manager, id.toLong())
         }
         val ids = mutableSetOf<String>()
         for (i in 0 until alarms.length()) {
             val alarm = alarms.getJSONObject(i)
             val id = alarm.getLong("alarmId")
-            manager.setWindow(AlarmManager.RTC_WAKEUP, alarm.getLong("fireAtMs"), WINDOW_MS, intentFor(context, id))
+            val time = alarm.getLong("fireAtMs")
+            manager.setWindow(AlarmManager.RTC_WAKEUP, time, WINDOW_MS, intentFor(context, id, WINDOW))
+            manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, time, intentFor(context, id, IDLE))
             ids += id.toString()
         }
         // Extends the list when the app is not opened for a long time.
         if (ids.isNotEmpty()) {
             val next = System.currentTimeMillis() + DAY_MS
-            manager.setWindow(AlarmManager.RTC, next, DAY_MS / 24, intentFor(context, MAINTENANCE_ID))
+            manager.setWindow(AlarmManager.RTC, next, DAY_MS / 24, intentFor(context, MAINTENANCE_ID, WINDOW))
             ids += MAINTENANCE_ID.toString()
         }
         saved.edit().putStringSet("ids", ids).commit()
+    }
+
+    /** True for the first alarm of a reminder only. */
+    @Synchronized
+    fun claim(context: Context, id: Long): Boolean {
+        val saved = context.getSharedPreferences("alarms", Context.MODE_PRIVATE)
+        val ids = saved.getStringSet("ids", emptySet()).orEmpty()
+        if (id.toString() !in ids) return false
+        cancel(context, context.getSystemService(AlarmManager::class.java), id)
+        saved.edit().putStringSet("ids", ids - id.toString()).commit()
+        return true
     }
 
     fun rebuild(context: Context) {
@@ -52,8 +72,12 @@ internal object Alarms {
         }
     }
 
-    private fun intentFor(context: Context, id: Long): PendingIntent {
-        val intent = Intent(context, AlarmReceiver::class.java).setData(Uri.parse("alarm:$id"))
+    private fun cancel(context: Context, manager: AlarmManager, id: Long) {
+        for (kind in listOf(WINDOW, IDLE)) manager.cancel(intentFor(context, id, kind))
+    }
+
+    private fun intentFor(context: Context, id: Long, kind: String): PendingIntent {
+        val intent = Intent(context, AlarmReceiver::class.java).setData(Uri.parse("$kind:$id"))
         return PendingIntent.getBroadcast(
             context, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
@@ -64,6 +88,7 @@ class AlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val id = intent.data?.schemeSpecificPart?.toLongOrNull() ?: return
         if (id == Alarms.MAINTENANCE_ID) return inBackground { Alarms.rebuild(context) }
+        if (!Alarms.claim(context, id)) return
         val manager = context.getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(
             NotificationChannel(

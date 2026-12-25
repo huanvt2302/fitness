@@ -9,6 +9,7 @@ use std::{
 use fitness_contracts::{ErrorCode, IpcError};
 use fitness_domain::{ValidationError, fitness::recorder::Sample};
 use fitness_mobile_core::{Clock, CoreError, SystemClock, reminders, runs::RunCommand};
+use jiff::tz::TimeZone;
 use serde::Serialize;
 use serde_json::{Value, json};
 use uuid::Uuid;
@@ -47,9 +48,9 @@ pub async fn current(dir: &Path) -> Reply {
 }
 
 pub async fn rebuild_reminders(dir: &Path, zone: &str) -> Reply {
-    let zone = zone.parse().map_err(|_| invalid("zone"))?;
+    let zone = TimeZone::get(zone).map_err(|_| invalid("zone"))?;
     let alarms =
-        reminders::rebuild(&Core::get(dir).await?.storage, zone, SystemClock.wall_ms(), None).await?;
+        reminders::rebuild(&Core::get(dir).await?.storage, &zone, SystemClock.wall_ms(), None).await?;
     let alarms: Vec<_> =
         alarms.iter().map(|a| json!({ "alarmId": a.alarm_id, "fireAtMs": a.fire_at_ms })).collect();
     Ok(json!({ "alarms": alarms }))

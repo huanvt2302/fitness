@@ -9,8 +9,7 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
-chrono = { version = "0.4.46", default-features = false, features = ["std", "serde"] }
-chrono-tz = "0.10.4"
+jiff = "1.1.1"
 serde = { version = "1.0.230", features = ["derive"] }
 thiserror = "2.0.24"
 uuid = { version = "1.30.0", features = ["serde"] }

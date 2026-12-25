@@ -1,13 +1,16 @@
 //! Calculates the complete list of alarms. Android replaces its old list with it.
 
-use chrono::{DateTime, NaiveDate, NaiveTime, Utc};
-use chrono_tz::Tz;
 use fitness_domain::schedule::{Exception, ExceptionAction, QuietHours, Schedule};
+use jiff::{
+    Timestamp,
+    civil::{Date, Time},
+    tz::TimeZone,
+};
 use uuid::Uuid;
 
 use crate::{CoreError, Storage};
 
-const DAYS_AHEAD: u64 = 14;
+const DAYS_AHEAD: u32 = 14;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Alarm {
@@ -37,7 +40,7 @@ pub async fn save_schedule(
     .bind(title)
     .bind(schedule.start_date.to_string())
     .bind(schedule.end_date.map(|d| d.to_string()))
-    .bind(schedule.local_time.format("%H:%M").to_string())
+    .bind(schedule.local_time.strftime("%H:%M").to_string())
     .bind(schedule.weekday_mask)
     .bind(schedule.reminder_minutes_before)
     .bind(schedule.is_rest_day)
@@ -52,7 +55,7 @@ pub async fn save_schedule(
         let (action, date, time) = match &exception.action {
             ExceptionAction::Skip => ("SKIP", None, None),
             ExceptionAction::Move { date, time } => {
-                ("MOVE", Some(date.to_string()), time.map(|t| t.format("%H:%M").to_string()))
+                ("MOVE", Some(date.to_string()), time.map(|t| t.strftime("%H:%M").to_string()))
             }
         };
         sqlx::query("INSERT INTO schedule_exceptions VALUES (?1, ?2, ?3, ?4, ?5)")
@@ -80,11 +83,11 @@ pub async fn cancel_schedule(storage: &Storage, id: Uuid, now_ms: i64) -> Result
 /// Call after a plan change, restart, app update, or a change of time or time zone.
 pub async fn rebuild(
     storage: &Storage,
-    zone: Tz,
+    zone: &TimeZone,
     now_ms: i64,
     quiet: Option<QuietHours>,
 ) -> Result<Vec<Alarm>, CoreError> {
-    let now: DateTime<Utc> = DateTime::from_timestamp_millis(now_ms).ok_or(CoreError::Corrupt("time"))?;
+    let now = Timestamp::from_millisecond(now_ms).map_err(|_| CoreError::Corrupt("time"))?;
     let mut tx = storage.writer().begin().await?;
     sqlx::query("UPDATE scheduled_notifications SET fire_at_ms = -1 WHERE state = 'SCHEDULED'")
         .execute(&mut *tx)
@@ -114,7 +117,7 @@ pub async fn rebuild(
             )
             .bind(&id)
             .bind(reminder.original_date.to_string())
-            .bind(reminder.fire_at.timestamp_millis())
+            .bind(reminder.fire_at.as_millisecond())
             .execute(&mut *tx)
             .await?;
         }
@@ -173,10 +176,10 @@ impl ScheduleRow {
     }
 }
 
-fn date(text: &str) -> Result<NaiveDate, CoreError> {
+fn date(text: &str) -> Result<Date, CoreError> {
     text.parse().map_err(|_| CoreError::Corrupt("date"))
 }
 
-fn time(text: &str) -> Result<NaiveTime, CoreError> {
-    NaiveTime::parse_from_str(text, "%H:%M").map_err(|_| CoreError::Corrupt("time"))
+fn time(text: &str) -> Result<Time, CoreError> {
+    text.parse().map_err(|_| CoreError::Corrupt("time"))
 }

@@ -10,10 +10,9 @@ workspace = true
 
 [dependencies]
 async-trait = "0.1.92"
-chrono = { version = "0.4.46", default-features = false, features = ["std"] }
-chrono-tz = "0.10.4"
 fitness-contracts = { version = "0.1.0", path = "../contracts" }
 fitness-domain = { version = "0.1.0", path = "../domain" }
+jiff = "1.1.1"
 rustix = { version = "1.1.7", features = ["time"] }
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
@@ -32,6 +31,6 @@ tracing-subscriber = "0.3.24"
 sqlcipher = ["dep:libsqlite3-sys"]
 
 [dependencies.libsqlite3-sys]
-version = "0.37"
+version = ">=0.30, <0.40"
 optional = true
 features = ["bundled-sqlcipher-vendored-openssl"]

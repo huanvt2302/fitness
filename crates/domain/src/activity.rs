@@ -119,8 +119,10 @@ impl Activity {
 #[must_use]
 pub fn local_date(epoch_ms: i64, utc_offset_minutes: i32) -> String {
     let shifted = epoch_ms.saturating_add(i64::from(utc_offset_minutes) * 60_000);
-    chrono::DateTime::from_timestamp_millis(shifted)
-        .map_or_else(|| "1970-01-01".to_owned(), |t| t.format("%Y-%m-%d").to_string())
+    jiff::Timestamp::from_millisecond(shifted).map_or_else(
+        |_| "1970-01-01".to_owned(),
+        |t| jiff::tz::TimeZone::UTC.to_datetime(t).date().to_string(),
+    )
 }
 
 fn clean(text: Option<String>) -> Option<String> {

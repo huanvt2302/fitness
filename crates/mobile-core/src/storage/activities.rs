@@ -81,7 +81,7 @@ impl Storage {
         request: &ListActivitiesRequest,
     ) -> Result<Page<ActivityDto>, CoreError> {
         for (field, date) in [("fromDate", &request.from_date), ("toDate", &request.to_date)] {
-            if date.len() != 10 || date.parse::<chrono::NaiveDate>().is_err() {
+            if date.len() != 10 || date.parse::<jiff::civil::Date>().is_err() {
                 return Err(ValidationError { field, reason: "invalidDate" }.into());
             }
         }

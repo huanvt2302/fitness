@@ -1,10 +1,9 @@
 //! Phase 0 experiment for reminders. Removed with task T051.
 
-use chrono::{DateTime, Duration, Timelike};
-use chrono_tz::Tz;
 use fitness_contracts::{ErrorCode, IpcError};
 use fitness_domain::schedule::Schedule;
 use fitness_mobile_core::{Clock, SystemClock, reminders};
+use jiff::{SignedDuration, Timestamp, civil::time, tz::TimeZone};
 use tauri::{AppHandle, State};
 use tauri_plugin_android_platform::{AlarmEntry, AndroidPlatformExt};
 use uuid::Uuid;
@@ -21,16 +20,16 @@ pub async fn spike_reminders(
     first_minutes: u32,
 ) -> Result<usize, IpcError> {
     let internal = || IpcError::from(ErrorCode::Internal);
-    let zone: Tz = zone.parse().map_err(|_| internal())?;
+    let zone = TimeZone::get(&zone).map_err(|_| internal())?;
     app.android_platform().notification_permission().await.map_err(platform_failed)?;
     let now = SystemClock.wall_ms();
     for n in 0..count.min(20) {
-        let at = DateTime::from_timestamp_millis(now).ok_or_else(internal)?.with_timezone(&zone)
-            + Duration::minutes(i64::from(first_minutes + n));
+        let start = Timestamp::from_millisecond(now).map_err(|_| internal())?;
+        let at = zone.to_datetime(start + SignedDuration::from_mins(i64::from(first_minutes + n)));
         let schedule = Schedule {
-            start_date: at.date_naive(),
-            end_date: Some(at.date_naive()),
-            local_time: at.time().with_second(0).and_then(|t| t.with_nanosecond(0)).ok_or_else(internal)?,
+            start_date: at.date(),
+            end_date: Some(at.date()),
+            local_time: time(at.hour(), at.minute(), 0, 0),
             weekday_mask: 127,
             is_rest_day: false,
             reminder_minutes_before: Some(0),
@@ -41,7 +40,7 @@ pub async fn spike_reminders(
             .await
             .map_err(failed)?;
     }
-    let alarms: Vec<_> = reminders::rebuild(&core.storage, zone, now, None)
+    let alarms: Vec<_> = reminders::rebuild(&core.storage, &zone, now, None)
         .await
         .map_err(failed)?
         .into_iter()
