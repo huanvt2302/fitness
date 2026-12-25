@@ -36,7 +36,7 @@ pub fn now() -> i64 {
 
 pub fn claims(user: Uuid) -> Value {
     json!({ "sub": user, "aud": "authenticated", "iss": ISSUER, "exp": now() + NOW_OFFSET_HOUR,
-        "amr": [{ "method": "password", "timestamp": now() }] })
+        "amr": [{ "method": "oauth", "timestamp": now() }] })
 }
 
 pub fn token(user: Uuid) -> String {

@@ -24,18 +24,9 @@ fn text_limits_count_characters() {
 }
 
 #[test]
-fn email_and_codes() {
-    assert_eq!(email(" An@Example.Test ").unwrap(), "an@example.test");
-    for bad in ["", "an", "@example.test", "an@", "an@test", "a n@example.test", "a@b@c.d", "a@b..c"] {
-        assert!(email(bad).is_err(), "{bad}");
-    }
-    assert_eq!(email_code("123 456").unwrap(), "123456");
-    assert!(email_code("12345a").is_err());
+fn invite_codes() {
     assert_eq!(invite_code("abcde-fghjk").unwrap(), "ABCDEFGHJK");
     assert!(invite_code("ABCDEFGHI0").is_err());
-    assert!(new_password("123456789").is_err());
-    assert!(new_password("1234567890").is_ok());
-    assert!(new_password(&"a".repeat(73)).is_err());
 }
 
 #[test]

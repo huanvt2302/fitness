@@ -46,12 +46,6 @@ export type RunStartRequest = { utcOffsetMinutes: number, };
 export type RunRequest = { sessionId: string, };
 export type RecoveryChoice = "RESUME" | "SAVE" | "DISCARD";
 export type RunRecoverRequest = { sessionId: string, choice: RecoveryChoice, };
-export type CodePurpose = "VERIFY_EMAIL" | "RESET_PASSWORD";
-export type Credentials = { email: string, password: string, };
-export type CodeRequest = { email: string, purpose: CodePurpose, };
-export type VerifyEmailRequest = { email: string, code: string, };
-export type ResetPasswordRequest = { email: string, code: string, newPassword: string, };
-export type PasswordConfirmation = { password: string, };
 export type PostVisibility = "ONLY_ME" | "FRIENDS" | "CLOSE_FRIENDS";
 export type CreateProfileRequest = { username: string, displayName: string, 
 /**
@@ -139,11 +133,7 @@ export type Commands = {
   run_resume: { request: RunRequest; response: ActiveRun };
   run_finish: { request: RunRequest; response: ActiveRun };
   run_recover: { request: RunRecoverRequest; response: ActiveRun };
-  auth_sign_up: { request: Credentials; response: SessionState };
-  auth_sign_in: { request: Credentials; response: SessionState };
-  auth_request_code: { request: CodeRequest; response: null };
-  auth_verify_email: { request: VerifyEmailRequest; response: SessionState };
-  auth_reset_password: { request: ResetPasswordRequest; response: SessionState };
+  auth_sign_in_google: { request: null; response: SessionState | null };
   auth_sign_out: { request: null; response: null };
   profile_create: { request: CreateProfileRequest; response: MyProfile };
   profile_me: { request: null; response: OwnProfile };
@@ -181,6 +171,6 @@ export type Commands = {
   report_create: { request: ReportRequest; response: null };
   settings_get: { request: null; response: Settings };
   settings_update: { request: Settings; response: Settings };
-  account_delete_content: { request: PasswordConfirmation; response: null };
-  account_delete: { request: PasswordConfirmation; response: null };
+  account_delete_content: { request: null; response: boolean };
+  account_delete: { request: null; response: boolean };
 };

@@ -21,7 +21,7 @@ macro_rules! request {
         #[derive(Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
         #[serde(rename_all = "camelCase", deny_unknown_fields)]
         pub struct $name { $($(#[$fmeta])* pub $field: $ty),* }
-        // Requests can hold passwords, codes and private text, so they never print their values.
+        // Requests can hold codes and private text, so they never print their values.
         impl std::fmt::Debug for $name {
             fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
                 f.write_str(stringify!($name))
@@ -37,15 +37,6 @@ macro_rules! choice {
         pub enum $name { $($variant),+ }
     };
 }
-
-// Sign-in
-
-choice!(CodePurpose { VerifyEmail, ResetPassword });
-request!(Credentials { email: String, password: String });
-request!(CodeRequest { email: String, purpose: CodePurpose });
-request!(VerifyEmailRequest { email: String, code: String });
-request!(ResetPasswordRequest { email: String, code: String, new_password: String });
-request!(PasswordConfirmation { password: String });
 
 // Profiles
 

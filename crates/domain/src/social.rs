@@ -7,9 +7,6 @@ use crate::ValidationError;
 /// The terms shown at sign-up. They are a draft until a lawyer has reviewed them.
 pub const TERMS_VERSION: &str = "2026-12-draft";
 pub const ADULT_AGE: i16 = 18;
-pub const MIN_PASSWORD_CHARS: usize = 10;
-/// The sign-in service cannot use more than 72 bytes.
-pub const MAX_PASSWORD_BYTES: usize = 72;
 pub const MIN_SEARCH_CHARS: usize = 3;
 pub const MAX_BIO_CHARS: usize = 300;
 pub const MAX_CAPTION_CHARS: usize = 1000;
@@ -57,36 +54,6 @@ pub fn comment(input: &str) -> Checked<String> {
 
 pub fn report_details(input: &str) -> Checked<Option<String>> {
     optional(input, MAX_REPORT_CHARS, "details")
-}
-
-/// A basic check. Only the verification code proves that an address works.
-pub fn email(input: &str) -> Checked<String> {
-    let email = input.trim();
-    let valid = email.len() <= 254
-        && !email.chars().any(|c| c.is_whitespace() || c.is_control())
-        && email.split_once('@').is_some_and(|(name, domain)| {
-            !name.is_empty()
-                && !domain.contains('@')
-                && domain.split('.').count() > 1
-                && domain.split('.').all(|part| !part.is_empty())
-        });
-    if valid { Ok(email.to_lowercase()) } else { Err(ValidationError::new("email", "format")) }
-}
-
-pub fn new_password(input: &str) -> Checked<()> {
-    if input.chars().count() < MIN_PASSWORD_CHARS {
-        return Err(ValidationError::new("password", "tooShort"));
-    }
-    if input.len() > MAX_PASSWORD_BYTES {
-        return Err(ValidationError::new("password", "tooLong"));
-    }
-    Ok(())
-}
-
-pub fn email_code(input: &str) -> Checked<String> {
-    let code: String = input.chars().filter(|c| !c.is_whitespace()).collect();
-    let valid = (6..=10).contains(&code.len()) && code.bytes().all(|c| c.is_ascii_digit());
-    if valid { Ok(code) } else { Err(ValidationError::new("code", "format")) }
 }
 
 /// Removes spaces and dashes that people add when typing a code.

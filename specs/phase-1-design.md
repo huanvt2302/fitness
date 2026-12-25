@@ -8,8 +8,8 @@ It covers F01 (002-authentication), F02 and F03 (003-friend-system), F04 (004-pr
 
 | # | Decision | Reason |
 |---|---|---|
-| P1 | Sign-in speaks the Supabase Auth protocol. Its address and public key are build settings, so hosted Supabase and a self-run copy of the same service both work | The owner has not created an account yet |
-| P2 | Codes by email, no links | No web domain or deep link needed |
+| P1 | People sign in with Google only. The owner decided this on 2026-12-25 so that no email service is needed. Email and password may come later | No passwords to protect, no codes, no email |
+| P2 | The phone gets an identity token from Android's Credential Manager and exchanges it at a self-run copy of Supabase Auth. Its address is a build setting | The API keeps checking one kind of token, whatever sign-in methods are added later |
 | P3 | Phone chooses IDs of posts, comments and media. Repeating a request returns the first result | Replaces the `idempotency_keys` table |
 | P4 | Friend requests are addressed by the other person's user ID | One relationship per pair, so no extra ID is needed |
 | P5 | A declined request still looks sent to its sender. The person who declined may send their own request | Declining is private |
@@ -70,21 +70,20 @@ Counts, comments and reactions leave out people in a block with the viewer, peop
 
 ## Sign-in protocol (checked against the real service, v2.189.0)
 
-Base `AUTH_URL`, header `apikey`, JSON.
+1. Rust makes a random nonce (32 bytes, hex) and asks Android for a Google identity token with the SHA-256 of the nonce, in hex.
+2. Rust sends it to the sign-in service with the plain nonce. The service checks Google's signature, the client ID and the nonce.
 
-| Action | Call |
+| Action | Call to `AUTH_URL`, JSON |
 |---|---|
-| Sign up | `POST /signup {email,password}`: 200 also for an existing address, so it reveals nothing. No session until verified |
-| Verify | `POST /verify {type:"signup" or "recovery", email, token}`: session |
-| New code | `POST /resend {type:"signup",email}`; `POST /recover {email}` |
-| Sign in | `POST /token?grant_type=password` |
+| Sign in | `POST /token?grant_type=id_token {provider:"google", id_token, nonce}`: session |
 | Refresh | `POST /token?grant_type=refresh_token {refresh_token}`. The refresh token changes each time |
-| New password | `PUT /user {password}` with the recovery session |
 | Sign out | `POST /logout?scope=local` with the access token |
 
-Errors have `error_code`. `invalid_credentials`: field `password`/`wrong`. `email_not_confirmed`: field `email`/`notConfirmed`, and the interface opens the code screen. `otp_expired`: field `code`/`wrong`. `weak_password`: `password`/`weak`. `same_password`: `password`/`same`. `over_*_rate_limit` and 429: `RATE_LIMITED`. On refresh, any 4xx other than 429 ends the session. Network failures and 5xx never do.
+A session has `access_token`, `refresh_token`, `expires_in`, `user.id`. The token's `amr` has method `oauth` with the time of the Google sign-in, which a refresh keeps. Network failures and 5xx never end a session. 429 gives `RATE_LIMITED`. A refused identity token gives `UNAUTHENTICATED`.
 
-A session has `access_token`, `refresh_token`, `expires_in`, `user.id`.
+In debug builds with `FITNESS_DEV_ISSUER` set, the identity token is read from the file `dev-id-token` (two lines: token, nonce) in the app folder instead of Google, and is sent with `provider` and `issuer` set to that issuer and `client_id` `dev-client`. This code is compiled only with `debug_assertions`. `services/dev/id-token.py <name> <nonce>` makes such a token for the local service.
+
+Production allows Google only: email sign-up is off and no other issuer is accepted.
 
 ## Phone core
 
@@ -94,7 +93,7 @@ A session has `access_token`, `refresh_token`, `expires_in`, `user.id`.
 - `api.rs`: the only HTTP client for the API. `reqwest` with `rustls-no-provider`, the `ring` provider and bundled roots through `tls_certs_only`, because the default verifier needs Android setup. No redirects. 10 s to connect, 30 s in all. Never logs addresses with queries, bodies or tokens. Addresses must be HTTPS except `localhost` in debug builds.
 - `social.rs`: people, posts, comments, reports. `uploads.rs`: pending posts. `pictures.rs`: saved copies (100 MB limit, oldest removed first). `settings.rs`: language and theme in a file, available before sign-in.
 - Offline: the first feed page and own profile come from `social_cache`, marked with their time.
-- Build settings: `FITNESS_API_URL`, `FITNESS_AUTH_URL`, `FITNESS_AUTH_KEY` (public). Without them sign-in answers `CAPABILITY_UNAVAILABLE`.
+- Build settings: `FITNESS_API_URL`, `FITNESS_AUTH_URL`, `FITNESS_GOOGLE_CLIENT_ID` (the web client ID, which is public). Without them sign-in answers `CAPABILITY_UNAVAILABLE`.
 
 ## Pictures in the interface
 
@@ -102,7 +101,7 @@ A session has `access_token`, `refresh_token`, `expires_in`, `user.id`.
 
 ## Screens
 
-Signed out: welcome, sign up, sign in, code, forgotten password, new profile. Signed in, four tabs: Feed, Friends, Activity (the Phase 0 test screens), Profile. Others: compose, post with comments, a person, settings, blocked people, close friends. The compose screen always shows the audience in words, starts from the person's default audience (`ONLY_ME` unless they changed it), and publishing is never offered after a workout. Android's back gesture returns to the previous screen.
+Signed out: welcome with one "Continue with Google" button, and new profile. Signed in, four tabs: Feed, Friends, Activity (the Phase 0 test screens), Profile. Others: compose, post with comments, a person, settings, blocked people, close friends. The compose screen always shows the audience in words, starts from the person's default audience (`ONLY_ME` unless they changed it), and publishing is never offered after a workout. Android's back gesture returns to the previous screen.
 
 Privacy settings state plainly that removing access cannot recall screenshots, saved copies or a link issued in the previous 60 seconds.
 
@@ -123,19 +122,19 @@ These win where an earlier line, a specification or another document differs.
 
 **Sign-in**
 
-- R1. The first person to register an address could otherwise keep their password on it. `auth_sign_up` keeps the typed password in Rust memory. After `/verify` with type `signup`, the phone calls `PUT /user {password}` before the session is saved (`same_password` counts as success). If this fails, the person does not enter the app. If the password is no longer in memory, the phone discards the verified session and answers `SIGNED_OUT` with field `password`/`resetNeeded`, and the interface opens the password reset.
+- R1. `auth_sign_in_google` answers `null` when the person closes Google's sheet. No Google account or no Google Play services on the phone gives `CAPABILITY_UNAVAILABLE` with field `google`/`unavailable` and a text that says what to do.
 - R2. A session ends by itself only for a JSON answer with `error_code` `refresh_token_not_found`, `refresh_token_already_used`, `session_not_found`, `session_expired`, `user_not_found` or `user_banned`. Everything else is temporary.
-- R3. After every code request the interface waits 60 seconds, the same for every address. `over_email_send_rate_limit` counts as success with the neutral text. Only `over_request_rate_limit` shows "too many attempts".
+- R3. After sign-out the next sign-in shows Google's account chooser again (`clearCredentialState`).
 - R4. When a session ends by itself: delete tokens, `social_cache` and saved pictures at once; keep unsent posts for the same account. The database stays open while a run is unfinished, and no other account may sign in during that run. Before another account opens, delete the first one's unsent posts and drafts.
 - R5. Manual sign-out: 409 with field `run`/`unfinished` during a run. The interface asks first and names the number of unsent posts. Deletes `active-account` and cancels the account's alarms.
-- R6. The recovery session stays in memory only. `acceptsTerms` false gives `acceptsTerms`/`required`. The new-profile screen opens only after a 404 from `GET /me`.
+- R6. `acceptsTerms` false gives `acceptsTerms`/`required`. The new-profile screen opens only after a 404 from `GET /me`.
 - R7. Before renaming Phase 0 data, close the database after a WAL checkpoint, and also move `-wal` and `-shm`. A repeated or interrupted rename must be safe.
 - R8. A 409 with field `account`/`deleting` signs the person out with the text "This account is being deleted".
 
 **Account**
 
 - R9. `GET /me`, `POST /me` and `POST /me/deletion` use `Viewer`. Being deleted: `GET` and `POST /me` give 409 `account`/`deleting`. `POST /me/deletion` gives 204 to someone already being deleted before it checks the recent sign-in. It also works without a profile, and then erases only the sign-in user. All other routes use `Member`, including the three media routes from Phase 0.
-- R10. Recent sign-in means an `amr` entry with method `password`, at most 5 minutes old and 30 seconds in the future. A person without a profile may also use `otp`.
+- R10. Recent sign-in means an `amr` entry with method `oauth`, at most 5 minutes old and 30 seconds in the future; a refresh does not renew it. `account_delete` and `account_delete_content` therefore ask Google again, and the phone checks that the new session belongs to the open account before it sends the request. They answer `false` when the person closes Google's sheet. The interface also asks the person to confirm in words first.
 - R11. The profile row stays 24 hours after the sign-in user is erased, so that an old token cannot create a profile again.
 - R12. The phone deletes the local database only after a 204. A marker file records that the request was sent. While it exists, the phone repeats the request: 204 continues, 403 removes the marker and says that nothing was deleted, anything else keeps the data. Before asking, the screen says in its own sentence that all workouts and health records on this phone are deleted and cannot be recovered.
 - R13. Jobs that erase personal data retry without end, at most a day apart, and log each failure with kind and attempt.
@@ -167,4 +166,4 @@ These win where an earlier line, a specification or another document differs.
 
 - R31. `services/api/tests/matrix.rs` lists every method and path once and fails when a route has no entry. Each entry has a result for the nine viewers in the security model, for a person without a profile and for a person being deleted.
 
-Known limits: no WorkManager retry, no picture description yet, posts waiting on a second phone may still be sent after "delete content", unfinished sign-ups stay in the sign-in service unless the person deletes them, and an operator cannot suspend a person.
+Known limits: no WorkManager retry, no picture description yet, posts waiting on a second phone may still be sent after "delete content", a sign-in without a finished profile stays in the sign-in service unless the person deletes it, and an operator cannot suspend a person.
