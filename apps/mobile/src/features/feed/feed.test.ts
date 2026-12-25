@@ -1,8 +1,17 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { afterEach, expect, test, vi } from 'vitest';
 
-import type { Comment, Feed, PendingPost, Post, PostVisibility, UpdatePostRequest } from '../../lib/ipc';
+import {
+  call,
+  type Comment,
+  type Feed,
+  type PendingPost,
+  type Post,
+  type PostVisibility,
+  type UpdatePostRequest,
+} from '../../lib/ipc';
 import { notice } from '../../lib/notice.svelte';
+import { posts } from '../../lib/posts.svelte';
 import {
   an,
   answer,
@@ -322,6 +331,24 @@ test('an older answer that arrives late does not undo a change', async () => {
   old.arrive(feed([shared, post('p2')]));
   await page().findByText('Caption p2');
   expect(page().getByText('Visible only to you')).toBeInTheDocument();
+});
+
+test('the answer to a change that crosses a newer one does not make the audience certain', async () => {
+  const only = post('mine', { author: an, visibility: 'ONLY_ME' });
+  let read: () => Post = () => fail('OFFLINE');
+  await open('SIGNED_IN', { post_get: () => read(), post_update: () => fail('OFFLINE') });
+  const slow = later<Post>();
+  const change = posts.change('mine', slow.answer);
+  // A later choice for more people is lost, and the post cannot be read.
+  const wider = { postId: 'mine', ...first, caption: null, visibility: 'FRIENDS' as const };
+  await posts.change('mine', call('post_update', wider)).catch(() => undefined);
+  slow.arrive(only);
+  await change;
+  expect(posts.isUnsure('mine')).toBe(true);
+  read = () => ({ ...only, visibility: 'FRIENDS' });
+  await posts.load('mine');
+  expect(posts.isUnsure('mine')).toBe(false);
+  expect(posts.get('mine')?.visibility).toBe('FRIENDS');
 });
 
 test('a deleted post does not come back with an older answer, but with a newer one', async () => {

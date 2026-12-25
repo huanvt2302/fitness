@@ -256,23 +256,76 @@ async fn the_narrower_of_two_choices_wins_in_every_order() {
 
 #[tokio::test]
 async fn a_narrowing_is_saved_although_the_rest_is_refused() {
+    // The API saves it with the refusal. An older one does not, and then the phone sends it alone.
+    for is_older in [false, true] {
+        let (phone, core) = with_post("FRIENDS").await;
+        phone.server.with(|s| s.is_older = is_older);
+        phone.server.with(|s| s.posts[0]["wordsRevision"] = 2.into());
+        let both = UpdatePostRequest {
+            caption: Some("mine".into()),
+            words_revision: Some(1),
+            ..audience(1, OnlyMe)
+        };
+        assert_eq!(ipc(core.update_post(both).await.unwrap_err()), (ErrorCode::Conflict, WORDS.into()));
+        assert_eq!(
+            (stored(&phone, "visibility"), stored(&phone, "caption")),
+            (json!("ONLY_ME"), json!("old"))
+        );
+        // A wider choice is not sent alone.
+        let both = UpdatePostRequest {
+            caption: Some("mine".into()),
+            words_revision: Some(1),
+            ..audience(2, Friends)
+        };
+        assert_eq!(ipc(core.update_post(both).await.unwrap_err()).1, WORDS);
+        assert_eq!(stored(&phone, "visibility"), "ONLY_ME");
+
+        phone.server.with(|s| s.profiles.get_mut(&user(1)).unwrap()["privacyRevision"] = 7.into());
+        let mixed = UpdateProfileRequest { searchable: Some(false), ..default(1, Friends) };
+        assert_eq!(ipc(core.update_profile(mixed).await.unwrap_err()).1, PRIVACY);
+        let now = (stored_me(&phone, "searchable"), stored_me(&phone, "defaultVisibility"));
+        assert_eq!(now, (json!(false), json!("ONLY_ME")));
+        assert_eq!(phone.server.seen("PATCH").len(), if is_older { 5 } else { 3 });
+    }
+}
+
+/// The app stops before it hears the refusal, so it cannot send anything more.
+#[tokio::test]
+async fn a_narrowing_with_outdated_words_is_saved_although_the_app_stops() {
     let (phone, core) = with_post("FRIENDS").await;
     phone.server.with(|s| s.posts[0]["wordsRevision"] = 2.into());
+    phone.server.fault("GET /posts", Fault::Slow(60_000));
     let both =
         UpdatePostRequest { caption: Some("mine".into()), words_revision: Some(1), ..audience(1, OnlyMe) };
-    assert_eq!(ipc(core.update_post(both).await.unwrap_err()), (ErrorCode::Conflict, WORDS.into()));
+    tokio::time::timeout(Duration::from_millis(300), core.update_post(both)).await.unwrap_err();
+    assert_eq!(phone.server.seen("GET /posts").len(), 1);
+    drop(core);
     assert_eq!((stored(&phone, "visibility"), stored(&phone, "caption")), (json!("ONLY_ME"), json!("old")));
-    // A wider choice is not sent alone.
-    let both =
-        UpdatePostRequest { caption: Some("mine".into()), words_revision: Some(1), ..audience(2, Friends) };
-    assert_eq!(ipc(core.update_post(both).await.unwrap_err()).1, WORDS);
-    assert_eq!(stored(&phone, "visibility"), "ONLY_ME");
+    assert_eq!(read(&phone.start().await).await.visibility, Some(OnlyMe));
+}
 
-    phone.server.with(|s| s.profiles.get_mut(&user(1)).unwrap()["privacyRevision"] = 7.into());
-    let mixed = UpdateProfileRequest { searchable: Some(false), ..default(1, Friends) };
-    assert_eq!(ipc(core.update_profile(mixed).await.unwrap_err()).1, PRIVACY);
-    let now = (stored_me(&phone, "searchable"), stored_me(&phone, "defaultVisibility"));
-    assert_eq!(now, (json!(false), json!("ONLY_ME")));
+/// The answer to the first choice is slow. Meanwhile a second one, for more people, is lost.
+#[tokio::test]
+async fn an_earlier_choice_that_ends_does_not_hide_that_a_later_one_was_lost() {
+    for first_fails in [false, true] {
+        let (phone, core) = with_post("ONLY_ME").await;
+        // The first one is answered late, or it is refused late and changes nothing.
+        phone
+            .server
+            .fault("PATCH /posts", if first_fails { Fault::SlowBusy(200) } else { Fault::SlowAnswer(200) });
+        let later = async {
+            tokio::time::sleep(Duration::from_millis(50)).await;
+            let revision = if first_fails { 1 } else { 2 };
+            phone.server.fault("PATCH /posts", Fault::Before(502));
+            phone.server.fault("GET /posts", Fault::Before(502));
+            core.update_post(audience(revision, Friends)).await.unwrap_err();
+            phone.server.seen("PATCH /posts")[1].clone()
+        };
+        let (_, lost) = tokio::join!(core.update_post(audience(1, CloseFriends)), later);
+        let shown = read(&core).await.visibility;
+        phone.server.arrive(&lost);
+        assert_eq!(shown.map(|v| json!(v)), Some(stored(&phone, "visibility")), "{first_fails}");
+    }
 }
 
 #[tokio::test]

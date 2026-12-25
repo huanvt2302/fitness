@@ -111,7 +111,7 @@ A post that was refused has a translation key in `PendingPost.errorKey`. For a b
 | `run_start`, `run_pause`, `run_resume`, `run_finish`, `run_recover` | session ID, recovery choice | `ActiveRun` | 4 |
 | `data_export`, `data_delete_local` | scope, confirmation | `ExportFile` or none | 5 |
 
-`MyProfile` and one's own `Post` carry a `wordsRevision` and a `privacyRevision`. `profile_update` and `post_update` send back the ones that the person saw (C18 of the [shared design](../specs/phase-1-design.md#changes-made-while-building)). After an outdated or lost answer, Rust reads the current state and answers with success if everything is as asked. It never widens anything again by itself.
+`MyProfile` and one's own `Post` carry a `wordsRevision` and a `privacyRevision`. `profile_update` and `post_update` send back the ones that the person saw (C18 of the [shared design](../specs/phase-1-design.md#changes-made-while-building)). After an outdated or lost answer, Rust reads the current state and answers with success if everything is as asked. A narrower audience in a refused change is saved all the same. It never widens anything again by itself.
 
 While a privacy choice is being sent, or may still take effect after a lost answer, the audience is not known. `profile_me` then has `privacyKnown: false`, and one's own `Post` has a `privacyRevision` but `visibility: null`. The interface shows no audience as certain, and a new post starts with "Only me". Rust keeps this knowledge, also after a restart, and settles it at the next read that reaches the server.
 

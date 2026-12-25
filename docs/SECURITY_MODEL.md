@@ -68,11 +68,12 @@ Every endpoint is tested as nine viewers: author, close friend, friend, pending 
 
 ## Server
 
+- The API, the sign-in service and the photo storage are public through a Cloudflare Tunnel, which passes on only a short list of paths. The admin and sign-up addresses of the sign-in service and the list of stored files are not reachable from outside. The [checks](PRODUCTION_SERVER.md#public-addresses) were made on 2026-12-25.
 - The API's database role cannot change the schema. Migrations use a separate role.
 - Uploads: only JPEG, 10 MB limit, 6 megapixel limit, type determined from file content, a limited number at a time (C6), decoded and re-encoded on the server. This removes EXIF and rejects malformed files even from a modified app. The phone also removes EXIF before uploading.
 - A stored picture always has a record or a delete job. The job is saved before the file is, so a stop in between leaves nothing behind.
-- Rate limits apply per person, and per address for requests without a valid token. They are held in process memory while there is one instance. Sign-in limits belong to the sign-in service. The address is taken from `CF-Connecting-IP` only when `TRUST_CF_CONNECTING_IP=true`, because anyone can send that header directly.
-- Secrets come from the environment. The token that may erase sign-in users is held only by the API and never logged. Logs contain method, route without its IDs, status and duration, and for jobs their kind and attempt. Technical errors are added without links and tokens. The sign-in service has its own log and audit table, which must be set as [PRODUCTION_SERVER.md](PRODUCTION_SERVER.md#sign-in-service) says.
+- Rate limits apply per person, and per address for requests without a valid token. They are held in process memory while there is one instance. Sign-in limits belong to the sign-in service. The address is taken from `CF-Connecting-IP` only when `TRUST_CF_CONNECTING_IP=true`, because anyone can send that header directly. It is `true` in production, where the port is published on the server itself only.
+- Secrets come from the environment. The token that may erase sign-in users is held only by the API and never logged. Logs contain method, route without its IDs, status and duration, and for jobs their kind and attempt. Technical errors are added without links and tokens. The sign-in service has its own log and audit table. In production the table is off and the log level is `warn`, for the reasons in [PRODUCTION_SERVER.md](PRODUCTION_SERVER.md#sign-in-service).
 - The operator handles reports with commands on the server. Their output does not name the person who reported.
 
 ## Main threats

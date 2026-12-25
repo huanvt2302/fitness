@@ -28,7 +28,7 @@ use crate::{
     limits::Limit,
     shared::{
         CARD, Cursor, MAX_PAGE_SIZE, Member, PAGE_SIZE, Path, card, is_visible, not_widened_by, visibility,
-        visibility_text,
+        visibility_text, wider_than,
     },
 };
 
@@ -295,8 +295,10 @@ async fn store(db: &PgPool, author: Uuid, media: Uuid, body: &CreatePostBody) ->
     Ok(())
 }
 
-/// One statement checks both parts and saves everything or nothing. Every accepted audience raises the privacy
+/// One statement checks both parts and saves the whole change or refuses it. Every accepted audience raises the privacy
 /// revision, also without a change of value, so that every older wider choice on its way is refused from then on.
+/// A refusal still saves an audience that is narrower than the stored one, because the app can stop before it sends
+/// that alone.
 async fn update(
     State(app): State<App>,
     Member(viewer): Member,
@@ -305,6 +307,7 @@ async fn update(
 ) -> Result<Json<Post>, ApiError> {
     let Json(body) = body?;
     let new_caption = body.caption.as_deref().map(caption).transpose()?;
+    let mut tx = app.db.begin().await?;
     let checked: Option<(bool, bool)> = sqlx::query_as(
         "WITH found AS (
            SELECT id, NOT $3 OR COALESCE(words_revision = $5, false) AS words,
@@ -327,8 +330,21 @@ async fn update(
     .bind(body.visibility.map(visibility_text))
     .bind(body.visibility.map(not_widened_by))
     .bind(body.privacy_revision)
-    .fetch_optional(&app.db)
+    .fetch_optional(&mut *tx)
     .await?;
+    // The row stays locked until the commit, so the checks above still hold.
+    if let (Some((false, _) | (_, false)), Some(to)) = (checked, body.visibility) {
+        sqlx::query(
+            "UPDATE posts SET visibility = $2, privacy_revision = privacy_revision + 1, updated_at = now()
+             WHERE id = $1 AND visibility = ANY($3)",
+        )
+        .bind(id)
+        .bind(visibility_text(to))
+        .bind(wider_than(to))
+        .execute(&mut *tx)
+        .await?;
+    }
+    tx.commit().await?;
     match checked {
         Some((true, true)) => Ok(Json(one(&app.db, viewer, id).await?)),
         Some((words, privacy)) => Err(ApiError::Outdated { words: !words, privacy: !privacy }),

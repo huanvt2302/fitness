@@ -1,6 +1,6 @@
 # Validation: settings, blocked people and deletion
 
-**Date**: 2026-12-25, 16:40 to 17:50 (+07). **Result**: 45 acceptance scenarios: 31 PASS, 7 PARTLY, 2 FAIL, 5 NOT RUN.
+**Date**: 2026-12-25, 16:40 to 17:50 (+07). **Result**: 45 acceptance scenarios: 33 PASS, 7 PARTLY, 0 FAIL, 5 NOT RUN. US6 scenarios 3 and 5 failed in this run and passed after a correction on the same day.
 
 - App: debug build of the working tree, on the emulator with Android 17 (API 37), 1080 x 2400. English unless stated.
 - Server: a local copy of the API with the sign-in service, database and storage of `services/dev`. Google was replaced by the debug stand-in, which reads an invented token from a file.
@@ -79,14 +79,14 @@
 |---|---|---|
 | 1 | PASS | English phone. A Vietnamese phone was not tried |
 | 2 | PARTLY | Failed at first: an open message kept the old language. Corrected and seen in the app. TalkBack's voice was not tried |
-| 3 | FAIL | The app changes at once and is readable, but the clock and signal signs of the phone stay dark on the dark app and cannot be read |
+| 3 | PASS | Failed at first: the clock and signal signs of the phone stayed dark on the dark app. Corrected; `StatusBarTest` passes on the emulator |
 | 4 | PASS | Forced stop, offline |
-| 5 | FAIL | The app follows, the clock and signal signs do not until the next start |
+| 5 | PASS | Failed at first: the clock and signal signs did not follow until the next start. Corrected; `StatusBarTest` passes on the emulator |
 | 6 | PASS |  |
 
 ## Defects
 
-1. **Open**: after a change of theme in the app or the phone, the signs at the top of the screen keep their old color. `MainActivity` chooses it once, from the phone's theme. The repair needs a call from the app to Android.
+1. Corrected: after a change of theme in the app or the phone, the signs at the top of the screen kept their old color. Test in `StatusBarTest.kt`, 3 of 3 passed on the emulator.
 2. Corrected: a message stayed in the old language after a change of language. Test in `settings.test.ts`.
 
 ## Logs

@@ -1070,6 +1070,57 @@ async fn words_and_audience_are_protected_separately(db: PgPool) {
     }
 }
 
+/// Otherwise the wider audience stays when the app stops before it sends the rest alone.
+#[sqlx::test(migrations = "./migrations")]
+async fn a_refusal_still_saves_what_makes_something_narrower(db: PgPool) {
+    let app = app(&db);
+    let author = person(&db, "author").await;
+    let post = old_post(&db, author, "FRIENDS", 1).await;
+    let path = format!("/posts/{post}");
+    let refused = async |path: &str, body: Value, parts: &[&str]| {
+        let (status, problem) = call(&app, author, "PATCH", path, Some(body)).await;
+        let fields: Vec<_> = parts.iter().map(|p| json!({ "field": p, "reason": "outdated" })).collect();
+        assert_eq!((status, &problem["fields"]), (CONFLICT, &json!(fields)));
+        call(&app, author, "GET", path, None).await.1
+    };
+    let (words, privacy) = ("wordsRevision", "privacyRevision");
+    // Complete as the installed app sends it.
+    let body = json!({ words: 7, "caption": "x", privacy: 1, "visibility": "CLOSE_FRIENDS" });
+    let mut expected = call(&app, author, "GET", &path, None).await.1;
+    expected["visibility"] = "CLOSE_FRIENDS".into();
+    expected[privacy] = 2.into();
+    assert_eq!(refused(&path, body.clone(), &[words]).await, expected);
+    // The same once more changes nothing, and an older wider choice is refused from then on.
+    assert_eq!(refused(&path, body, &[words]).await, expected);
+    assert_eq!(refused(&path, json!({ privacy: 1, "visibility": "FRIENDS" }), &[privacy]).await, expected);
+
+    let sql = "UPDATE profiles SET default_visibility = 'CLOSE_FRIENDS', searchable = true";
+    let mut expected = call(&app, author, "GET", "/me", None).await.1;
+    for (body, parts, search, default) in [
+        (json!({ words: 7, "bio": "x", "searchable": false }), vec![words], false, "CLOSE_FRIENDS"),
+        (json!({ words: 7, "bio": "x", "defaultVisibility": "ONLY_ME" }), vec![words], true, "ONLY_ME"),
+        // Each value counts alone: the wider one next to it is not saved.
+        (
+            json!({ "searchable": false, "defaultVisibility": "FRIENDS" }),
+            vec![privacy],
+            false,
+            "CLOSE_FRIENDS",
+        ),
+        (
+            json!({ words: 7, "bio": "x", "searchable": false, "defaultVisibility": "FRIENDS" }),
+            vec![words, privacy],
+            false,
+            "CLOSE_FRIENDS",
+        ),
+    ] {
+        sqlx::raw_sql(sql).execute(&db).await.unwrap();
+        expected[privacy] = (expected[privacy].as_i64().unwrap() + 1).into();
+        expected["searchable"] = search.into();
+        expected["defaultVisibility"] = default.into();
+        assert_eq!(refused("/me", body, &parts).await, expected);
+    }
+}
+
 /// Sends all requests at once and gives the number of accepted ones.
 async fn at_once(app: &Router, who: Uuid, path: &str, bodies: Vec<Value>) -> i64 {
     let sent = bodies.into_iter().map(|body| {

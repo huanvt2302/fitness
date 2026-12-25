@@ -8,7 +8,7 @@
 use std::{
     collections::{HashMap, HashSet},
     path::{Path, PathBuf},
-    sync::{Arc, Mutex as StdMutex},
+    sync::{Arc, Mutex as StdMutex, atomic::AtomicU64},
 };
 
 use fitness_contracts::PendingPost;
@@ -44,6 +44,8 @@ pub struct Account {
     pub(crate) own_posts: StdMutex<HashSet<Uuid>>,
     /// The paths of the privacy choices whose request is running.
     pub(crate) choices: StdMutex<Vec<String>>,
+    /// Counts the choices that have noted their revision.
+    pub(crate) noted: AtomicU64,
     /// Held while a privacy choice begins, and while it is found out how an earlier one has ended.
     pub(crate) settling: Mutex<()>,
 }
@@ -85,6 +87,7 @@ impl Account {
             published: StdMutex::default(),
             own_posts: StdMutex::default(),
             choices: StdMutex::default(),
+            noted: AtomicU64::default(),
             settling: Mutex::new(()),
         };
         account.prepare_posts().await?;

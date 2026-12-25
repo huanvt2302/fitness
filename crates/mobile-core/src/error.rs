@@ -78,7 +78,7 @@ impl CoreError {
         }
     }
 
-    /// The change was based on an older state, so nothing of it was saved.
+    /// The change was based on an older state, so only what makes something narrower was saved.
     pub(crate) fn is_outdated(&self) -> bool {
         self.names("wordsRevision", "outdated") || self.names("privacyRevision", "outdated")
     }

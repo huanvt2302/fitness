@@ -7,14 +7,18 @@
 - People, all invented: An and Binh (both used in the app), Dũng (friend) and Chi (unrelated), who acted through the API.
 - Offline means airplane mode with the connection to the local API cut. Lost answers and server errors came from a small proxy in front of the API.
 - **API** in a row means that the scenario was checked with requests or the database, not on a screen.
-- PASS means that it was run on this day. An empty "How" means on the app's screens, exactly as the scenario describes it. PARTLY names what is missing. Never run here: a real phone, real Google sign-in and TalkBack.
+- PASS means that it was run on this day. An empty "How" means on the app's screens, exactly as the scenario describes it. PARTLY names what is missing. Never run here: TalkBack. A real phone and real Google were used only as the next section says.
+
+## On a real phone
+
+Later on 2026-12-25, the app from `scripts/build-android.sh`, signed with a debug key, was installed on an OPPO Find X8 with Android 17 as an update over Phase 0, against the production server. It started without a crash in the one start that was watched. The owner signed in with a real Google account and reached the new-profile screen. This proves US1 scenario 2 and the sign-in part of E1. Every other result in this file comes from the emulator.
 
 ## US1 Sign in with Google
 
 | # | Result | How |
 |---|---|---|
 | 1 | PASS | One button, no fields |
-| 2 | PASS | New person reached the new-profile screen |
+| 2 | PASS | New person reached the new-profile screen. Also with real Google on a real phone |
 | 3 | PASS | An and Binh signed in again and saw the signed-in screens |
 | 4 | PASS | Stand-in only: no token file counts as a closed sheet. Screen unchanged, no error |
 | 5 | NOT RUN | Needs a phone without Google |
@@ -82,7 +86,7 @@
 
 | # | Result | How |
 |---|---|---|
-| E1 Register and sign in | PASS with the Google stand-in | US1 and US3 above |
+| E1 Register and sign in | PASS with the Google stand-in | US1 and US3 above. With real Google only the sign-in was run, not the registration |
 | E14 Log out, caches cleared | PASS | After sign-out the app folder had no session, draft, picture, caption, name or token. What remained: the fitness database, `settings.json`, an empty alarm list and WebView counters |
 
 ## Phase 0 while signed in
@@ -102,4 +106,4 @@ The full Android log (no crash, no "not responding") and the log of the API copy
 
 ## Not run
 
-Everything marked above, TalkBack, 20 counted forced restarts, an update from a Phase 0 installation, and the success criteria that need them.
+Everything marked above, TalkBack, 20 counted forced restarts, the records of a Phase 0 installation after an update, everything on a real phone after the new-profile screen opens, and the success criteria that need them.

@@ -1,6 +1,6 @@
 # Test Strategy
 
-Status: in use. The tables say what exists and what is missing, checked on 2026-12-25. Nothing has been tested with a real Google sign-in. No Phase 1 function has been tested on a real phone; there, only installing and starting an earlier build was checked ([DEVICE_COMPATIBILITY.md](DEVICE_COMPATIBILITY.md)).
+Status: in use. The tables say what exists and what is missing, checked on 2026-12-25. On a real phone, only installing, starting and one sign-in with a real Google account up to the new-profile screen were checked ([DEVICE_COMPATIBILITY.md](DEVICE_COMPATIBILITY.md)). Photo upload over the internet and two people on two phones have not been tested.
 
 ## Levels
 
@@ -9,13 +9,13 @@ Status: in use. The tables say what exists and what is missing, checked on 2026-
 | Domain | Duration, distance, pace, recorder, recurrence, text and age rules; property tests | Goals, with F14 | `crates/domain`, `cargo test` | CI |
 | Phone core | SQLite, migrations, recovery, import, sessions, unsent posts, saved pictures, account deletion, log content. The server is a small stand-in | | `crates/mobile-core/tests` | CI |
 | App shell | Channels, picture address, run recovery, opening the core for services | The commands themselves inside a WebView | `apps/mobile/src-tauri/src` | CI |
-| API | Every route, access matrix, limits, uploads, jobs, deletion log, content of request logs. Real PostgreSQL and MinIO in Docker | A real backup and restore | `services/api/tests` | CI |
+| API | Every route, access matrix, limits, uploads, jobs, deletion log, content of request logs. Real PostgreSQL and MinIO in Docker | A real backup and restore. The photo storage used in production, Versity S3 Gateway | `services/api/tests` | CI |
 | Contracts | Generated TypeScript types match. Unknown fields are refused, and answers hold no health or route field | OpenAPI is not generated | `export-types --check`, `matrix.rs`, `posts.rs` | CI |
 | Frontend | Screens, forms, states, translations, contrast, with real components and an invented core in jsdom | Layout, 320 dp, 200% text, TalkBack | Vitest, `svelte-check` | CI |
-| Android app | Back after the app was left and opened again | Everything else of the activity | Instrumented test in `gen/android/app`, on an emulator without a signed-in account | By hand |
+| Android app | Back after the app was left and opened again. Color of the status bar signs after a change of theme | Everything else of the activity | Instrumented tests in `gen/android/app`, on an emulator without a signed-in account | By hand |
 | Android plugin | Keystore, pictures, picker and camera, Google sheet with an invented answer, alarms, health reader, recording service | Android versions other than the emulator's for the Phase 1 parts | Instrumented tests in `plugins/android-platform` | By hand on an emulator. CI runs only Android Lint |
-| Real sign-in service | Sign-in, renewal, sign-out, erasing a user, with a stand-in for Google | Google itself | `real_sign_in.rs`, `real_sign_in_service.rs`; ignored by default, need `services/dev/up.sh` | By hand |
-| Physical | Nothing yet | GPS, battery, watch sync, manufacturer behavior | Written protocol | Phases 3, 4 and 5 |
+| Real sign-in service | Sign-in, renewal, sign-out, erasing a user, with a stand-in for Google | Google itself. One sign-in was done by hand on a phone | `real_sign_in.rs`, `real_sign_in_service.rs`; ignored by default, need `services/dev/up.sh` | By hand |
+| Physical | One sign-in with Google on one phone | The rest of Phase 1, GPS, battery, watch sync, manufacturer behavior | Written protocol | Phases 3, 4 and 5 |
 
 An emulator can show correct logic. It cannot show battery use, real GPS quality or manufacturer power management.
 

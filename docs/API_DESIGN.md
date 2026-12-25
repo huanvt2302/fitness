@@ -83,7 +83,9 @@ There is no endpoint for personal fitness records. An invite is a code to type, 
 | Audience, default audience or search, equal or narrower than now | Always. `privacyRevision` may be missing or old |
 | The same, wider than now | With the current `privacyRevision` |
 
-`ONLY_ME` is the narrowest, then `CLOSE_FRIENDS`, then `FRIENDS`. Search off is narrower than on. One statement checks and saves everything or nothing. It raises the number of each part in the request, also when no value changes, so every older request to widen something is refused from then on. The 409 names each part that is outdated, also when its revision is missing.
+`ONLY_ME` is the narrowest, then `CLOSE_FRIENDS`, then `FRIENDS`. Search off is narrower than on. One statement checks the request and saves all of it, or refuses it. It raises the number of each part in the request, also when no value changes, so every older request to widen something is refused from then on. The 409 names each part that is outdated, also when its revision is missing.
+
+A refused request still saves, in the same transaction, each audience or search value in it that is narrower than the stored one, and raises `privacyRevision` once. The answer stays 409 and has the same fields as before. A `GET` then gives the current state. Requests from apps installed before this rule work without a change.
 
 An app from before this rule cannot change posts or profiles any more, and a newer app cannot read a profile from an older server. The server must be updated first.
 

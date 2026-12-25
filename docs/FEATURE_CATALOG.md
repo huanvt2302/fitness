@@ -1,6 +1,6 @@
 # Feature Catalog
 
-Status: the Phase 1 features are built and their automated tests pass locally. They are not accepted: no end-to-end scenario has a recorded result, no Phase 1 function was tested on a real phone, and nobody has signed in with a real Google account. No Phase 1 task is ticked. "Phase 0 trial only" means that test screens or tests of a technical trial exist, without the feature. Complexity: S, M, L, XL, explained in [ROADMAP.md](ROADMAP.md#effort).
+Status: the Phase 1 features are built and their automated tests pass locally. They run on the production server since 2026-12-25. They are not accepted: the end-to-end scenarios were run only on an emulator with a stand-in for Google. On a real phone, only a sign-in with a real Google account up to the new-profile screen was tested. No Phase 1 task is ticked. "Phase 0 trial only" means that test screens or tests of a technical trial exist, without the feature. Complexity: S, M, L, XL, explained in [ROADMAP.md](ROADMAP.md#effort).
 
 | ID | Feature | Priority | Depends on | Complexity | Phase | Status |
 |---|---|---|---|---|---|---|

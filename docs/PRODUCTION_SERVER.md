@@ -1,6 +1,8 @@
 # Production Server
 
-Status: the Phase 0 API and its first migration were deployed on 2026-12-25 with the owner's approval. It listens only on the server itself. Nothing is public. Phase 1 is not deployed: the sections on the sign-in service, photo storage, settings, reports and restoring describe what it needs. They follow the code and local tests, and none of it has been tried on this server.
+Status: Phase 1 runs here since 2026-12-25: API image `f1b1e6d0dd3b` with migrations 0001 to 0004, the sign-in service and photo storage. A database dump was saved before. With the owner's approval, three addresses are public through the existing Cloudflare Tunnel.
+
+Tried on this server: the checks under [Public addresses](#public-addresses), and one sign-in with a real Google account from a phone, up to the new-profile screen. Not tried: a photo upload over the internet, and two people on two phones. The sections on reports and restoring follow the code and local tests.
 
 ## Host
 
@@ -15,21 +17,44 @@ Folder on the server: `~/project/fitness-prod`
 | PostgreSQL 17 | Own project, network and volume. No published port. 1 GB memory limit |
 | `fitness_migrator` | Owns the schema and runs migrations |
 | `fitness_api` | Reads and writes rows; cannot change the schema |
-| Passwords | Generated on the server in `.env`, readable only by the owner |
+| Passwords | Generated on the server in `.env`, readable only by the owner. All were replaced once before the addresses were opened |
 | API | `fitness-api:<commit>`, on `127.0.0.1:8090`, read-only file system, 512 MB memory limit |
-| Sign-in and photo storage | Not set up. Until then every private request is refused. See below |
-| Backup | At start and every 24 hours, kept 14 days in `backups/` on the same disk |
+| `auth` | Sign-in service, GoTrue v2.189.0, Google only |
+| `storage` | Photo storage, Versity S3 Gateway v1.12.0. Keeps plain files on a volume |
+| `files` | Every hour, removes files under `uploads/` that are older than one day. Every day, saves photos and the deletion log in a tar file, kept 14 days on the same disk |
+| Deletion log | On a volume of its own |
+| Database backup | At start and every 24 hours, kept 14 days in `backups/` on the same disk |
+
+## Public addresses
+
+The tunnel passes on only these paths:
+
+| Address | Paths |
+|---|---|
+| `fitness-api.fluxion.vn` | `/health`, `/api/v1/` |
+| `fitness-auth.fluxion.vn` | `/token`, `/logout`, `/.well-known/jwks.json` |
+| `fitness-media.fluxion.vn` | `/media/...` |
+
+Checked from outside on 2026-12-25:
+
+| Request | Answer |
+|---|---|
+| Health of the API | 200 |
+| Private request without a token | 401 |
+| Admin, health and sign-up addresses of the sign-in service | 404 |
+| Picture without a signed link | 403 |
+| List of the files in the bucket | 404 |
 
 ## Rules
 
 - Other projects on the server are not changed.
-- The API will use its own hostname under fluxion.vn. `api.fluxion.vn` belongs to another project.
-- The database network has no internet access. Only the API also has a second network, for token keys and photo storage. The sign-in service will need one too, for Google's public keys.
+- FitnessCircle uses its own hostnames under fluxion.vn. `api.fluxion.vn` belongs to another project.
+- The database network has no internet access. The API also has a second network, for token keys and photo storage. The sign-in service needs internet access for Google's public keys.
 - Deployment and any change to the Cloudflare tunnel need the owner's approval.
 
 ## Sign-in service
 
-A self-run copy of Supabase Auth, `supabase/gotrue:v2.189.0`, the version used by `services/dev`. Phones reach it at their own address, and the API reaches it inside the server. It needs its own database role and schema, which the API's role cannot read.
+A self-run copy of Supabase Auth, `supabase/gotrue:v2.189.0`, the version used by `services/dev`. Phones reach it at its public address, and the API reaches it inside the server. It needs its own database role and schema, which the API's role cannot read.
 
 | Setting of the service | Value | Reason |
 |---|---|---|
@@ -43,17 +68,17 @@ A self-run copy of Supabase Auth, `supabase/gotrue:v2.189.0`, the version used b
 | `GOTRUE_AUDIT_LOG_DISABLE_POSTGRES` | `true` | Otherwise its audit table keeps the email address after an account was deleted |
 | `GOTRUE_LOG_LEVEL` | `warn` | Set together with the line above so that the container log does not hold the address either |
 
-The last two settings were tested together on a temporary copy of this version: after a deletion, its tables and log no longer named the invented person. They affect new entries only. A table that already has rows must be emptied once. Google sign-in with a real client ID has not been tested.
+The last two settings were tested together on a temporary copy of this version: after a deletion, its tables and log no longer named the invented person. They affect new entries only. A table that already has rows must be emptied once. Both are set on this server. A sign-in with a real Google account worked on 2026-12-25.
 
-Its `/admin` addresses can erase users. Do not make them reachable from outside.
+Its `/admin` addresses can erase users. They answer 404 from outside. Keep it so.
 
 ## Photo storage
 
-One private bucket that speaks the S3 protocol. Cloudflare R2 is proposed and not decided (D5). Local tests use MinIO.
+One private bucket that speaks the S3 protocol, on this Mac (D5). Versity S3 Gateway serves it and keeps plain files on a volume. Local tests use MinIO.
 
 - The key of the API needs to read, write and delete objects in this bucket only. Phones use signed links, so nothing is public.
-- Set a rule in the storage that deletes everything under `uploads/` after one day. Original pictures can hold a location. The API deletes them itself, and the rule covers what it could not.
-- Files are not part of the database backup.
+- Original pictures under `uploads/` can hold a location. The API deletes them itself. The service `files` removes every hour what is older than one day, which covers what the API could not delete.
+- Files are not part of the database backup. The service `files` saves them in a daily tar file. File attributes, such as the content type, are not in it, so unpacking it does not bring them back. No restore from it is recorded.
 
 ## Settings of the API
 
@@ -69,13 +94,13 @@ They are environment variables from `.env`. A partly filled group stops the star
 | `AUTH_ADMIN_URL`, `AUTH_ADMIN_TOKEN` | The sign-in service inside the server, and a token with the role `service_role` | Erasing accounts waits before the sign-in user, with a warning |
 | `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY` | Photo storage as the API reaches it | Photo requests answer 503, and file deletions wait |
 | `S3_PUBLIC_ENDPOINT` | The address in links for phones, when it differs from `S3_ENDPOINT`. Must be HTTPS | Links use `S3_ENDPOINT` |
-| `TRUST_CF_CONNECTING_IP` | `true` only when every request comes through Cloudflare. Then the limit for requests without a valid token counts the visitor's address. Anyone who reaches the API directly could invent that address | `false`: all visitors through the tunnel share one limit |
+| `TRUST_CF_CONNECTING_IP` | `true` only when every request comes through Cloudflare. Then the limit for requests without a valid token counts the visitor's address. Anyone who reaches the API directly could invent that address | `false`: all visitors through the tunnel share one limit. Here it is `true`, because the port is published on this Mac only |
 | `DELETION_LOG` | File for accepted deletions, see below | After a restore, deleted data comes back. The API warns when it starts |
 
-`DELETION_LOG` needs a volume of its own:
+`DELETION_LOG` needs a volume of its own, and has one here:
 
 - The container's file system is read-only and the program does not run as root, so its user must be able to write to the volume.
-- Keep the file outside the database and its backups, and copy it to another place. It holds ID, kind and time only.
+- Keep the file outside the database and its backups, and copy it to another place. The daily copy is still on the same disk. It holds ID, kind and time only.
 - Never empty or replace it while a backup older than its lines still exists.
 - If it cannot be written, erasure waits and the API logs an error every 30 seconds. A deletion can take up to 30 seconds to reach the file.
 
@@ -119,9 +144,9 @@ Before step 5, the owner must decide how to protect people whose blocks were los
 
 ## Before real users
 
-- Copy backups to a different place. A disk failure now loses the data and its backups together.
+- Copy the backups of database, photos and deletion log to a different place. A disk failure now loses the data and its backups together.
 - Enable automatic restart after power loss, which is off, and test that the containers return.
 - Consider FileVault. It is off, so the disk is not protected by it. With FileVault on, a restart needs someone to unlock the Mac.
-- Test a restore again with real migrations and the deletion log. Tests only imitated a restore by putting rows back.
-- Set up the sign-in service, storage and settings above, and try a sign-in with a real Google account on a phone.
-- Build the release app with `FITNESS_API_URL`, `FITNESS_AUTH_URL` and `FITNESS_GOOGLE_CLIENT_ID`. Also set `RUSTFLAGS="--remap-path-prefix=$HOME=/home"`, because the library otherwise contains the path of the home folder. This last setting has not been tried.
+- Test a restore again with real migrations, photos and the deletion log. Tests only imitated a restore by putting rows back.
+- Try a photo upload over the internet, and two people on two phones.
+- Sign the app with a release key. The one on the test phone was built with `scripts/build-android.sh` and signed with the debug key of the development Mac.

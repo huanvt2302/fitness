@@ -123,6 +123,12 @@ pub fn not_widened_by(value: PostVisibility) -> Vec<&'static str> {
     PostVisibility::ALL.into_iter().filter(|now| !value.is_wider_than(*now)).map(visibility_text).collect()
 }
 
+/// The stored audiences that `value` makes narrower.
+#[must_use]
+pub fn wider_than(value: PostVisibility) -> Vec<&'static str> {
+    PostVisibility::ALL.into_iter().filter(|now| now.is_wider_than(value)).map(visibility_text).collect()
+}
+
 #[must_use]
 pub fn activity_text(kind: ActivityKind) -> &'static str {
     fitness_domain::ActivityType::from(kind).as_str()

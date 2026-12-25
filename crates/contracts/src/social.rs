@@ -91,7 +91,8 @@ dto!(
     }
 );
 request!(
-    /// `null` or a missing field keeps the current value. An empty `bio` removes it. Everything is saved or nothing.
+    /// `null` or a missing field keeps the current value. An empty `bio` removes it. Everything is saved or
+    /// nothing, except that a refused request still saves what makes something narrower.
     #[derive(Default)]
     UpdateProfileRequest {
         /// The one that the person saw. Needed for the three fields below. When it has changed, they are refused with

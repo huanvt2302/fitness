@@ -42,6 +42,10 @@ pub enum Fault {
     Auth(u16, &'static str),
     /// Waits this many milliseconds and then works.
     Slow(u64),
+    /// Works at once, and answers after this many milliseconds.
+    SlowAnswer(u64),
+    /// Does nothing, and answers 429 after this many milliseconds.
+    SlowBusy(u64),
 }
 
 #[derive(Default)]
@@ -66,6 +70,8 @@ pub struct Server {
     pub expires_in: u64,
     /// Accepts every token as this person's, for tokens of the real sign-in service.
     pub anyone: Option<Uuid>,
+    /// Works like the API before a refusal saved what makes something narrower.
+    pub is_older: bool,
     count: u32,
     base: String,
 }
@@ -223,11 +229,31 @@ async fn handle(
             return answer((status, json!({ "code": status, "error_code": code, "msg": "x" })), false);
         }
         Some(Fault::Slow(ms)) => tokio::time::sleep(std::time::Duration::from_millis(ms)).await,
-        Some(Fault::After) | None => {}
+        Some(Fault::SlowBusy(ms)) => {
+            tokio::time::sleep(std::time::Duration::from_millis(ms)).await;
+            return answer(problem(429, "RATE_LIMITED", "", ""), true);
+        }
+        Some(Fault::After | Fault::SlowAnswer(_)) | None => {}
     }
+    let done = respond(&state, fault, &method, &path, token, body, is_api);
+    if let Some(Fault::SlowAnswer(ms)) = fault {
+        tokio::time::sleep(std::time::Duration::from_millis(ms)).await;
+    }
+    done
+}
+
+fn respond(
+    state: &Shared,
+    fault: Option<Fault>,
+    method: &Method,
+    path: &str,
+    token: Option<&str>,
+    body: Bytes,
+    is_api: bool,
+) -> Response<Body> {
     let mut state = state.lock().unwrap();
     if path.starts_with("/files/") {
-        let reply = file(&mut state, &method, &path, body);
+        let reply = file(&mut state, method, path, body);
         return if fault == Some(Fault::After) { plain(502, "lost") } else { reply };
     }
     let text = path.split('?').next().unwrap();
@@ -237,7 +263,7 @@ async fn handle(
     } else if is_api {
         api(&mut state, method.as_str(), text, token, &json)
     } else {
-        auth(&mut state, &path, token, &json)
+        auth(&mut state, path, token, &json)
     };
     if fault == Some(Fault::After) { plain(502, "lost") } else { answer(reply, is_api) }
 }
@@ -334,6 +360,7 @@ fn api(state: &mut Server, method: &str, path: &str, token: Option<&str>, body: 
                 profile,
                 body,
                 &["displayName", "bio", "preferredActivities", "searchable", "defaultVisibility"],
+                state.is_older,
             )
         }
         ("PUT", ["me", "avatar"]) => {
@@ -368,7 +395,7 @@ fn api(state: &mut Server, method: &str, path: &str, token: Option<&str>, body: 
         ("GET", ["posts", id]) => find(state, id).map_or_else(missing, |p| (200, p)),
         ("PATCH", ["posts", id]) => {
             let found = state.posts.iter_mut().find(|p| p["id"] == *id);
-            found.map_or_else(missing, |post| change(post, body, &["caption", "visibility"]))
+            found.map_or_else(missing, |post| change(post, body, &["caption", "visibility"], state.is_older))
         }
         ("DELETE", ["posts", id]) => {
             if find(state, id).is_none() {
@@ -388,7 +415,8 @@ fn api(state: &mut Server, method: &str, path: &str, token: Option<&str>, body: 
 }
 
 /// As the API does it: words need their current revision, and privacy only to become wider. An empty text removes it.
-fn change(current: &mut Value, body: &Value, fields: &[&str]) -> Reply {
+/// A refusal still saves what makes something narrower.
+fn change(current: &mut Value, body: &Value, fields: &[&str], is_older: bool) -> Reply {
     let width = |value: &Value| match value.as_str() {
         Some(text) => {
             ["ONLY_ME", "CLOSE_FRIENDS", "FRIENDS"].iter().position(|known| *known == text).unwrap()
@@ -406,6 +434,14 @@ fn change(current: &mut Value, body: &Value, fields: &[&str]) -> Reply {
         }
     }
     if !outdated.is_empty() {
+        let narrower: Vec<_> =
+            privacy.into_iter().filter(|field| width(&body[*field]) < width(&current[*field])).collect();
+        if !is_older && !narrower.is_empty() {
+            for field in narrower {
+                current[field] = body[field].clone();
+            }
+            current["privacyRevision"] = (current["privacyRevision"].as_i64().unwrap() + 1).into();
+        }
         let (status, mut body) = problem(409, "CONFLICT", "", "");
         body["fields"] = outdated.into();
         return (status, body);

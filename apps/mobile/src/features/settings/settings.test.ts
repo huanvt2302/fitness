@@ -384,6 +384,22 @@ test('while the default is unknown, choosing it again is possible and settles it
   expect(page().getByRole('radio', { name: 'Only me' })).toBeChecked();
 });
 
+test('a change of something else does not make unknown choices look certain', async () => {
+  // Rust has asked, but a lost choice for more people can still arrive.
+  await open('SIGNED_IN', {
+    profile_me: () => own({}, null, false),
+    profile_update: ({ bio }) => ({ ...profile, bio }),
+    profile_set_avatar: () => ({ ...profile, avatarVersion: 'v2' }),
+  });
+  await me.load();
+  expect(me.unsure).toBe(true);
+  await me.setAvatar('d1');
+  expect(me.unsure).toBe(true);
+  await me.update({ wordsRevision: 1, bio: 'I like hills' });
+  expect(me.unsure).toBe(true);
+  expect(me.profile?.bio).toBeNull();
+});
+
 test('a refused change does not make the choices unknown', async () => {
   const app = await openSettings({ profile_update: () => fail('RATE_LIMITED') });
   const asked = app.asked('profile_me').length;

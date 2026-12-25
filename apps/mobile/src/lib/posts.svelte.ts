@@ -58,7 +58,10 @@ class Posts {
     const crossed = asked < (this.#known.get(post.id) ?? 0);
     this.keep(post, this.ask());
     // What was learned in the meantime can be newer than the answer.
-    if (crossed) this.changed();
+    if (crossed) {
+      this.#doubt(id);
+      this.changed();
+    }
     return post;
   }
 

@@ -6,7 +6,7 @@
 //! more, without a revision. That can never widen anything and raises the revision, so the late request is refused.
 //! Until then the audience is not known.
 
-use std::sync::Arc;
+use std::sync::{Arc, atomic::Ordering};
 
 use fitness_contracts::{MyProfile, Post, PostVisibility, UpdateProfileRequest, rest::UpdatePostBody};
 use reqwest::Method;
@@ -169,8 +169,8 @@ fn unanswered(path: &str) -> String {
 struct Running {
     account: Arc<Account>,
     path: String,
-    /// This choice has noted its revision, and no earlier one was unanswered.
-    is_first: bool,
+    /// Set when this choice has noted its revision and no earlier one was unanswered: its number in `noted`.
+    first: Option<u64>,
 }
 
 impl Drop for Running {
@@ -207,9 +207,11 @@ impl MobileCore {
         let turn = account.settling.lock().await;
         let is_unclear = matches!(&result, Err(error) if error.is_unclear());
         if let Some(running) = running {
-            let is_first = running.is_first;
+            let first = running.first;
             drop(running);
-            if is_first && !is_unclear && !account.is_choosing(&path) {
+            // The note can also stand for a choice that began after this one, and whose answer was lost.
+            let is_only = first.is_some_and(|number| number == account.noted.load(Ordering::SeqCst));
+            if is_only && !is_unclear {
                 uncache(&account.storage, &unanswered(&path)).await?;
             }
         }
@@ -223,7 +225,7 @@ impl MobileCore {
             Err(_) if is_unclear => return Err(error),
             Err(error) => return Err(error),
         };
-        // The server saves everything or nothing, but a narrower choice never waits for the rest.
+        // A narrower choice never waits for the rest. The server has saved it, unless it is an older one.
         if let (false, Some(part)) = (is_unclear, now.narrowing(&change)) {
             now = T::ask(self, account, key, Call::new(Method::PATCH, path).body(&part)?).await?;
         }
@@ -292,17 +294,18 @@ impl MobileCore {
         // While an audience is being sent again, a wider choice waits. Otherwise the older value could follow it and
         // take it back. The narrowest choice never waits, and it can be late without harm.
         let _turn = if choice.can_widen { Some(account.settling.lock().await) } else { None };
-        let mut is_first = false;
+        let mut first = None;
         if let (true, Some(revision)) = (choice.can_widen, choice.revision) {
             let key = unanswered(&path);
             let before = cached::<i32>(&account.storage, &key).await?.map(|(revision, _)| revision);
-            is_first = before.is_none();
+            let number = account.noted.fetch_add(1, Ordering::SeqCst) + 1;
+            first = before.is_none().then_some(number);
             if before.is_none_or(|before| before < revision) {
                 cache(&account.storage, &key, &revision, self.0.clock.wall_ms()).await?;
             }
         }
         locked(&account.choices).push(path.clone());
-        Ok(Running { account: account.clone(), path, is_first })
+        Ok(Running { account: account.clone(), path, first })
     }
 
     /// A post that is gone cannot change any more.

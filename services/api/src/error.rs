@@ -23,7 +23,8 @@ pub enum ApiError {
     Conflict,
     #[error("conflict in {0}: {1}")]
     ConflictIn(&'static str, &'static str),
-    /// Which parts of a change were based on an older state than the current one. Nothing of it was saved.
+    /// Which parts of a change were based on an older state than the current one. Only the
+    /// part that makes something narrower was saved.
     #[error("outdated")]
     Outdated { words: bool, privacy: bool },
     #[error("too many requests")]

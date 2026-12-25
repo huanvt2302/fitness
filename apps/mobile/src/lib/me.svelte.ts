@@ -63,10 +63,13 @@ class Me {
 
   /** The revisions are the ones of the profile that the person saw when they decided. */
   update = (changes: Partial<UpdateProfileRequest>) =>
-    this.#change(call('profile_update', { ...UNCHANGED, ...changes }));
+    this.#change(
+      call('profile_update', { ...UNCHANGED, ...changes }),
+      (changes.searchable ?? changes.defaultVisibility ?? null) !== null,
+    );
 
   /** `null` removes the picture. */
-  setAvatar = (draftId: string | null) => this.#change(call('profile_set_avatar', { draftId }));
+  setAvatar = (draftId: string | null) => this.#change(call('profile_set_avatar', { draftId }), false);
 
   set(profile: MyProfile) {
     this.#known = ++this.#clock;
@@ -83,16 +86,18 @@ class Me {
     this.unsure = false;
   }
 
-  async #change(command: Promise<MyProfile>): Promise<MyProfile> {
+  /** `settles`: after it was saved, no earlier privacy choice can take effect any more. */
+  async #change(command: Promise<MyProfile>, settles: boolean): Promise<MyProfile> {
     const asked = ++this.#clock;
     const person = this.#person;
     try {
       const profile = await command;
       if (person !== this.#person) return profile;
+      const stillUnsure = this.unsure && !settles;
       const crossed = asked < this.#known;
       this.set(profile);
       // What was learned in the meantime can be newer than the answer.
-      if (crossed) await this.#readAgain();
+      if (crossed || stillUnsure) await this.#readAgain();
       return profile;
     } catch (error) {
       const detail = commandError(error);

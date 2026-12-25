@@ -1,6 +1,6 @@
 # Roadmap
 
-Status: Phase 0 was approved on 2026-12-25 and is built, with an outdoor run, an older Health Connect version and two other tasks open. The owner asked for Phase 1 the same day, and it is built but its exit condition is not met yet: two people on two phones have not tried it, and Google sign-in needs the owner's client ID. Each later phase needs its own approval.
+Status: Phase 0 was approved on 2026-12-25 and is built, with an outdoor run, an older Health Connect version and two other tasks open. The owner asked for Phase 1 the same day, and it is built and runs on the production server. Its exit condition is not met yet: two people on two phones have not tried it. The owner signed in with a real Google account on one phone and reached the new-profile screen. Each later phase needs its own approval.
 
 ## Phases
 
@@ -101,7 +101,7 @@ These need the product owner. Work proceeds on the recommendation where it can b
 | D2 | Oldest supported Android version | Approved 2026-12-25: Android 9 (API 28), the oldest that can run Health Connect; target API 37 | Done |
 | D3 | Permanent Android application ID | Approved 2026-12-25: `vn.fluxion.fitnesscircle`. It cannot change after the first Play release | Done |
 | D4 | Phones and watches available for testing | An OPPO Find X8 is connected since 2026-12-25; no watch yet. At least one Samsung or Xiaomi phone and one watch, since emulators cannot prove battery behavior | Phase 4; S5 and S6 are complete only on emulators |
-| D5 | Hosting | Owner chose their own Mac mini for production on 2026-12-25. API and PostgreSQL run there ([PRODUCTION_SERVER.md](PRODUCTION_SERVER.md)). Sign-in was decided the same day: Google only, through a self-run copy of Supabase Auth. Still open: photo storage (Cloudflare R2 proposed), the Google client ID, and putting both services on the server | Release of Phase 1 to testers |
+| D5 | Hosting | Owner chose their own Mac mini for production on 2026-12-25. Decided the same day: sign-in with Google only, through a self-run copy of Supabase Auth, and photo storage, both on that Mac mini. API, PostgreSQL, sign-in and photo storage run there ([PRODUCTION_SERVER.md](PRODUCTION_SERVER.md)) | Done |
 | D6 | Route display | Draw the route shape without map tiles. Tiles would send users' locations to a map provider and may cost money | Phase 4 |
 | D7 | Reminder timing | Inexact alarms, with no special permission. S7 measured delays of up to about 8 minutes in deep sleep | Phase 2 |
 | D8 | Backup of personal fitness records | None in the MVP, with export available; consider user-held-key backup later | Phase 2 |

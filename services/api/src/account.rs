@@ -24,7 +24,7 @@ use crate::{
     jobs::{Job, enqueue},
     limits::Limit,
     media::{forget_upload, process},
-    shared::{Member, activities, activity_text, not_widened_by, visibility, visibility_text},
+    shared::{Member, activities, activity_text, not_widened_by, visibility, visibility_text, wider_than},
 };
 
 const AVATAR_SIDE: u32 = 512;
@@ -94,8 +94,8 @@ async fn create(
     Ok(Json(profile))
 }
 
-/// One statement, as for posts. A new picture raises no revision, because it cannot undo anything that is changed
-/// here.
+/// As for posts. After a refusal, each of the two privacy values counts alone. A new picture raises no revision,
+/// because it cannot undo anything that is changed here.
 async fn update(
     State(app): State<App>,
     Member(viewer): Member,
@@ -114,6 +114,7 @@ async fn update(
         }
         texts
     });
+    let mut tx = app.db.begin().await?;
     let row = sqlx::query(
         "WITH asked AS (
            SELECT $2::text IS NOT NULL OR $3 OR $5::text[] IS NOT NULL AS about_words,
@@ -146,13 +147,31 @@ async fn update(
     .bind(request.default_visibility.map(visibility_text))
     .bind(request.default_visibility.map(not_widened_by))
     .bind(request.privacy_revision)
-    .fetch_optional(&app.db)
+    .fetch_optional(&mut *tx)
     .await?
     .ok_or(ApiError::Unauthenticated)?;
     let (words, privacy): (bool, bool) = (row.try_get("words")?, row.try_get("privacy")?);
     if !(words && privacy) {
+        // The row stays locked until the commit, so the checks above still hold.
+        sqlx::query(
+            "UPDATE profiles SET searchable = searchable AND NOT hides,
+               default_visibility = CASE WHEN narrows THEN $3 ELSE default_visibility END,
+               privacy_revision = privacy_revision + 1, updated_at = now()
+             FROM (SELECT searchable AND NOT COALESCE($2, true) AS hides,
+                     COALESCE(default_visibility = ANY($4), false) AS narrows
+                   FROM profiles WHERE id = $1) part
+             WHERE id = $1 AND (hides OR narrows)",
+        )
+        .bind(viewer)
+        .bind(request.searchable)
+        .bind(request.default_visibility.map(visibility_text))
+        .bind(request.default_visibility.map(wider_than))
+        .execute(&mut *tx)
+        .await?;
+        tx.commit().await?;
         return Err(ApiError::Outdated { words: !words, privacy: !privacy });
     }
+    tx.commit().await?;
     Ok(Json(profile_from(&row)?))
 }
 
