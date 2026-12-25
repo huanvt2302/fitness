@@ -4,7 +4,7 @@
 
 **Decision**: Give each reminder two alarms: `setWindow` with a 10-minute window, and `setAndAllowWhileIdle`. The first to arrive shows the notification and cancels the other. Do not request an exact alarm permission.
 
-**Why two**: In S7, `setWindow` alone delivered nothing while the phone slept deeply, and 15 reminders arrived together when it woke.
+**Why two**: In S7, `setWindow` alone delivered nothing while the phone slept deeply, and the 13 due reminders arrived together when it woke.
 
 **Alternatives**: Exact alarms are meant for clock and calendar apps, and need a special permission. WorkManager gives no useful timing guarantee.
 

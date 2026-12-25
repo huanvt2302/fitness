@@ -6,7 +6,7 @@ description: "Tasks for project foundation and technical validation"
 
 **Input**: [Design documents](./)
 
-**Status**: Approved 2026-12-25, in progress.
+**Status**: Approved 2026-12-25. Open: T030 (older Health Connect version), T038 (outdoor run on a phone, needs D4), T053 and T054. T050 and T051 were closed without T030 and T038, whose limits are recorded in `research.md`.
 
 **Tests**: Required by the constitution. Test tasks come before the code they cover.
 
@@ -62,7 +62,7 @@ These block the stories.
 - [X] T012 [US1] Implement `app_status` and the first screen in English and Vietnamese in `apps/mobile/src/`
   - Priority P1. Depends on: T011. Covers: FR-002, NFR-004.
   - Accepted when: US1 scenarios 1 and 2 pass, with component tests.
-- [ ] T013 [US1] Check 16 KB alignment, and record size, memory, startup and build time in `research.md`
+- [X] T013 [US1] Check 16 KB alignment, and record size, memory, startup and build time in `research.md`
   - Priority P1. Depends on: T012. Covers: NFR-002, NFR-003.
   - Accepted when: S1 and S2 have results and decisions.
 
@@ -159,7 +159,7 @@ Shared by User Stories 3, 4 and 5.
 - [X] T036 [US4] Add run commands, `run_progress` and a test screen in `apps/mobile/`
   - Priority P2. Depends on: T012, T035. Covers: FR-007, FR-008.
   - Accepted when: The screen returns to the correct state after recreation.
-- [ ] T037 [US4] Run emulator tests with the screen off, the activity destroyed and the process killed
+- [X] T037 [US4] Run emulator tests with the screen off, the activity destroyed and the process killed
   - Priority P2. Depends on: T036. Covers: FR-008.
   - Accepted when: US4 scenarios 1 to 4 pass on the emulator with a replayed route.
 - [ ] T038 [US4] Run a 30-minute outdoor test on a physical phone and record battery use in `research.md`. Needs D4
@@ -179,7 +179,7 @@ Shared by User Stories 3, 4 and 5.
 - [X] T041 [US5] Test whether the official notification plugin meets US5, and otherwise implement `alarmsReplace` in `plugins/android-platform/android/src/main/java/`
   - Priority P3. Depends on: T025, T040, T019. Covers: FR-009.
   - Accepted when: The choice is recorded with its evidence.
-- [ ] T042 [US5] Run S7 with 20 alarms, idle mode, restart and time-zone change, and record delays in `research.md`
+- [X] T042 [US5] Run S7 with 20 alarms, idle mode, restart and time-zone change, and record delays in `research.md`
   - Priority P3. Depends on: T041. Covers: FR-009, FR-013.
   - Accepted when: US5 scenarios pass with none lost or duplicated.
 
@@ -211,13 +211,13 @@ Shared by User Stories 3, 4 and 5.
 
 ## Phase 11: Close the phase
 
-- [ ] T050 Update decision records, architecture and the risk list with the spike results in `docs/`
+- [X] T050 Update decision records, architecture and the risk list with the spike results in `docs/`
   - Priority P1. Depends on: T013, T016, T022, T025, T030, T038, T042, T049. Covers: FR-013.
   - Accepted when: SC-001 is met, and every decision is accepted or replaced.
-- [ ] T051 Remove spike-only code and commands, and correct `quickstart.md` by following it from the start
+- [X] T051 Remove spike-only code and commands, and correct `quickstart.md` by following it from the start
   - Priority P1. Depends on: T050. Covers: FR-001.
   - Accepted when: SC-002 is met, and `spike_` does not appear in the code.
-- [ ] T052 Run all checks, then `/speckit-converge`, and report remaining gaps to the product owner
+- [X] T052 Run all checks, then `/speckit-converge`, and report remaining gaps to the product owner
   - Priority P1. Depends on: T051. Covers: FR-012.
   - Accepted when: All checks pass or each exception is listed.
 
@@ -241,3 +241,8 @@ Shared by User Stories 3, 4 and 5.
 ## Smallest useful result
 
 T001 to T022 give an installable app with typed calls, local storage and checks. Phase 1 can be specified then, but S8 must pass before private photo work begins.
+
+## Phase 12: Convergence
+
+- [ ] T053 Run the workflow on GitHub after the owner allows the push, and correct any difference from local runs, per FR-012 (partial)
+- [ ] T054 Check Android libraries from Gradle for known vulnerabilities in `.github/workflows/ci.yml`, per FR-012 (partial)

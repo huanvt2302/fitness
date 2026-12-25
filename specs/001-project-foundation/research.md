@@ -87,8 +87,8 @@ Measured on 2026-12-25 on the owner's Mac (Apple silicon) with emulators. **No p
 |---|---|
 | First Android build, debug | 191 s |
 | Installation file | 164 MB debug, 22 MB optimized (arm64) |
-| Cold start | 1,396 ms debug; optimized: @@START@@ |
-| Memory (PSS), optimized, first screen | @@MEM@@ |
+| Cold start | 1,396 ms debug; optimized: median 0.68 s of 8 (0.44 to 1.02 s) |
+| Memory (PSS), optimized, first screen | about 90 MB for the app, and about 190 MB more for Android's separate WebView process |
 | 16 KB alignment | `zipalign -c -P 16` passes, library segments aligned to 0x4000 |
 
 - Commands that are not listed, plugin commands and unknown commands are refused. A page from the internet cannot be opened or fetched.
@@ -127,7 +127,7 @@ Android 17 with synthetic records: three imports added 1, 0 and 0 records. A del
 
 ### S6: recording
 
-Emulator with a replayed route. Recording continues with the screen off and after the app is swiped away. Pause and resume work from the notification. Finishing stops the service. When the process was killed, all 19 saved points were kept, the user was notified, and the app offered to continue, save or discard.
+Emulator with a replayed route. A 30-minute recording with the screen off saved 920 points and 5,402 m of about 5,450 m replayed, with the notification visible throughout. The longest time between points was 4 s. Finishing stopped the service and location updates. Recording continues with the screen off and after the app is swiped away. Pause and resume work from the notification. Finishing stops the service. When the process was killed, all 19 saved points were kept, the user was notified, and the app offered to continue, save or discard.
 
 - The emulator accepted batched location updates and then delivered none, so batching is off. Compare battery use on a phone before turning it on.
 - Location uses Android's GPS provider directly, not Google's fused location. This avoids a dependency, and must be compared on a phone.
@@ -140,14 +140,15 @@ All on Android 17, with the time zone, restart and airplane-mode scenarios.
 
 | Situation | Result |
 |---|---|
-| Deep sleep, `setWindow` alone, 13 due | 0 delivered while asleep; 15 arrived together on waking |
+| Deep sleep, `setWindow` alone, 13 due | 0 delivered while asleep; they arrived together on waking |
 | Deep sleep, with a second `setAndAllowWhileIdle` alarm, 14 due | 14 delivered while asleep, in two groups, none twice. Longest delay 8 min 17 s |
 | Airplane mode and a restart | Delivered 33 s after its time |
+| Three reminders due during and after a restart | All delivered once: 43 s, 12 s and 3 min 57 s after their times |
 | Time zone changed to Tokyo and back | Alarms follow the local time |
 
 Android delivers these alarms in groups, so a delay of up to about 10 minutes is normal.
 
-- **Defect found and fixed**: rebuilding the list dropped a reminder that was already due but not delivered yet, for example during a restart. The list now includes the last hour, and a missed reminder is shown once. In the repeated test, a reminder due while the emulator was restarting appeared as soon as it had started.
+- **Defect found and fixed**: rebuilding the list dropped a reminder that was already due but not delivered yet, for example during a restart. The list now includes the last hour, and a missed reminder is shown once. In the repeated test, a reminder due while the emulator was restarting appeared as soon as it had started, and four automated Android tests cover the rule.
 - After a restart, Android can take up to two minutes to tell the app. This was seen on a heavily loaded emulator.
 - After a forced stop in Android settings, reminders stay off until the app is opened again. Apps cannot change this.
 
