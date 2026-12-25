@@ -115,6 +115,38 @@ test('the terms can be read before they are accepted, and the form is kept', asy
   await title('Feed');
 });
 
+test('a person without a profile can delete the account', async () => {
+  const app = await open('NEEDS_PROFILE', { account_delete: () => true });
+  await type('Username', 'an.example');
+  await tap('Delete my account');
+  await title('Delete my account');
+  goBack();
+  await title('Create your profile');
+  expect(page().getByLabelText('Username')).toHaveValue('an.example');
+  await tap('Delete my account');
+  await tap('Delete account');
+  await answer('Delete account');
+  expect(await button(google)).toBeInTheDocument();
+  expect(app.asked('account_delete')).toHaveLength(1);
+});
+
+test('the unfinished run of another account is explained without naming a tab', async () => {
+  await open('SIGNED_OUT', { auth_sign_in_google: () => fail('CONFLICT', ['run', 'unfinished']) });
+  await tap(google);
+  const alert = await page().findByRole('alert');
+  expect(alert).toHaveTextContent(/A run of another account is not finished. Sign in with that account/);
+  expect(alert).not.toHaveTextContent(/Activity tab/);
+});
+
+test('the sign-in screen and the terms say what the server stores from Google', async () => {
+  await open('SIGNED_OUT');
+  const stored = /email address, name and picture address/;
+  expect(await page().findByText(stored)).toBeInTheDocument();
+  await tap('Terms');
+  await title('Terms');
+  expect(page().getByText(stored)).toHaveTextContent(/IP address/);
+});
+
 test('signing out names the unsent posts and what stays', async () => {
   const waiting = { caption: null, visibility: 'ONLY_ME', state: 'WAITING', errorKey: null } as const;
   const app = await open('SIGNED_IN', {

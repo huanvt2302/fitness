@@ -12,6 +12,9 @@ class Posts {
   #latest = new SvelteMap<string, Post>();
   #removed = new SvelteSet<string>();
   #hidden = new SvelteSet<string>();
+  #clock = 0;
+  /** When the question was asked whose answer is known of a post, or when the post changed here. */
+  #known = new Map<string, number>();
 
   changed = () => void this.version++;
   pendingChanged = () => void this.reports++;
@@ -21,19 +24,50 @@ class Posts {
     if (!this.#latest.has(post.id) && !this.#removed.has(post.id)) this.#latest.set(post.id, post);
   }
 
-  keep(post: Post) {
+  /** The time of a question to the server, for `keep`. */
+  ask = () => ++this.#clock;
+
+  /** An answer can arrive late. It never replaces what was asked or changed after its question. */
+  keep(post: Post, asked: number) {
+    if (asked < (this.#known.get(post.id) ?? 0)) return;
+    this.#known.set(post.id, asked);
     this.#latest.set(post.id, post);
     this.#removed.delete(post.id);
+  }
+
+  async load(postId: string): Promise<Post> {
+    const asked = this.ask();
+    const post = await call('post_get', { postId });
+    this.keep(post, asked);
+    return post;
+  }
+
+  /** Shows the answer to a change at once. */
+  async change(command: Promise<Post>) {
+    const asked = this.ask();
+    const post = await command;
+    const crossed = asked < (this.#known.get(post.id) ?? 0);
+    this.keep(post, this.ask());
+    // What was learned in the meantime can be newer than the answer.
+    if (crossed) this.changed();
   }
 
   get(id: string): Post | undefined {
     return this.#removed.has(id) ? undefined : this.#latest.get(id);
   }
 
+  /** Until a later question finds the post again. */
   remove(id: string) {
+    this.#known.set(id, this.ask());
     this.#removed.add(id);
     this.#latest.delete(id);
   }
+
+  removeBy(authorId: string) {
+    for (const { id, author } of [...this.#latest.values()]) if (author.id === authorId) this.remove(id);
+  }
+
+  isGone = (id: string) => this.#removed.has(id);
 
   /** Hiding affects the feed only. */
   hide(id: string, on: boolean) {

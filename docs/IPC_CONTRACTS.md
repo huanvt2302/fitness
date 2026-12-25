@@ -1,6 +1,6 @@
 # Tauri IPC Contracts
 
-Status: `crates/contracts` is the source of truth, and TypeScript types are generated from it. The commands of Phases 0 and 1 are listed in `crates/contracts/src/typescript.rs`. Some commands of later phases already exist there for the Phase 0 test screens. The rest are proposals.
+Status: `crates/contracts` is the source of truth, and TypeScript types are generated from it. The commands of Phases 0 and 1 are listed in `crates/contracts/src/typescript.rs`, apart from `run_watch` and `app_watch`, which take a channel. Some commands of later phases already exist there for the Phase 0 test screens. The rest are proposals.
 
 ## Conventions
 
@@ -50,11 +50,16 @@ Fields that carry a meaning beyond a form:
 | `CAPABILITY_UNAVAILABLE` | `signIn`/`notConfigured` | This build has no addresses or no Google client ID |
 | `CONFLICT` | `google`/`otherAccount` | Another Google account was chosen to confirm a deletion |
 | `UNAUTHENTICATED` | `account`/`notDeleted` | The server refused the deletion. Nothing was deleted |
+| `OFFLINE` | `account`/`maybeDeleted` | The answer to an account deletion is unknown. The phone keeps the records and asks again by itself |
 | `CONFLICT` | `run`/`unfinished` | Finish or discard the run first |
 | `CONFLICT` | `account`/`deleting` | This account is being deleted |
 | `CONFLICT` | `username`/`taken` | The username is in use |
 | `CONFLICT` | `code`/`limit` | Too many open invite codes |
 | `VALIDATION` | `acceptsTerms`/`required` | The terms were not accepted |
+| `VALIDATION` | `file`/`tooLarge`, `file`/`notAnImage`, `file`/`notUploaded` | The server refused the picture |
+| `VALIDATION` | `mediaIds`/`notReady` | The picture cannot be used for this post |
+
+A post that was refused has a translation key in `PendingPost.errorKey`. For a broken rule it is `field.<field>.<reason>`, otherwise the general key of the error.
 
 ## Commands
 
@@ -115,19 +120,27 @@ The interface shows pictures through an app-only address served by Rust:
 | `http://media.localhost/post/{postId}/{mediaId}` | A post, after the API has confirmed permission for this view, or the saved copy while offline |
 | `http://media.localhost/avatar/{userId}/{avatarVersion}` | A profile picture, in the same way |
 
-Anything else, or anything not permitted, gives 404. The interface never receives a storage link or a file path.
+Anything else, or anything not permitted, gives 404. A picture that is still loading after 25 seconds gives 503, and asking for the same address again waits for that download. The interface never receives a storage link or a file path.
 
 ## Updates from Rust to the UI
 
-`run_watch` opens the `run_progress` channel. The others are proposals. Phase 1 needs none of them: the interface calls `post_pending` again while an unsent post is shown.
+The interface opens a channel and passes it to a command as the argument `channel`. A later call replaces the earlier watcher. The functions `watchRun` and `watchApp` in `apps/mobile/src/lib/ipc/index.ts` do this.
 
-| Channel | Payload | Notes |
+| Command | Payload | Sent |
 |---|---|---|
-| `run_progress` | state, active ms, distance or null, pace or null, signal quality | At most once a second, only while subscribed |
-| `sync_progress` | record type, imported, updated, removed | |
-| `session_changed` | signed in or out | |
+| `run_watch` | `ActiveRun`, or `null` without a run | The current state, then after every change |
+| `app_watch` | `AppEvent` | When something changed without the interface |
+| Proposed with F10 | Progress of an import | |
 
-An update is only a hint to redraw. After the WebView reloads, the UI asks for the current state with a command, so a missed update causes no error.
+| `AppEvent` | Meaning | What the interface does |
+|---|---|---|
+| `SESSION_CHANGED` | Signed in or out | Asks `app_status` |
+| `SESSION_ENDED` | The session ended by itself, for example because it was closed on another phone | Asks `app_status` and gives the reason |
+| `ACCOUNT_DELETING` | The account is being deleted | The same |
+| `DELETION_REFUSED` | The server refused an earlier account deletion. Nothing was deleted | The same |
+| `POSTS_CHANGED` | The state of an unsent post changed | Asks `post_pending` |
+
+The app calls `app_watch` before `app_status`, so that no change is missed between the two. A reason that no page has shown waits for the next page and is sent once. The other events are only hints to ask again, so a missed one causes no error.
 
 ## Rust to Kotlin
 

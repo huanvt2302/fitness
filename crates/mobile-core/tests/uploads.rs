@@ -159,7 +159,7 @@ async fn a_picture_that_the_server_forgot_is_uploaded_once_more() {
     }
     let post = publish(&phone, &core, Some("kept")).await;
     eventually("failed", async || state(&core).await.is_some_and(|s| s.0 == UploadState::Failed)).await;
-    assert_eq!(state(&core).await.unwrap().1.as_deref(), Some("error.validation"));
+    assert_eq!(state(&core).await.unwrap().1.as_deref(), Some("field.mediaIds.notReady"));
     let retried = core.retry_post(PostRequest { post_id: post.post_id }).await.unwrap();
     assert_eq!((retried.caption.as_deref(), retried.error_key), (Some("kept"), None));
     eventually("sent", async || is_sent(&core).await).await;
@@ -170,7 +170,8 @@ async fn a_picture_that_the_server_forgot_is_uploaded_once_more() {
 async fn failures_that_waiting_cannot_solve_are_shown() {
     for (fault, key) in [
         (Fault::Problem(503, "CAPABILITY_UNAVAILABLE", "", ""), "error.capabilityUnavailable"),
-        (Fault::Problem(413, "VALIDATION", "", ""), "error.validation"),
+        (Fault::Problem(413, "VALIDATION", "", ""), "field.file.tooLarge"),
+        (Fault::Problem(422, "VALIDATION", "file", "notAnImage"), "field.file.notAnImage"),
         (Fault::Problem(403, "NOT_FOUND", "", ""), "error.notFound"),
     ] {
         let (phone, core) = Phone::signed_in().await;
@@ -182,6 +183,25 @@ async fn failures_that_waiting_cannot_solve_are_shown() {
         tokio::time::sleep(std::time::Duration::from_millis(50)).await;
         assert_eq!(phone.server.seen("POST /media/uploads").len(), 1);
         assert_eq!(drafts(&phone), 1);
+    }
+}
+
+#[tokio::test]
+async fn a_picture_refused_after_the_upload_gets_a_new_id_when_tried_again() {
+    for (fault, key) in [
+        (Fault::Problem(422, "VALIDATION", "file", "notAnImage"), "field.file.notAnImage"),
+        (Fault::Problem(413, "VALIDATION", "", ""), "field.file.tooLarge"),
+    ] {
+        let (phone, core) = Phone::signed_in().await;
+        // Picture IDs start with a zero, so this is the check after the upload.
+        phone.server.fault("POST /media/0", fault);
+        let post = publish(&phone, &core, None).await;
+        eventually("failed", async || state(&core).await.unwrap().0 == UploadState::Failed).await;
+        assert_eq!(state(&core).await.unwrap().1.as_deref(), Some(key));
+        core.retry_post(PostRequest { post_id: post.post_id }).await.unwrap();
+        eventually("sent", async || is_sent(&core).await).await;
+        let seen = phone.server.seen("POST /media/uploads");
+        assert!(seen.len() == 2 && seen[0].body["id"] != seen[1].body["id"]);
     }
 }
 
@@ -317,6 +337,9 @@ async fn drafts_are_checked_and_cleaned() {
 async fn a_profile_picture_is_uploaded_and_its_draft_deleted() {
     let (phone, core) = Phone::signed_in().await;
     let draft_id = Some(phone.draft(&core).await.draft_id);
+    phone.server.fault("POST /media/uploads", Fault::Problem(413, "VALIDATION", "", ""));
+    let error = IpcError::from(core.set_avatar(SetAvatarRequest { draft_id }).await.unwrap_err());
+    assert_eq!((error.fields[0].field.as_str(), error.fields[0].reason.as_str()), ("file", "tooLarge"));
     phone.server.fault("PUT /me/avatar", Fault::Before(500));
     assert!(core.set_avatar(SetAvatarRequest { draft_id }).await.is_err());
     assert_eq!(drafts(&phone), 1);

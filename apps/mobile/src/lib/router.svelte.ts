@@ -58,9 +58,15 @@ class Router {
     await this.#open(entry(route));
   }
 
-  async replace(route: Route) {
+  /**
+   * Closes a screen after its work, or opens `next` in its place. An answer can arrive after the person has
+   * left the screen. Then nothing moves.
+   */
+  async close(screen: Entry, next?: Route) {
     await this.#going?.done;
-    this.stack = [...this.stack.slice(0, -1), entry(route)];
+    if (screen !== this.current) return;
+    if (next) this.#replace(next);
+    else await this.back();
   }
 
   back = (steps = 1): Promise<void> => {
@@ -82,9 +88,10 @@ class Router {
 
   /** The feed is always the first step, so back leads there from every other tab. */
   async tab(name: TabName) {
+    await this.#going?.done;
     if (name === 'feed') await this.home();
     else if (this.stack.length === 1) await this.push({ name });
-    else await this.replace({ name });
+    else this.#replace({ name });
   }
 
   /** Answers with the chosen value, or nothing when the dialog was closed. */
@@ -109,6 +116,10 @@ class Router {
     await tick();
     if (document.activeElement && document.activeElement !== document.body) return;
     document.querySelector<HTMLElement>('[data-current] h1')?.focus({ preventScroll: true });
+  }
+
+  #replace(route: Route) {
+    this.stack = [...this.stack.slice(0, -1), entry(route)];
   }
 
   async #open(next: Entry) {

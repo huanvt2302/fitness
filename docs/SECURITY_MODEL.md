@@ -60,7 +60,7 @@ Every endpoint is tested as nine viewers: author, close friend, friend, pending 
 ## App boundary
 
 - Only named commands are exposed, with a Tauri capability for the single main window. No shell, general filesystem or general HTTP plugin.
-- The Content Security Policy allows only bundled scripts. The WebView cannot navigate to remote pages. Pictures may come only from the app itself and from `http://media.localhost`.
+- The Content Security Policy allows only bundled scripts. The WebView cannot navigate to remote pages. Pictures may come only from the app itself and from `http://media.localhost`. Every permission that a page asks for, such as location, is refused.
 - Rust validates every command argument, even when the form already did.
 - The app contains no service credentials. The addresses of the API and the sign-in service and the Google web client ID are not secrets.
 - The HTTP client follows no redirects, uses bundled root certificates and accepts only HTTPS, except `localhost` in debug builds.
@@ -68,10 +68,10 @@ Every endpoint is tested as nine viewers: author, close friend, friend, pending 
 ## Server
 
 - The API's database role cannot change the schema. Migrations use a separate role.
-- Uploads: 10 MB limit, type determined from file content, decoded and re-encoded on the server. This removes EXIF and rejects malformed files even from a modified app. The phone also removes EXIF before uploading.
+- Uploads: 10 MB limit, 6 megapixel limit, type determined from file content, decoded and re-encoded on the server. This removes EXIF and rejects malformed files even from a modified app. The phone also removes EXIF before uploading.
 - A stored picture always has a record or a delete job. The job is saved before the file is, so a stop in between leaves nothing behind.
 - Rate limits apply per person, and per address for requests without a valid token. They are held in process memory while there is one instance. Sign-in limits belong to the sign-in service. The address is taken from `CF-Connecting-IP` only when `TRUST_CF_CONNECTING_IP=true`, because anyone can send that header directly.
-- Secrets come from the environment. The token that may erase sign-in users is held only by the API and never logged. Logs contain method, route, status and duration, and for jobs their kind, number and attempt.
+- Secrets come from the environment. The token that may erase sign-in users is held only by the API and never logged. Logs contain method, route without its IDs, status and duration, and for jobs their kind and attempt. Technical errors are added without links and tokens. The sign-in service has its own log and audit table, which must be set as [PRODUCTION_SERVER.md](PRODUCTION_SERVER.md#sign-in-service) says.
 - The operator handles reports with commands on the server. Their output does not name the person who reported.
 
 ## Main threats
@@ -86,7 +86,7 @@ Every endpoint is tested as nine viewers: author, close friend, friend, pending 
 | Script injection in the WebView | Strict CSP, text rendered as text, narrow commands |
 | Contact discovery or harassment | Exact-prefix search with limits, opt-out, block, report. The operator can remove content but cannot suspend a person yet |
 | Someone with the unlocked phone deletes the account | A new Google sign-in is needed first |
-| A restored backup brings deleted data back | Deletion log outside the database, applied before the API starts |
+| A restored backup brings deleted data back | Deletion log outside the database. The operator must apply it before the API starts; nothing in the program checks this. Blocks, removed friends and narrowed audiences since the backup are lost |
 | Leaked build secrets | No secrets in the repository; signing keys outside it |
 
 A rooted phone can read any app's data. This is outside the protection the app can offer.

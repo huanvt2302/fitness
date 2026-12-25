@@ -16,6 +16,8 @@ val tauriProperties = Properties().apply {
 
 android {
     compileSdk = 37
+    // Gradle removes the symbols from the native library of a release only when it finds this NDK.
+    ndkVersion = "29.0.14206865"
     namespace = "vn.fluxion.fitnesscircle"
     defaultConfig {
         manifestPlaceholders["usesCleartextTraffic"] = "false"
@@ -31,12 +33,6 @@ android {
             isDebuggable = true
             isJniDebuggable = true
             isMinifyEnabled = false
-            packaging {
-                jniLibs.keepDebugSymbols.add("*/arm64-v8a/*.so")
-                jniLibs.keepDebugSymbols.add("*/armeabi-v7a/*.so")
-                jniLibs.keepDebugSymbols.add("*/x86/*.so")
-                jniLibs.keepDebugSymbols.add("*/x86_64/*.so")
-            }
         }
         getByName("release") {
             optimization {
@@ -57,6 +53,11 @@ android {
     buildFeatures {
         buildConfig = true
     }
+}
+
+androidComponents {
+    // Inside `buildTypes`, this would count for the release too.
+    onVariants(selector().withBuildType("debug")) { it.packaging.jniLibs.keepDebugSymbols.add("**/*.so") }
 }
 
 kotlin {

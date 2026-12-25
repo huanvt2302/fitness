@@ -255,9 +255,14 @@ async fn remove_comment(db: &mut PgConnection, id: Uuid) -> Result<bool, ApiErro
          WHERE id = $1 AND removed_by_moderation_at IS NULL",
     )
     .bind(id)
-    .execute(db)
+    .execute(&mut *db)
     .await?;
-    Ok(changed.rows_affected() > 0)
+    let found = changed.rows_affected() > 0;
+    if found {
+        // For the deletion log. The text is erased two weeks later, like a removed post.
+        enqueue(db, &Job::EraseComment(id), Duration::ZERO).await?;
+    }
+    Ok(found)
 }
 
 /// Takes picture, text and chosen name from a profile. The account itself stays.

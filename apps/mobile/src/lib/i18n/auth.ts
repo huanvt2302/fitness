@@ -4,7 +4,11 @@ const en = {
   'auth.point.friends': 'Only friends you accept can see what you share.',
   'auth.point.phone': 'Workouts and health records stay on this phone.',
   'auth.google': 'Continue with Google',
+  'auth.stored':
+    'When you sign in, our server stores the email address, name and picture address of your Google account. The app does not show them to anyone.',
   'auth.refused': 'Google sign-in did not work. Try again.',
+  'auth.otherRun':
+    'A run of another account is not finished. Sign in with that account to finish or discard it.',
   'auth.ended': 'Your session has ended. Sign in again. Your workouts are still on this phone.',
   'auth.deleting': 'This account is being deleted.',
   'auth.deletionRefused':
@@ -38,7 +42,7 @@ const en = {
     'The figures in the app are not medical advice. Ask a doctor when you have a health question.',
   'terms.5.title': 'Your data',
   'terms.5.text':
-    'Workouts and health records stay on your phone. You can delete your posts or your whole account in Settings at any time.',
+    'Workouts and health records stay on your phone. When you sign in, our server stores the email address, name and picture address of your Google account, and the IP address and device information of each sign-in. The app does not show them to anyone. You can delete your posts or your whole account in Settings at any time.',
   'terms.6.title': 'Test version',
   'terms.6.text': 'This is an early version. It can have faults or be unavailable at times.',
   'signOut.action': 'Sign out',
@@ -55,7 +59,11 @@ const vi: Record<keyof typeof en, string> = {
   'auth.point.friends': 'Chỉ bạn bè bạn đã đồng ý mới xem được những gì bạn chia sẻ.',
   'auth.point.phone': 'Buổi tập và dữ liệu sức khỏe chỉ nằm trên điện thoại này.',
   'auth.google': 'Tiếp tục với Google',
+  'auth.stored':
+    'Khi bạn đăng nhập, máy chủ của chúng tôi lưu địa chỉ email, tên và địa chỉ ảnh của tài khoản Google. Ứng dụng không hiện những thông tin này cho ai.',
   'auth.refused': 'Đăng nhập bằng Google không thành công. Hãy thử lại.',
+  'auth.otherRun':
+    'Buổi chạy của một tài khoản khác chưa kết thúc. Hãy đăng nhập bằng tài khoản đó để kết thúc hoặc bỏ buổi chạy.',
   'auth.ended': 'Phiên đăng nhập đã hết. Hãy đăng nhập lại. Các buổi tập vẫn còn trên điện thoại này.',
   'auth.deleting': 'Tài khoản này đang được xóa.',
   'auth.deletionRefused':
@@ -89,7 +97,7 @@ const vi: Record<keyof typeof en, string> = {
     'Các con số trong ứng dụng không phải lời khuyên y tế. Hãy hỏi bác sĩ khi có vấn đề sức khỏe.',
   'terms.5.title': 'Dữ liệu của bạn',
   'terms.5.text':
-    'Buổi tập và dữ liệu sức khỏe nằm trên điện thoại của bạn. Bạn có thể xóa bài đăng hoặc cả tài khoản trong phần Cài đặt bất cứ lúc nào.',
+    'Buổi tập và dữ liệu sức khỏe nằm trên điện thoại của bạn. Khi bạn đăng nhập, máy chủ của chúng tôi lưu địa chỉ email, tên và địa chỉ ảnh của tài khoản Google, cùng địa chỉ IP và thông tin thiết bị của mỗi lần đăng nhập. Ứng dụng không hiện những thông tin này cho ai. Bạn có thể xóa bài đăng hoặc cả tài khoản trong phần Cài đặt bất cứ lúc nào.',
   'terms.6.title': 'Phiên bản thử',
   'terms.6.text': 'Đây là phiên bản sớm. Ứng dụng có thể có lỗi hoặc đôi lúc không dùng được.',
   'signOut.action': 'Đăng xuất',

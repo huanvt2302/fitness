@@ -44,7 +44,7 @@
       {#if route.name === 'terms'}<Terms />
       {:else if route.name === 'appearance'}<AppearanceScreen />
       {:else if state === 'SIGNED_OUT'}<Welcome />
-      {:else if state === 'NEEDS_PROFILE'}<NewProfile />
+      {:else if state === 'NEEDS_PROFILE' && route.name !== 'delete'}<NewProfile />
       {:else if route.name === 'feed'}<Feed />
       {:else if route.name === 'friends'}<Friends />
       {:else if route.name === 'activity'}<Activity />

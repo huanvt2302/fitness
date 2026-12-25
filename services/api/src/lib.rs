@@ -16,7 +16,7 @@ pub mod store;
 
 use std::{sync::Arc, time::Duration};
 
-use axum::{Router, http::Request, routing::get};
+use axum::{Router, extract::MatchedPath, http::Request, routing::get};
 use sqlx::PgPool;
 use tower_http::trace::TraceLayer;
 
@@ -31,10 +31,12 @@ pub struct App {
 }
 
 pub fn router(app: App) -> Router {
-    // The path is logged without its query. Headers and bodies are never logged.
+    // The route is logged and not the path, which can hold the ID of a person. Headers and bodies are never
+    // logged.
     let trace = TraceLayer::new_for_http()
         .make_span_with(|request: &Request<_>| {
-            tracing::info_span!("request", method = %request.method(), path = request.uri().path())
+            let path = request.extensions().get::<MatchedPath>().map_or("unknown", MatchedPath::as_str);
+            tracing::info_span!("request", method = %request.method(), path)
         })
         .on_response(|response: &axum::http::Response<_>, latency: Duration, _: &tracing::Span| {
             tracing::info!(status = response.status().as_u16(), ms = latency.as_millis() as u64, "done");

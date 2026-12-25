@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { afterEach, expect, test } from 'vitest';
 
 import App from './App.svelte';
-import type { SessionState } from './lib/ipc';
+import type { AppEvent, SessionState } from './lib/ipc';
 import { router } from './lib/router.svelte';
 import {
   answer,
@@ -149,6 +149,18 @@ test('a session that ends while a screen closes still leaves only the first scre
   app.tell('SESSION_ENDED');
   expect(await button('Continue with Google')).toBeInTheDocument();
   expect(router.stack).toHaveLength(1);
+});
+
+test('a reason that Rust tells before the first screen is shown on it', async () => {
+  mockIPC(async (name, args) => {
+    if (name === 'app_watch')
+      (args as { channel: { onmessage: (event: AppEvent) => void } }).channel.onmessage('SESSION_ENDED');
+    if (name === 'app_status') return { appVersion: '1', schemaVersion: null, session: 'SIGNED_OUT' };
+    return null;
+  });
+  render(App);
+  expect(await screen.findByText(/Your session has ended/)).toBeInTheDocument();
+  expect(await button('Continue with Google')).toBeInTheDocument();
 });
 
 test('a refused deletion is explained and changes nothing else', async () => {

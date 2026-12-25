@@ -1,5 +1,6 @@
 package vn.fluxion.fitnesscircle.platform
 
+import android.content.pm.PackageManager
 import android.os.ParcelFileDescriptor
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.records.DistanceRecord
@@ -84,6 +85,15 @@ class HealthReaderTest {
             .getJSONArray("records").getJSONObject(0)
         assertTrue(run.isNull("distanceM") && run.isNull("avgHeartRateBpm"))
         assertEquals(JSONObject.NULL, run.get("title"))
+    }
+
+    @Test
+    fun onlyTypesThatAreReadAreAskedFor() {
+        val used = listOf("EXERCISE", "DISTANCE", "HEART_RATE").map { "android.permission.health.READ_$it" }.toSet()
+        assertEquals(used, HealthReader.TYPES.values.toSet())
+        val declared = context.packageManager.getPackageInfo(context.packageName, PackageManager.GET_PERMISSIONS)
+            .requestedPermissions.orEmpty().filter { it.startsWith("android.permission.health.READ_") }.toSet()
+        assertEquals(used, declared)
     }
 
     private fun client() = HealthConnectClient.getOrCreate(context)

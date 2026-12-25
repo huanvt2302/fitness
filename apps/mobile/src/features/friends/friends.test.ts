@@ -9,9 +9,12 @@ import {
   closeApp,
   dialog,
   fail,
+  goBack,
+  later,
   open,
   page,
   person,
+  post,
   tab,
   tap,
   title,
@@ -111,7 +114,7 @@ test.each([
   ['REQUEST_SENT', ['Cancel request', 'Block', 'Report']],
   ['REQUEST_RECEIVED', ['Accept', 'Decline', 'Block', 'Report']],
   ['FRIEND', ['Remove friend', 'Block', 'Report']],
-  ['BLOCKED', ['Unblock']],
+  ['BLOCKED', ['Unblock', 'Report']],
   ['MYSELF', []],
 ] as const)('a person offers only valid actions: %s', async (kind, names) => {
   await openPerson(person(kind));
@@ -220,6 +223,89 @@ test('a code that cannot be used is reported at the field; a good one opens the 
   await tap('Become friends');
   await title('Binh Example');
   expect(app.asked('profile_get')).toEqual([{ userId: 'binh' }]);
+});
+
+test('a code that is answered after the person left opens nothing', async () => {
+  const used = later<UserProfile>();
+  const app = await open('SIGNED_IN', { invite_accept: () => used.answer });
+  await tab('Friends');
+  await tap('Friend codes');
+  await type('Code', 'abcde-fghjk');
+  await tap('Become friends');
+  await waitFor(() => expect(app.asked('invite_accept')).toHaveLength(1));
+  goBack();
+  await title('Friends');
+  goBack();
+  await title('Feed');
+  used.arrive(details(person('FRIEND')));
+  expect(await screen.findByText('You and Binh Example are now friends.')).toBeInTheDocument();
+  await title('Feed');
+  expect(screen.getByRole('navigation')).toBeInTheDocument();
+});
+
+test.each([
+  ['Block', 'friends_set_blocked', 'BLOCKED'],
+  ['Remove friend', 'friends_remove', 'NONE'],
+] as const)('%s also closes the post that is open below', async (name, command, kind) => {
+  let friends = true;
+  await open('SIGNED_IN', {
+    feed_list: () => ({ items: friends ? [post('p1')] : [], nextCursor: null, savedAtMs: null }),
+    post_get: () => (friends ? post('p1') : fail('NOT_FOUND')),
+    profile_get: () => details(person(friends ? 'FRIEND' : 'NONE')),
+    [command]: () => {
+      friends = false;
+      return { kind, isCloseFriend: false };
+    },
+  });
+  await tap('0 comments');
+  await title('Post');
+  await tap(/^Binh Example/);
+  await title('Binh Example');
+  await tap(name);
+  await answer(name);
+  await waitFor(() => expect(page().queryByRole('button', { name: 'Remove friend' })).toBeNull());
+  goBack();
+  await title('Post');
+  expect(await page().findByRole('alert')).toHaveTextContent('This post is not available.');
+  expect(page().queryByText('Caption p1')).toBeNull();
+  expect(page().queryByText('Comments')).toBeNull();
+  goBack();
+  await title('Feed');
+  expect(page().queryByText('Caption p1')).toBeNull();
+});
+
+test('after a refused change the person is shown as the server knows them', async () => {
+  const app = await openPerson(person('REQUEST_RECEIVED'), { friends_respond: () => fail('NOT_FOUND') });
+  app.replace({ profile_get: () => details(person('NONE')) });
+  await tap('Accept');
+  expect(await button('Ask to be friends')).toBeInTheDocument();
+  expect(page().queryByRole('button', { name: 'Accept' })).toBeNull();
+  expect(page().getByRole('alert')).toHaveTextContent('This item is not available.');
+});
+
+test('a block whose answer was lost does not leave the person shown as a friend', async () => {
+  const app = await openPerson(person('FRIEND'), {
+    post_list: () => ({ items: [post('p1')], nextCursor: null }),
+    friends_set_blocked: () => fail('OFFLINE'),
+  });
+  await page().findByText('Caption p1');
+  app.replace({ profile_get: () => fail('NOT_FOUND') });
+  await tap('Block');
+  await answer('Block');
+  await waitFor(() => expect(page().getByRole('alert')).toHaveTextContent('This item is not available.'));
+  expect(page().queryByText('Friends')).toBeNull();
+  expect(page().queryByText('Caption p1')).toBeNull();
+  expect(page().queryByRole('button', { name: 'Remove friend' })).toBeNull();
+});
+
+test('a blocked person can be reported from the list', async () => {
+  await open('SIGNED_IN', { friends_list: only('BLOCKED', person('BLOCKED')) });
+  await tab('Profile');
+  await tap('Settings');
+  await tap('Blocked people');
+  await tap('Report');
+  await title('Report');
+  expect(page().getByRole('button', { name: 'Send report' })).toBeInTheDocument();
 });
 
 test('blocked people are listed without a picture and unblocked after a question', async () => {

@@ -1,6 +1,6 @@
 # Roadmap
 
-Status: approved for Phase 0 on 2026-12-25. Each later phase needs its own approval.
+Status: Phase 0 was approved on 2026-12-25 and is built, with an outdoor run, an older Health Connect version and two other tasks open. The owner asked for Phase 1 the same day, and it is built but its exit condition is not met yet: two people on two phones have not tried it, and Google sign-in needs the owner's client ID. Each later phase needs its own approval.
 
 ## Phases
 
@@ -43,7 +43,7 @@ After F01, the social track (F02 to F05) and the fitness track (F06, F08 onward)
 |---|---|
 | M0 Plan approved | Product owner approves these documents and ratifies the constitution |
 | M1 Architecture confirmed | Spike results in `specs/001-project-foundation/research.md`, decision records marked accepted or replaced |
-| M2 Private photo slice | Phase 1 authorization matrix passes |
+| M2 Private photo slice | Phase 1 authorization matrix passes. It passed locally on 2026-12-25 |
 | M3 Offline fitness | Phase 2 airplane-mode scenario passes on a phone |
 | M4 Health data | Idempotent import test passes with synthetic records |
 | M5 GPS | Recorded device runs, with battery measurements |
@@ -84,7 +84,7 @@ Likelihood and impact are judgments, not measurements.
 | R11 | Reminders arrive late because exact alarms are avoided | High | Low | Set expectations in the UI. S7 led to a second alarm that works in deep sleep |
 | R12 | Google Play rejects or delays the release over health, location, foreground service or user content rules | Medium | High | Declarations drafted in Phase 1, demo videos, in-app and web deletion, report and block, moderation owner |
 | R13 | Widgets refresh later than users expect | High | Low | P1 only; describe refresh as periodic |
-| R14 | Free hosting limits interrupt a beta (free Supabase projects pause after a week of low activity) | Medium | Medium | Local stack for development, decide on a paid plan before the beta |
+| R14 | The self-run sign-in service needs updates and correct settings, and a mistake locks everyone out or keeps personal data | Medium | High | Pinned version, settings listed in [PRODUCTION_SERVER.md](PRODUCTION_SERVER.md#sign-in-service), a test against the real service |
 | R17 | The single home server loses power, internet or its disk, taking the API offline or losing social data | Medium | High | Copy backups to another place, restart after power loss, confirm before outside testers join |
 | R18 | Android recreates the screen and the app loses its window, as found in S1 | Low | High | Fixed with one window per screen; repeat the test after each Tauri update |
 | R19 | The interface fails on phones with an old WebView | Medium | Medium | Update message since Phase 0; test an Android 9 phone |
@@ -101,11 +101,12 @@ These need the product owner. Work proceeds on the recommendation where it can b
 | D2 | Oldest supported Android version | Approved 2026-12-25: Android 9 (API 28), the oldest that can run Health Connect; target API 37 | Done |
 | D3 | Permanent Android application ID | Approved 2026-12-25: `vn.fluxion.fitnesscircle`. It cannot change after the first Play release | Done |
 | D4 | Phones and watches available for testing | An OPPO Find X8 is connected since 2026-12-25; no watch yet. At least one Samsung or Xiaomi phone and one watch, since emulators cannot prove battery behavior | Phase 4; S5 and S6 are complete only on emulators |
-| D5 | Hosting | Owner chose their own Mac mini for production on 2026-12-25. API and PostgreSQL run there ([PRODUCTION_SERVER.md](PRODUCTION_SERVER.md)). Still open: sign-in (Supabase Auth proposed) and photo storage (Cloudflare R2 proposed) | Phase 1 |
+| D5 | Hosting | Owner chose their own Mac mini for production on 2026-12-25. API and PostgreSQL run there ([PRODUCTION_SERVER.md](PRODUCTION_SERVER.md)). Sign-in was decided the same day: Google only, through a self-run copy of Supabase Auth. Still open: photo storage (Cloudflare R2 proposed), the Google client ID, and putting both services on the server | Release of Phase 1 to testers |
 | D6 | Route display | Draw the route shape without map tiles. Tiles would send users' locations to a map provider and may cost money | Phase 4 |
 | D7 | Reminder timing | Inexact alarms, with no special permission. S7 measured delays of up to about 8 minutes in deep sleep | Phase 2 |
 | D8 | Backup of personal fitness records | None in the MVP, with export available; consider user-held-key backup later | Phase 2 |
 | D9 | Extra encryption of the local database | Rely on Android storage encryption and app isolation first; S4 shows a small cost, about 0.1 s when the app opens. Recommended: add it, with the key in Android Keystore | Phase 2 |
 | D10 | Who reviews reported content, and how fast | Name one person before anyone outside the team joins | Phase 1 release to testers |
-| D11 | Confirming users are adults | Self-declared date of birth check at sign-up, storing only the confirmation | Phase 1 |
+| D11 | Confirming users are adults | Built as recommended: self-declared date of birth check at sign-up, storing only the confirmation. The owner has not confirmed it separately | Phase 1 release to testers |
 | D12 | Countries for the beta | Name them, so that a lawyer can review health-data and privacy obligations. This has not been researched | Phase 5 |
+| D13 | What happens after a server backup is restored, because blocks, removed friends and narrowed audiences since the backup are lost | Set every post to "Only me" before the API starts, and tell people to check their friends and blocks. This does not protect new posts from a friend whose removal was lost. The alternative, a list of blocks outside the database, would record who blocked whom | Phase 1 release to testers |

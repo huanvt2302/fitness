@@ -191,6 +191,9 @@ impl AuthAdmin {
     }
 
     /// Succeeds also when the user is gone already. The error is a text without address or token.
+    ///
+    /// The service must run with `GOTRUE_AUDIT_LOG_DISABLE_POSTGRES=true`, otherwise its audit table keeps the
+    /// person's email address.
     pub async fn delete_user(&self, person: Uuid) -> Result<(), String> {
         let url = format!("{}/admin/users/{person}", self.config.url.trim_end_matches('/'));
         let request =

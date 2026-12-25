@@ -25,19 +25,18 @@
   const erase = () =>
     action.run(async () => {
       nothing = false;
+      const screen = router.screen;
       const done = await call(what === 'account' ? 'account_delete' : 'account_delete_content');
       // The person closed Google's sheet, so nothing was sent.
       nothing = !done;
       if (!done) return;
       if (what === 'account') await session.enter('SIGNED_OUT');
-      else await contentGone();
+      else {
+        posts.reset();
+        await router.close(screen);
+      }
       notice.show(t(`delete.${what}.done`));
     });
-
-  async function contentGone() {
-    posts.reset();
-    await router.back();
-  }
 </script>
 
 <Screen title={t(`delete.${what}`)}>

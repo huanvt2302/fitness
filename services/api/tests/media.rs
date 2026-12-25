@@ -377,6 +377,28 @@ async fn an_unused_picture_can_be_deleted(db: PgPool) {
     assert_eq!(call(&app, owner, "DELETE", "/media/x").await, StatusCode::BAD_REQUEST);
 }
 
+/// A post that has failed for a day asks for a new link just before its picture is cleared away.
+#[sqlx::test(migrations = "./migrations")]
+async fn an_upload_that_arrives_after_the_daily_clearing_is_removed(db: PgPool) {
+    let app = app(&db);
+    let owner = person(&db, "owner").await;
+    let (id, bytes) = (Uuid::new_v4(), picture(40, 20));
+    ask_upload(&app, owner, id, bytes.len()).await;
+    sqlx::query("UPDATE post_media SET created_at = now() - interval '24 hours 1 minute'")
+        .execute(&db)
+        .await
+        .unwrap();
+    let (status, link) = ask_upload(&app, owner, id, bytes.len()).await;
+    assert_eq!(status, StatusCode::CREATED);
+    Worker::new(db.clone(), Some(store()), None, None).tick().await;
+    assert_eq!(call(&app, owner, "POST", &format!("/media/{id}/complete")).await, StatusCode::NOT_FOUND);
+    assert_eq!(put(link["url"].as_str().unwrap(), "image/jpeg", bytes).await, 200);
+    let original = format!("uploads/{id}");
+    assert!(stored(&original).await);
+    run_jobs(&db).await;
+    assert!(!stored(&original).await);
+}
+
 #[sqlx::test(migrations = "./migrations")]
 async fn a_published_picture_is_erased_with_its_post(db: PgPool) {
     let app = app(&db);

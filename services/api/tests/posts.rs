@@ -7,7 +7,7 @@ use std::{collections::HashSet, sync::Arc};
 
 use axum::{Router, http::StatusCode};
 use common::*;
-use fitness_api::{App, auth::Verifier, posts::NEWEST, reports};
+use fitness_api::{App, auth::Verifier, jobs::Worker, posts::NEWEST, reports};
 use serde_json::{Value, json};
 use sqlx::{PgPool, Row};
 use uuid::Uuid;
@@ -835,6 +835,21 @@ async fn the_operator_removes_a_comment_and_clears_a_profile(db: PgPool) {
     // Repeating the first request does not bring it back.
     let again = json!({ "id": said, "body": "Invented comment" });
     assert_eq!(call(&app, author, "POST", &format!("/posts/{post}/comments"), Some(again)).await.0, HIDDEN);
+    // Its text is erased after two weeks, and other comments stay.
+    comment(&db, post, author).await;
+    for (age, left) in [("13 days 23 hours", 2), ("14 days 1 minute", 1)] {
+        sqlx::query(
+            "UPDATE comments SET removed_by_moderation_at = now() - $2::text::interval WHERE id = $1",
+        )
+        .bind(said)
+        .bind(age)
+        .execute(&db)
+        .await
+        .unwrap();
+        Worker::new(db.clone(), Some(store()), None, None).tick().await;
+        assert_eq!(count(&db, "SELECT count(*) FROM comments").await, left, "{age}");
+    }
+    run(&db, "DELETE FROM comments", &[]).await;
 
     run(
         &db,

@@ -2,19 +2,24 @@ import { fireEvent, screen, waitFor } from '@testing-library/svelte';
 import { afterEach, expect, test } from 'vitest';
 
 import {
+  an,
   answer,
   button,
   closeApp,
   dialog,
   fail,
+  goBack,
+  later,
   open,
   page,
+  post,
   profile,
   tab,
   tap,
   title,
   type,
 } from '../../test/app';
+import type { MyProfile, OwnProfile } from '../../lib/ipc';
 
 afterEach(closeApp);
 
@@ -71,6 +76,40 @@ test('privacy choices show what the server confirmed', async () => {
   });
 });
 
+test('the default audience follows what the server says later', async () => {
+  const fresh = later<OwnProfile>();
+  const app = await open('SIGNED_IN');
+  await tab('Profile');
+  await page().findByText('@an.example');
+  app.replace({ profile_me: () => fresh.answer });
+  await tap('Settings');
+  expect(await page().findByRole('radio', { name: 'Only me' })).toBeChecked();
+  fresh.arrive({ profile: { ...profile, defaultVisibility: 'FRIENDS' }, savedAtMs: null });
+  await waitFor(() => expect(page().getByRole('radio', { name: 'Friends' })).toBeChecked());
+  app.replace({ profile_update: () => profile });
+  await fireEvent.click(page().getByRole('radio', { name: 'Only me' }));
+  await waitFor(() => expect(app.asked('profile_update')).toHaveLength(1));
+  expect(app.asked('profile_update')[0]).toMatchObject({ defaultVisibility: 'ONLY_ME' });
+  expect(page().getByRole('radio', { name: 'Only me' })).toBeChecked();
+});
+
+test('a profile that was read before a change does not undo it', async () => {
+  const old = later<OwnProfile>();
+  const app = await open('SIGNED_IN', {
+    profile_update: () => ({ ...profile, defaultVisibility: 'CLOSE_FRIENDS' }),
+  });
+  await tab('Profile');
+  await page().findByText('@an.example');
+  app.replace({ profile_me: () => old.answer });
+  await tap('Settings');
+  const close = await page().findByRole('radio', { name: 'Close friends' });
+  await fireEvent.click(close);
+  await waitFor(() => expect(app.asked('profile_update')).toHaveLength(1));
+  old.arrive({ profile, savedAtMs: null });
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(close).toBeChecked();
+});
+
 test('the limits of removing access are named in both languages without a connection', async () => {
   await open('SIGNED_IN', { profile_me: () => fail('OFFLINE') });
   await tab('Profile');
@@ -124,6 +163,21 @@ test('deleting content keeps the account', async () => {
   expect(app.asked('account_delete_content')).toHaveLength(1);
 });
 
+test('content that is deleted after the person left the screen closes nothing else', async () => {
+  const done = later<boolean>();
+  const app = await openSettings({ account_delete_content: () => done.answer });
+  await tap('Delete my content');
+  await tap('Delete content');
+  await answer('Delete content');
+  await waitFor(() => expect(app.asked('account_delete_content')).toHaveLength(1));
+  goBack();
+  await title('Settings');
+  done.arrive(true);
+  expect(await screen.findByText('Your content is deleted.')).toBeInTheDocument();
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  await title('Settings');
+});
+
 test('the profile is edited; an error keeps the text', async () => {
   const app = await open('SIGNED_IN', {
     profile_update: () => fail('VALIDATION', ['displayName', 'required']),
@@ -143,6 +197,40 @@ test('the profile is edited; an error keeps the text', async () => {
   await title('Profile');
   expect(page().getByText('I like hills')).toBeInTheDocument();
   expect(app.asked('profile_update').at(-1)).toMatchObject({ preferredActivities: ['RUNNING'] });
+});
+
+test('one’s own posts show a new name at once', async () => {
+  let name = 'An Example';
+  await open('SIGNED_IN', {
+    post_list: () => ({
+      items: [post('p1', { author: { ...an, displayName: name }, visibility: 'ONLY_ME' })],
+      nextCursor: null,
+    }),
+    profile_update: ({ displayName }) => ({ ...profile, displayName: (name = displayName ?? name) }),
+  });
+  await tab('Profile');
+  await page().findByRole('button', { name: 'Actions for the post by An Example' });
+  await tap('Edit profile');
+  await type('Display name', 'New Name');
+  await tap('Save');
+  await title('Profile');
+  expect(await button('Actions for the post by New Name')).toBeInTheDocument();
+});
+
+test('a profile that is saved after the person left the form closes nothing else', async () => {
+  const saved = later<MyProfile>();
+  const app = await open('SIGNED_IN', { profile_update: () => saved.answer });
+  await tab('Profile');
+  await tap('Edit profile');
+  await type('Display name', 'New Name');
+  await tap('Save');
+  await waitFor(() => expect(app.asked('profile_update')).toHaveLength(1));
+  goBack();
+  await title('Profile');
+  saved.arrive({ ...profile, displayName: 'New Name' });
+  expect(await screen.findByText('Saved')).toBeInTheDocument();
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  await title('Profile');
 });
 
 test('a new profile picture says who can see it, and a failed save keeps the old one', async () => {

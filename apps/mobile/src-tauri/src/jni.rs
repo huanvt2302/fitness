@@ -34,7 +34,7 @@ extern "system" fn Java_vn_fluxion_fitnesscircle_platform_CoreBridge_recorderApp
     reply(
         &env,
         &bridge::answer(async {
-            bridge::append(core::get(Path::new(&dir)).await?, &session, &samples).await
+            bridge::append(core::for_service(Path::new(&dir)).await?, &session, &samples).await
         }),
     )
 }
@@ -51,7 +51,7 @@ extern "system" fn Java_vn_fluxion_fitnesscircle_platform_CoreBridge_recorderCom
     reply(
         &env,
         &bridge::answer(async {
-            bridge::command(core::get(Path::new(&dir)).await?, &session, &command).await
+            bridge::command(core::for_service(Path::new(&dir)).await?, &session, &command).await
         }),
     )
 }
@@ -63,7 +63,7 @@ extern "system" fn Java_vn_fluxion_fitnesscircle_platform_CoreBridge_recorderCur
     dir: JString<'a>,
 ) -> jstring {
     let dir = text(&mut env, &dir);
-    reply(&env, &bridge::answer(async { bridge::current(core::get(Path::new(&dir)).await?).await }))
+    reply(&env, &bridge::answer(async { bridge::current(core::for_service(Path::new(&dir)).await?).await }))
 }
 
 #[unsafe(no_mangle)]
@@ -76,6 +76,8 @@ extern "system" fn Java_vn_fluxion_fitnesscircle_platform_CoreBridge_remindersRe
     let (dir, zone) = (text(&mut env, &dir), text(&mut env, &zone));
     reply(
         &env,
-        &bridge::answer(async { bridge::rebuild_reminders(core::get(Path::new(&dir)).await?, &zone).await }),
+        &bridge::answer(async {
+            bridge::rebuild_reminders(core::for_service(Path::new(&dir)).await?, &zone).await
+        }),
     )
 }

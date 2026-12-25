@@ -18,12 +18,16 @@ mod run_commands;
 mod social_commands;
 mod watch;
 
-use tauri::{App, Manager, RunEvent, WebviewWindowBuilder};
+use tauri::{
+    App, Manager, RunEvent, WebviewWindowBuilder,
+    webview::{PermissionKind, PermissionResponse},
+};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let result = tauri::Builder::default()
         .setup(setup)
+        .on_permission_request(|_, kind| page_permission(kind))
         .register_asynchronous_uri_scheme_protocol(media::SCHEME, media::answer)
         .plugin(navigation_guard())
         .plugin(tauri_plugin_android_platform::init())
@@ -110,6 +114,7 @@ fn setup(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
     let dir = app.path().app_data_dir()?;
     let core = tauri::async_runtime::block_on(core::get(&dir))?;
     app.manage(watch::Watchers::default());
+    app.manage(media::Downloads::default());
     app.manage(core.clone());
     android::start(app.handle(), core.clone());
     if let Some(window) = app.config().app.windows.first() {
@@ -132,6 +137,12 @@ fn reopen_window(app: &tauri::AppHandle, activity_id: i32) {
     }
 }
 
+/// The page needs no camera, microphone or position. Without this, Android gives it the precise position as soon
+/// as the person has allowed it for runs.
+fn page_permission(_: PermissionKind) -> PermissionResponse {
+    PermissionResponse::Deny
+}
+
 /// Only bundled pages may open in the WebView.
 fn navigation_guard<R: tauri::Runtime>() -> tauri::plugin::TauriPlugin<R> {
     tauri::plugin::Builder::new("navigation-guard")
@@ -147,7 +158,14 @@ fn is_bundled_page(scheme: &str, host: Option<&str>) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::is_bundled_page;
+    use super::*;
+
+    #[test]
+    fn the_page_gets_no_permission() {
+        for kind in [PermissionKind::Geolocation, PermissionKind::Camera, PermissionKind::Microphone] {
+            assert!(matches!(page_permission(kind), PermissionResponse::Deny));
+        }
+    }
 
     #[test]
     fn remote_pages_are_refused() {

@@ -13,7 +13,7 @@ It covers F01 (002-authentication), F02 and F03 (003-friend-system), F04 (004-pr
 | P3 | Phone chooses IDs of posts, comments and media. Repeating a request returns the first result | Replaces the `idempotency_keys` table |
 | P4 | Friend requests are addressed by the other person's user ID | One relationship per pair, so no extra ID is needed |
 | P5 | A declined request still looks sent to its sender. The person who declined may send their own request | Declining is private |
-| P6 | An invite code is single-use, lasts 7 days, and makes both people friends at once. Only its hash is stored | Creating and typing a code are both consent |
+| P6 | An invite code works for one person, lasts 7 days, and makes both people friends at once. Only its hash is stored | Creating and typing a code are both consent |
 | P7 | `visibility` is returned only to the author | Otherwise a friend learns that they are on a close-friends list |
 | P8 | Android decodes a chosen picture, fixes rotation, limits it to 2048 px and writes a new JPEG | Reads HEIC, and removes metadata before upload. The server does this again |
 | P9 | Pictures reach the interface through the app-only address `http://media.localhost/`. Each view asks the API again; a saved copy is used only after permission is confirmed, or while offline | Removing a friend takes effect at the next view |
@@ -45,7 +45,7 @@ Base `/api/v1`. Every route needs a token. Routes other than `POST /me` also nee
 | `PUT`, `DELETE /close-friends/{userId}` | `Relationship` | Current friend, otherwise 404 |
 | `PUT`, `DELETE /blocks/{userId}` | `Relationship` | Removes friendship, requests and close rows in one transaction |
 | `POST /invites` | `Invite` | At most 10 open codes, otherwise 409 |
-| `POST /invites/accept` | `InviteCodeRequest` to `UserProfile` | Wrong, used, expired, own or blocked: all 404 |
+| `POST /invites/accept` | `InviteCodeRequest` to `UserProfile` | Wrong, used by someone else, expired, own or blocked: all 404 |
 | `POST /media/uploads`, `POST /media/{id}/complete` | exist since Phase 0 | |
 | `DELETE /media/{id}` | 204 | Owner, unattached |
 | `POST /posts` | `CreatePostBody` to `Post` | One picture. Own, READY, unattached. Default `ONLY_ME`. Same ID and author returns the first post |
@@ -126,6 +126,13 @@ Privacy settings state plainly that removing access cannot recall screenshots, s
 - C6. At most three pictures are processed at the same time. Processing holds no database connection while it downloads or decodes.
 - C7. A post ID that belongs to another person gives 409, whether or not that post still exists.
 - C8. All jobs retry without end (R13 covers every kind).
+- C9. An uploaded picture may have at most 6 megapixels and 10,000 pixels on a side. The phone sends at most 2048 by 2048, which is 4.2. A larger one is refused like a file that is not a picture (`file`/`notAnImage`). Three pictures of this size at once took up to 382 MB when measured, and the server has 512 MB.
+- C10. When the sender of a declined request blocks the person who declined it, the declined request stays and is marked as withdrawn. Otherwise the sender could block, unblock and ask again. Every other block deletes the friendship or request.
+- C11. The person who used an invite code may enter it again until it expires, because the first answer can be lost. This only shows the profile again, and only while the two are friends.
+- C12. The deletion log also holds removed comments, whether their writer, the post's author or the operator removed them.
+- C13. When the answer to an account deletion is unknown, the phone answers `OFFLINE` with field `account`/`maybeDeleted`.
+- C14. A picture that needs more than 25 seconds gives 503 at the app-only address. The download goes on, and asking again shows the picture.
+- C15. If Android cannot start the recording service when a run is recovered or resumed, the run is paused and the error is returned.
 
 ## Rules settled by the specification review
 
@@ -149,7 +156,7 @@ These win where an earlier line, a specification or another document differs.
 - R11. The profile row stays 24 hours after the sign-in user is erased, so that an old token cannot create a profile again.
 - R12. The phone deletes the local database only after a 204. A marker file records that the request was sent. While it exists, the phone repeats the request: 204 continues, 403 removes the marker and says that nothing was deleted, anything else keeps the data. Before asking, the screen says in its own sentence that all workouts and health records on this phone are deleted and cannot be recovered.
 - R13. Jobs that erase personal data retry without end, at most a day apart, and log each failure with kind and attempt.
-- R14. Accepted deletions of accounts, contents and posts are added as ID, kind and time to the file named by `DELETION_LOG` when it is set. `fitness-api reapply-deletions` applies it again after a backup is restored.
+- R14. Accepted deletions of accounts, contents, posts and comments are added as ID, kind and time to the file named by `DELETION_LOG` when it is set. `fitness-api reapply-deletions` applies it again after a backup is restored.
 - R15. `termsVersion` must equal `fitness_domain::social::TERMS_VERSION`, otherwise 422 `termsVersion`/`unknown`.
 - R16. The admin token is sent as `apikey` and as bearer token, and is never logged.
 
@@ -158,7 +165,7 @@ These win where an earlier line, a specification or another document differs.
 - R17. Pending and declined requests are both removed 30 days after `created_at`. Nothing the sender can call may differ between them. Cancelling a declined request sets `withdrawn_at`: the sender sees `NONE`. Sending again clears it and sets `created_at`, stays declined, and the recipient sees nothing.
 - R18. Blocks: `PUT` answers `BLOCKED` when the caller's block exists already, otherwise 404 when the person is not visible. `DELETE` always answers `NONE`. Lock the pair first.
 - R19. Friends are ordered by `responded_at` (also set for invites), requests by `created_at`. A repeated accept or decline gives the recipient the current state, and gives the sender 404 while they are not friends.
-- R20. `DELETE /invites` cancels all of one's open codes. Too many open codes: 409 `code`/`limit`. A creator who is being deleted makes the code unusable. Accepting a code from a friend returns the profile and keeps the code.
+- R20. `DELETE /invites` cancels all of one's open codes. Too many open codes: 409 `code`/`limit`. A creator who is being deleted makes the code unusable. Accepting a code from a friend returns the profile and keeps the code. A used code can be repeated by the person who used it (C11).
 - R21. `avatar_version` is the media ID.
 
 **Posts**
@@ -166,7 +173,7 @@ These win where an earlier line, a specification or another document differs.
 - R22. The erase job removes files, media rows, comments, reactions and the caption at once, but keeps the empty post row 30 days. `POST /posts` with the ID of a deleted or removed post gives 404, and the phone drops the pending post. The phone gives up on posts first sent more than 30 days ago. Pictures that are missing, foreign, not ready or used give 422 `mediaIds`/`notReady`, and the phone uploads once more with a new media ID.
 - R23. A comment or reaction is shown only if neither the viewer nor the post's author is in a block with its writer. One shared SQL condition serves lists, counts and report targets.
 - R24. Comments: the writer may always delete their own (204). The post's author may delete any comment on a post they can see. A person who can see but not delete it gets 403. Everyone else gets 404.
-- R25. Reports about a person always answer 204, except about oneself (409), and are stored when the profile exists. Posts and comments must be visible, and must not be one's own (409). A new report on a closed one opens it again. `remove` closes all open reports on the same target, and for a person it deletes picture and bio and sets the display name to the username. Files of removed posts are erased after 14 days. Closed reports are deleted after one year. Account erasure clears `details` on that person's reports. The operator's list leaves out the reporter, and `fitness-api reports <id> --link` prints a 60-second picture link.
+- R25. Reports about a person always answer 204, except about oneself (409), and are stored when the profile exists. Posts and comments must be visible, and must not be one's own (409). A new report on a closed one opens it again. `remove` closes all open reports on the same target, and for a person it deletes picture and bio and sets the display name to the username. Files of removed posts and the text of removed comments are erased after 14 days. Closed reports are deleted after one year. Account erasure clears `details` on that person's reports. The operator's list leaves out the reporter, and `fitness-api reports <id> --link` prints a 60-second picture link.
 - R26. `GET /users/{id}/posts` belongs to 005: 404 when the person is not visible, an empty page for a visible stranger, and hidden posts are shown.
 - R27. The draft ID is the post ID. File transfers have a 5-minute limit. At start, delete only files that no `pending_uploads` row names. Delete a saved picture on a 404 from the API, not on 401, 429 or 5xx.
 - R28. Before storing a finished picture, commit a delete job for its key, one hour later, that acts only if no row uses the key. Erase jobs also delete `uploads/{id}`.
@@ -177,4 +184,4 @@ These win where an earlier line, a specification or another document differs.
 
 - R31. `services/api/tests/matrix.rs` lists every method and path once and fails when a route has no entry. Each entry has a result for the nine viewers in the security model, for a person without a profile and for a person being deleted.
 
-Known limits: no WorkManager retry, no picture description yet, posts waiting on a second phone may still be sent after "delete content", a sign-in without a finished profile stays in the sign-in service unless the person deletes it, and an operator cannot suspend a person.
+Known limits: no WorkManager retry, no picture description yet, posts waiting on a second phone may still be sent after "delete content", a sign-in without a finished profile stays in the sign-in service unless the person deletes it, an operator cannot suspend a person, and records on a second phone cannot be opened any more after the account was deleted elsewhere. After a backup is restored, blocks, removed friends and narrowed audiences since that backup are lost (see [PRODUCTION_SERVER.md](../docs/PRODUCTION_SERVER.md#restore-a-backup)).

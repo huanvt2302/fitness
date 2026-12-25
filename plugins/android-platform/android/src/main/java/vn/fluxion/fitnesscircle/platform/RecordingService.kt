@@ -69,7 +69,7 @@ class RecordingService : Service() {
         when (intent.action) {
             ACTION_START -> {
                 val type = ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
-                ServiceCompat.startForeground(this, NOTIFICATION_ID, notification(null), type)
+                ServiceCompat.startForeground(this, NOTIFICATION_ID, notification(this, null), type)
                 notifications.cancel(INTERRUPTED_ID)
                 val id = intent.getStringExtra(EXTRA_SESSION)
                 worker.post {
@@ -114,7 +114,7 @@ class RecordingService : Service() {
             "PAUSED" -> stopListening()
             else -> return finish()
         }
-        notifications.notify(NOTIFICATION_ID, notification(run))
+        notifications.notify(NOTIFICATION_ID, notification(this, run))
     }
 
     /** No batching: some devices accept it and then deliver nothing, as the emulator does. */
@@ -164,35 +164,6 @@ class RecordingService : Service() {
         )
     }
 
-    private fun notification(run: JSONObject?): Notification {
-        val paused = run?.getString("state") == "PAUSED"
-        val action = if (paused) ACTION_RESUME else ACTION_PAUSE
-        val text = when {
-            run == null || run.isNull("distanceM") -> getString(R.string.recording_waiting)
-            else -> getString(
-                R.string.recording_progress,
-                DateUtils.formatElapsedTime(run.getLong("activeMs") / 1000),
-                String.format(Locale.getDefault(), "%.2f", run.getDouble("distanceM") / 1000),
-            )
-        }
-        return NotificationCompat.Builder(this, CHANNEL)
-            .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(getString(if (paused) R.string.recording_paused else R.string.recording_title))
-            .setContentText(text)
-            .setContentIntent(openApp(this))
-            .setOngoing(true)
-            .setOnlyAlertOnce(true)
-            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
-            .addAction(
-                0,
-                getString(if (paused) R.string.recording_resume else R.string.recording_pause),
-                PendingIntent.getService(
-                    this, 0, Intent(this, RecordingService::class.java).setAction(action), PendingIntent.FLAG_IMMUTABLE,
-                ),
-            )
-            .build()
-    }
-
     private fun toJson(location: Location): JSONObject {
         val age = SystemClock.elapsedRealtimeNanos() - location.elapsedRealtimeNanos
         return JSONObject()
@@ -227,6 +198,46 @@ class RecordingService : Service() {
 
         fun refresh(context: Context) {
             context.startService(Intent(context, RecordingService::class.java).setAction(ACTION_REFRESH))
+        }
+
+        internal fun notification(context: Context, run: JSONObject?): Notification {
+            val paused = run?.getString("state") == "PAUSED"
+            val action = if (paused) ACTION_RESUME else ACTION_PAUSE
+            val text = when {
+                run == null || run.isNull("distanceM") -> context.getString(R.string.recording_waiting)
+                else -> context.getString(
+                    R.string.recording_progress,
+                    DateUtils.formatElapsedTime(run.getLong("activeMs") / 1000),
+                    String.format(Locale.getDefault(), "%.2f", run.getDouble("distanceM") / 1000),
+                )
+            }
+            val title = context.getString(if (paused) R.string.recording_paused else R.string.recording_title)
+            // For a locked screen, which others can read.
+            val public = NotificationCompat.Builder(context, CHANNEL)
+                .setSmallIcon(R.drawable.ic_notification)
+                .setContentTitle(title)
+                .build()
+            return NotificationCompat.Builder(context, CHANNEL)
+                .setSmallIcon(R.drawable.ic_notification)
+                .setContentTitle(title)
+                .setContentText(text)
+                .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+                .setPublicVersion(public)
+                .setContentIntent(openApp(context))
+                .setOngoing(true)
+                .setOnlyAlertOnce(true)
+                .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
+                .addAction(
+                    0,
+                    context.getString(if (paused) R.string.recording_resume else R.string.recording_pause),
+                    PendingIntent.getService(
+                        context,
+                        0,
+                        Intent(context, RecordingService::class.java).setAction(action),
+                        PendingIntent.FLAG_IMMUTABLE,
+                    ),
+                )
+                .build()
         }
     }
 }

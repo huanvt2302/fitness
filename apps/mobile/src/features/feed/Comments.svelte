@@ -40,11 +40,7 @@
   );
 
   /** The post is read again, so nothing is counted here. The change itself has already worked. */
-  const readPost = () =>
-    call('post_get', { postId }).then(
-      (post) => posts.keep(post),
-      () => undefined,
-    );
+  const readPost = () => posts.load(postId).catch(() => undefined);
 
   const send = () =>
     sending.run(async () => {

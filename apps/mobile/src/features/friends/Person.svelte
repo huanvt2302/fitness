@@ -19,17 +19,27 @@
   let profile = $state.raw<UserProfile>();
   const kind = $derived(profile?.relationship.kind);
 
-  const load = () =>
-    loading.run(async () => {
-      profile = await call('profile_get', { userId: id });
-    });
+  /** Only friends see each other's posts, so an open post of this person closes with the friendship. */
+  function show(now: UserProfile | undefined) {
+    profile = now;
+    if (kind !== 'FRIEND' && kind !== 'MYSELF') posts.removeBy(id);
+  }
 
-  /** After a block the server answers "not found", so the screen shows the state from the answer to the change. */
-  async function changed(relationship: Relationship) {
-    if (!profile) return;
-    profile = { ...profile, relationship, bio: null, preferredActivities: [] };
+  async function load() {
+    await loading.run(async () => show(await call('profile_get', { userId: id })));
+    if (loading.error?.code === 'NOT_FOUND') show(undefined);
+  }
+
+  /**
+   * Without an answer, only the server knows the relationship. After a block it answers "not found", so the
+   * screen shows the state from the answer to the change.
+   */
+  async function changed(relationship?: Relationship) {
+    if (profile && relationship) {
+      show({ ...profile, relationship, bio: null, preferredActivities: [] });
+    }
+    if (relationship?.kind !== 'BLOCKED') await load();
     posts.changed();
-    if (relationship.kind !== 'BLOCKED') await load();
   }
 
   onMount(() => untrack(() => void load()));

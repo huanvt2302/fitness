@@ -25,8 +25,9 @@
 
   async function use() {
     await using.run(async () => {
+      const screen = router.screen;
       const { user } = await call('invite_accept', { code });
-      await router.replace({ name: 'person', id: user.id });
+      await router.close(screen, { name: 'person', id: user.id });
       notice.show(t('person.nowFriends', { name: user.displayName }));
     });
     // Also after an unclear result, so that the list shows whether it worked.

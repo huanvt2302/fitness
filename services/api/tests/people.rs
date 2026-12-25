@@ -501,6 +501,50 @@ async fn a_code_makes_two_people_friends_once(db: PgPool) {
     assert_eq!(enter(&app, chi, &last).await.0, OK);
 }
 
+/// The phone did not hear the first answer and sends the code again.
+#[sqlx::test(migrations = "./migrations")]
+async fn a_used_code_can_be_repeated_only_by_the_person_who_used_it(db: PgPool) {
+    let app = app(&db);
+    let (an, binh, chi) = (person(&db, "lan").await, person(&db, "binh").await, person(&db, "chi").await);
+    relate(&db, an, chi, "ACCEPTED").await;
+    let code = new_code(&app, an).await;
+    let first = enter(&app, binh, &code).await;
+    assert_eq!(first.0, OK);
+    let wrong = enter(&app, chi, "ABCDEFGHJK").await;
+    let again = async || enter(&app, binh, &code).await;
+    assert_eq!(again().await, first);
+    // Cancelling is about open codes, and a used one no longer counts as open.
+    for _ in 0..10 {
+        new_code(&app, an).await;
+    }
+    assert_eq!(call(&app, an, "DELETE", "/invites").await.0, StatusCode::NO_CONTENT);
+    assert_eq!(count(&db, "SELECT count(*) FROM friend_invites").await, 1);
+    assert_eq!(again().await, first);
+    // For everyone else it is a wrong code, also for the creator and for another friend of theirs.
+    let dung = person(&db, "dung").await;
+    for who in [chi, dung, an] {
+        assert_eq!(enter(&app, who, &code).await, wrong);
+    }
+
+    // It never makes them friends a second time.
+    assert_eq!(call(&app, an, "DELETE", &format!("/friends/{binh}")).await.0, OK);
+    assert_eq!(again().await, wrong);
+    assert_eq!(kind(&app, an, binh).await, "NONE");
+    relate(&db, an, binh, "ACCEPTED").await;
+    assert_eq!(again().await, first);
+    delete_soon(&db, an).await;
+    assert_eq!(again().await, wrong);
+    execute(&db, "UPDATE profiles SET deletion_requested_at = NULL WHERE id = $1", an).await;
+    assert_eq!(call(&app, an, "PUT", &format!("/blocks/{binh}")).await.0, OK);
+    assert_eq!(again().await, wrong);
+    assert_eq!(call(&app, an, "DELETE", &format!("/blocks/{binh}")).await.0, OK);
+    assert_eq!(again().await, wrong);
+
+    relate(&db, an, binh, "ACCEPTED").await;
+    sqlx::query("UPDATE friend_invites SET expires_at = now()").execute(&db).await.unwrap();
+    assert_eq!(again().await, wrong);
+}
+
 #[sqlx::test(migrations = "./migrations")]
 async fn ten_open_codes_at_most(db: PgPool) {
     let app = app(&db);
@@ -569,6 +613,12 @@ async fn simultaneous_actions_leave_one_clear_state(db: PgPool) {
         let mut statuses = [first.0, second.0];
         statuses.sort();
         assert_eq!(statuses, [OK, NOT_FOUND]);
+
+        // One person, twice at once.
+        let code = new_code(&app, an).await;
+        let z = person(&db, &format!("z_{round}")).await;
+        let (first, second) = tokio::join!(enter(&app, z, &code), enter(&app, z, &code));
+        assert_eq!((first.0, &first), (OK, &second));
     }
     assert_eq!(
         count(

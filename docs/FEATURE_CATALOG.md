@@ -1,24 +1,24 @@
 # Feature Catalog
 
-Status: planning. No feature has been implemented. Complexity: S, M, L, XL, explained in [ROADMAP.md](ROADMAP.md#effort).
+Status: the Phase 1 features are built and their automated tests pass locally. They are not accepted: no end-to-end scenario has a recorded result, no Phase 1 function was tested on a real phone, and nobody has signed in with a real Google account. No Phase 1 task is ticked. "Phase 0 trial only" means that test screens or tests of a technical trial exist, without the feature. Complexity: S, M, L, XL, explained in [ROADMAP.md](ROADMAP.md#effort).
 
 | ID | Feature | Priority | Depends on | Complexity | Phase | Status |
 |---|---|---|---|---|---|---|
-| F01 | Authentication and Onboarding | P0 | Phase 0 | M | 1 | Not started |
-| F02 | User Profile | P0 | F01 | S | 1 | Not started |
-| F03 | Friend System | P0 | F01, F02 | M | 1 | Not started |
-| F04 | Private Photo Sharing | P0 | F02, F03 | L | 1 | Not started |
-| F05 | Private Social Feed | P0 | F03, F04 | M | 1 | Not started |
+| F01 | Authentication and Onboarding | P0 | Phase 0 | M | 1 | Built, not accepted |
+| F02 | User Profile | P0 | F01 | S | 1 | Built, not accepted |
+| F03 | Friend System | P0 | F01, F02 | M | 1 | Built, not accepted |
+| F04 | Private Photo Sharing | P0 | F02, F03 | L | 1 | Built, not accepted |
+| F05 | Private Social Feed | P0 | F03, F04 | M | 1 | Built, not accepted |
 | F06 | Workout Planner | P0 | F01 | M | 2 | Not started |
-| F07 | Smart Reminders and Notifications | P0 | F06; F03 and F05 for remote notifications | L | 2 | Not started |
-| F08 | Manual Activity Tracking | P0 | F01 | M | 2 | Not started |
+| F07 | Smart Reminders and Notifications | P0 | F06; F03 and F05 for remote notifications | L | 2 | Phase 0 trial only |
+| F08 | Manual Activity Tracking | P0 | F01 | M | 2 | Phase 0 trial only |
 | F09 | Gym Workout Tracker | P0 | F08 | L | 2 | Not started |
-| F10 | Android Health Connect Integration | P0 | F08 | XL | 3 | Not started |
+| F10 | Android Health Connect Integration | P0 | F08 | XL | 3 | Phase 0 trial only |
 | F11 | Smartwatch Data Synchronization | P0 | F10 | S, plus device testing | 3 | Not started |
-| F12 | Running GPS Tracker | P0 | F08 | XL | 4 | Not started |
+| F12 | Running GPS Tracker | P0 | F08 | XL | 4 | Phase 0 trial only |
 | F13 | Fitness Analytics | P0 | F08, F09; extended by F10 and F12 | M | 2 | Not started |
 | F14 | Goals and Habit Tracking | P0 | F08, F13 | S | 2 | Not started |
-| F15 | Privacy and Settings | P0 | F01; grows with each feature | M | 1, completed in 5 | Not started |
+| F15 | Privacy and Settings | P0 | F01; grows with each feature | M | 1, completed in 5 | Phase 1 part built, not accepted |
 | F16 | Fitness Journey | P1 | F04, F08 | M | 6 | Not started |
 | F17 | Home Screen Widget | P1 | F04, F05, F13 | L | 6 | Not started |
 | F18 | Fitness Groups | P1 | F03, F05 | L | 6 | Not started |
@@ -39,4 +39,4 @@ Wear OS app, direct Garmin API, advanced training analytics, AI fitness assistan
 
 ## Planned specification folders
 
-`001-project-foundation` is written. The rest are created when their phase begins: `002-authentication`, `003-friend-system` (with F02), `004-private-photo-sharing`, `005-private-social-feed`, `006-privacy-settings`, `007-activity-tracking`, `008-gym-tracker`, `009-workout-planner`, `010-reminders`, `011-goals-analytics`, `012-health-connect` (with F11), `013-running-tracker`, `014-beta-readiness`.
+Written: `001-project-foundation`, `002-authentication`, `003-friend-system` (with F02), `004-private-photo-sharing`, `005-private-social-feed` and `006-privacy-settings`, with the [shared design](../specs/phase-1-design.md) of Phase 1. The rest are created when their phase begins: `007-activity-tracking`, `008-gym-tracker`, `009-workout-planner`, `010-reminders`, `011-goals-analytics`, `012-health-connect` (with F11), `013-running-tracker`, `014-beta-readiness`.

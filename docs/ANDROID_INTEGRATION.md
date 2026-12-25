@@ -1,6 +1,6 @@
 # Android Integration
 
-Status: secret storage, health reading, recording and reminders exist since Phase 0. Google sign-in, picture picker and camera belong to Phase 1 and follow the [shared design](../specs/phase-1-design.md). The rest is proposed. Health Connect and GPS move to `HEALTH_CONNECT.md` and `GPS_TRACKING.md` when their phases begin.
+Status: secret storage, health reading, recording and reminders exist since Phase 0. Google sign-in, picture picker and camera were added in Phase 1 and follow the [shared design](../specs/phase-1-design.md). They were tested on an emulator with invented answers, not with a real Google account or on a real phone. The rest is proposed. Health Connect and GPS move to `HEALTH_CONNECT.md` and `GPS_TRACKING.md` when their phases begin.
 
 ## Platform levels
 
@@ -34,7 +34,7 @@ Uploads are retried by Rust while the app process is alive and when the app open
 |---|---|---|
 | Notifications (Android 13+) | First reminder is enabled | Plans work without reminders |
 | Precise location | First run starts | Manual run entry is offered |
-| Health Connect read: exercise, steps, distance, heart rate | Each is turned on | Other types continue |
+| Health Connect read: exercise, distance, heart rate. Steps are added when F10 reads them | Each is turned on | Other types continue |
 | Foreground service, location type | Granted at install | Not applicable |
 
 Not requested: camera (the phone's camera app takes the picture), background location, exact alarms, broad photo access, contacts, body sensors, Health Connect write, background or history access.
@@ -101,6 +101,8 @@ The 50% value is a starting assumption to test with synthetic and real watch dat
 - One position a second from the GPS provider, without batching. Battery use must be measured on a phone before Phase 4 settles this.
 - Rust rejects points with accuracy worse than 30 m, out-of-order times, or a speed above 12.5 m/s. These limits are starting values.
 - Distance is the sum between accepted neighboring points in one segment. Pause, or more than 30 seconds without a good point, starts a new segment. Nothing is interpolated.
+- A phone without a GPS receiver cannot start a run (`CAPABILITY_UNAVAILABLE`).
+- On a locked screen the notification hides time and distance, unless the person lets Android show all notification content there.
 - While the signal is poor, the UI shows the last known distance and a signal warning.
 - After the process is killed, Android does not allow a while-in-use location service to restart from the background. The app posts a notification and continues only when the user opens it.
 
@@ -114,6 +116,9 @@ The 50% value is a starting assumption to test with synthetic and real watch dat
 | Low memory kill | Unfinished session is recovered at next start |
 | Back button | Closes sheet, then screen, then returns to the first tab, then leaves the app; never ends a run |
 | Nobody is signed in | Android services find no account and do nothing |
+| The records cannot be opened | Android services get an error and keep the alarms set before. The next call tries again |
+| The recording service cannot start | A new run is discarded. A recovered or resumed run is paused, so that "Resume" can try again |
+| The session cannot be read from the Keystore for a moment | Nothing is deleted, and the app tries again. Only a session that is certainly lost needs a new sign-in |
 | Session ends by itself during a run | The account's database stays open and recording continues. No other account can sign in until the run is finished or discarded |
 
 ## Google Play requirements to prepare

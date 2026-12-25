@@ -164,12 +164,13 @@ An creates a code and gives it to Binh in person or in another app. Binh types i
 
 1. **Given** the Friends tab, **When** An creates a code, **Then** the app shows the code, when it expires, that it works once, and that whoever uses it becomes a friend at once.
 2. **Given** a valid code, **When** Binh types it in lower case or with spaces or dashes, **Then** An and Binh are friends and An's profile opens on Binh's phone.
-3. **Given** a code that is wrong, used, expired, cancelled, the caller's own, from a person in a block with the caller, or from a person being deleted, **When** it is entered, **Then** the answer is the same in every case: the code cannot be used.
+3. **Given** a code that is wrong, used by someone else, expired, cancelled, the caller's own, from a person in a block with the caller, or from a person being deleted, **When** it is entered, **Then** the answer is the same in every case: the code cannot be used.
 4. **Given** a request between An and Binh, pending or declined, **When** one uses the other's code, **Then** they are friends and no request remains.
 5. **Given** 10 open codes, **When** An creates another, **Then** it is refused, and the app explains the limit, says that codes last 7 days and offers to cancel all open codes.
 6. **Given** two people enter the same code at the same moment, **When** both are processed, **Then** exactly one becomes a friend.
 7. **Given** a code sent to the wrong person, **When** An cancels all open codes and confirms, **Then** none of them works any more.
 8. **Given** An and Binh are friends, **When** Binh enters An's code, **Then** An's profile opens and the code can still be used by someone else.
+9. **Given** Binh used An's code and the answer was lost, **When** Binh enters the same code again before it expires, **Then** An's profile opens. If they are no longer friends, the code cannot be used.
 
 ### Who sees what
 
@@ -265,7 +266,7 @@ An creates a code and gives it to Binh in person or in another app. Binh types i
 
 **Codes**
 
-- **FR-021**: A code MUST work once, last 7 days and make both people friends at once. A person MUST have at most 10 open codes and MUST be able to cancel all of them together. A code entered by a friend of its creator MUST stay unused (R20).
+- **FR-021**: A code MUST work for one person, last 7 days and make both people friends at once. A person MUST have at most 10 open codes and MUST be able to cancel all of them together. A code entered by a friend of its creator MUST stay unused (R20). The person who used a code MAY repeat it while they are friends (C11).
 - **FR-022**: The server MUST store only a hash of a code. The code MUST NOT appear in logs.
 - **FR-023**: Every code that cannot be used MUST give the same answer, whatever the reason.
 

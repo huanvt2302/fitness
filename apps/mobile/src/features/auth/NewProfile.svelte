@@ -67,4 +67,7 @@
   </Form>
   <ErrorBox error={leaving.error} />
   <Button kind="quiet" busy={leaving.busy} onclick={() => signOut(leaving)}>{t('new.signOut')}</Button>
+  <Button kind="quiet" onclick={() => router.push({ name: 'delete', what: 'account' })}>
+    {t('delete.account')}
+  </Button>
 </Screen>

@@ -69,7 +69,9 @@ CREATE TABLE friend_invites (
   code_hash bytea PRIMARY KEY,
   creator_id uuid NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
   expires_at timestamptz NOT NULL,
-  created_at timestamptz NOT NULL DEFAULT now()
+  created_at timestamptz NOT NULL DEFAULT now(),
+  -- The person who used the code may enter it again until it expires.
+  used_by uuid REFERENCES profiles(id) ON DELETE CASCADE
 );
 CREATE INDEX friend_invites_creator_idx ON friend_invites (creator_id);
 
@@ -242,12 +244,12 @@ Notes:
 - `hidden_posts`, `friend_invites` and `jobs` are additions to the list in the specification. They support hiding content, invite codes and work after a commit. There is no table for repeated requests: the phone chooses the IDs of posts, comments and media, so the primary keys do this.
 - `avatar_version` is the ID of the media the picture was made from. It changes with every new picture.
 - A declined request keeps its row, so that it still looks sent to its sender. Requests are ordered and cleared by `created_at`, friends are ordered by `responded_at`, which an invite sets too.
-- `friend_invites` holds no code, only its hash. Using or cancelling a code deletes the row.
+- `friend_invites` holds no code, only its hash. Using a code sets `used_by`, and the row stays until it expires, so that the same person can repeat it after a lost answer. Used codes do not count towards the limit of 10. Cancelling deletes unused rows only.
 - Comments and reactions are left out for people in a block with the viewer or with the post's author. One shared SQL condition does this for lists, counts and report targets.
-- Kinds of job: `DELETE_OBJECT` deletes one stored file, and with `onlyIfUnused` only when no row names it; `ERASE_POST` removes a deleted post's files, comments, reactions and caption; `ERASE_CONTENT` does so for all deleted posts of a person; `ERASE_ACCOUNT` erases a person. The last three run only after the deletion log has them. Rows past their retention time, listed below, are cleared by the same loop without a job of their own.
+- Kinds of job: `DELETE_OBJECT` deletes one stored file, and with `onlyIfUnused` only when no row names it; `ERASE_POST` removes a deleted post's files, comments, reactions and caption; `ERASE_CONTENT` does so for all deleted posts of a person; `ERASE_ACCOUNT` erases a person; `ERASE_COMMENT` does nothing itself and exists only for the deletion log. When `DELETION_LOG` is set, the `ERASE_` kinds run only after the log has them. Without it they run and are not marked as logged. An upload is deleted once more 10 minutes after its picture was finished, removed or cleared, because the upload link may still have been valid. Rows past their retention time, listed below, are cleared by the same loop without a job of their own.
 - `post_audiences` is created with F18. FRIENDS and CLOSE_FRIENDS are evaluated from current relationships, so removing a friend takes effect at once. A stored copy of the audience would become outdated.
 - `groups`, `group_members`, `group_events`, `event_participants`, `challenges` and `challenge_participants` are designed with F18 to F20.
-- Removing a friend also deletes both `close_friends` rows. Blocking deletes the friendship and both rows. Each happens in one transaction.
+- Removing a friend also deletes both `close_friends` rows. Blocking deletes the friendship and both rows. Only a declined request whose sender blocks the other person keeps its row, marked with `withdrawn_at`. Each happens in one transaction.
 - The feed uses the pair (`published_at`, `id`) as its cursor, so new posts do not shift later pages.
 - The sign-in service keeps its own tables apart from these. The API connects with its own limited role, which must not have access to them. The phone never connects to the database.
 
@@ -259,12 +261,12 @@ Privacy classes: **P** personal, **S** sensitive, **O** operational.
 |---|---|---|---|---|
 | profiles | The user | Account deletion, 24 hours after the sign-in user was erased | P | Life of the account |
 | friendships, close_friends | Both users; list owner | Removal, block, account deletion | P | Pending and declined requests cleared 30 days after they were sent |
-| friend_invites | Creator | Use, cancelling, account deletion | P | 7 days |
+| friend_invites | Creator | Cancelling while unused, deletion of either account | P | 7 days, also after use |
 | blocked_users | Blocker | Unblock, account deletion | S | Life of the account |
 | posts | Author | Marked deleted at once, then the caption is erased by a job | P | The empty row stays 30 days, so that a late retry cannot create the post again |
 | post_media | Author | With its post. The row and a new job that deletes the file change in one transaction. Account erasure deletes the file first | P | Unattached media 24 hours. Files of a post removed by the operator 14 days |
 | shared_activity_summaries | Author | With its post, or removed alone | S | As its post |
-| comments, reactions | Their author | By author, with the post, account deletion | P | As their post |
+| comments, reactions | Their author | By author, with the post, account deletion. Comments also by the post's author | P | As their post. A comment removed by the operator 14 days |
 | hidden_posts | The user | Unhide, account deletion | P | Life of the account |
 | content_reports | Operator | After retention period. Erasing the reporter's account clears `reporter_id` and `details` | S | 1 year after closing, subject to legal review |
 | device_tokens | The user | Logout, invalid token, account deletion | O | 90 days without use |
@@ -272,7 +274,7 @@ Privacy classes: **P** personal, **S** sensitive, **O** operational.
 | notifications | Recipient | Account deletion | P | 90 days |
 | jobs | Operator | On success | O | Until it succeeds. Every job erases something personal, so none is given up. At most one day between tries |
 
-Retention periods are proposals. Database backups keep deleted data until the backup expires, 14 days as [PRODUCTION_SERVER.md](PRODUCTION_SERVER.md) states now. The privacy policy must name the period. When `DELETION_LOG` is set, accepted deletions are also written to that file, as ID, kind and time, and `fitness-api reapply-deletions` applies them again after a restore.
+Retention periods are proposals. Database backups keep deleted data until the backup expires, 14 days as [PRODUCTION_SERVER.md](PRODUCTION_SERVER.md) states now. The privacy policy must name the period. When `DELETION_LOG` is set, accepted deletions are also written to that file, as ID, kind and time, and `fitness-api reapply-deletions` applies them again after a restore. What a restore still loses is listed in [PRODUCTION_SERVER.md](PRODUCTION_SERVER.md#restore-a-backup).
 
 ## SQLite on the phone
 

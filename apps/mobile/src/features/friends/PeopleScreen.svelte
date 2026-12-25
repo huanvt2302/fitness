@@ -6,6 +6,7 @@
   import Screen from '../../lib/components/Screen.svelte';
   import { t, type MessageKey } from '../../lib/i18n';
   import { call, type Person, type UserCard } from '../../lib/ipc';
+  import { router } from '../../lib/router.svelte';
   import PeopleList from './PeopleList.svelte';
   import { change, unblock } from './relations';
 
@@ -52,6 +53,11 @@
     {#snippet empty()}<Empty text={t(text.empty)} />{/snippet}
     {#snippet actions({ user }: Person)}
       <Button busy={action.busy} onclick={() => text.run(user)}>{t(text.action)}</Button>
+      {#if filter === 'BLOCKED'}
+        <Button onclick={() => router.push({ name: 'report', kind: 'USER', id: user.id })}>
+          {t('person.report')}
+        </Button>
+      {/if}
     {/snippet}
   </PeopleList>
 </Screen>

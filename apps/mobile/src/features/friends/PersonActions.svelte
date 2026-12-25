@@ -11,7 +11,8 @@
   type Props = {
     user: UserCard;
     relationship: Relationship;
-    changed: (relationship: Relationship) => Promise<void>;
+    /** Without a relationship when the change failed, perhaps only on the way back. */
+    changed: (relationship?: Relationship) => Promise<void>;
   };
   let { user, relationship, changed }: Props = $props();
 
@@ -21,7 +22,7 @@
 
   async function apply(work: Promise<Relationship | undefined>) {
     const result = await work;
-    if (result) await changed(result);
+    if (result || action.error) await changed(result);
   }
 
   const ask = () => apply(change(action, () => call('friends_request', { userId })));
@@ -66,13 +67,13 @@
     {:else}
       <Button busy={action.busy} onclick={() => apply(unblock(action, user))}>{t('person.unblock')}</Button>
     {/if}
-    {#if kind !== 'BLOCKED'}
-      <div class="flex flex-wrap justify-center">
+    <div class="flex flex-wrap justify-center">
+      {#if kind !== 'BLOCKED'}
         <Button kind="quiet" busy={action.busy} onclick={block}>{t('person.block')}</Button>
-        <Button kind="quiet" onclick={() => router.push({ name: 'report', kind: 'USER', id: userId })}>
-          {t('person.report')}
-        </Button>
-      </div>
-    {/if}
+      {/if}
+      <Button kind="quiet" onclick={() => router.push({ name: 'report', kind: 'USER', id: userId })}>
+        {t('person.report')}
+      </Button>
+    </div>
   </div>
 {/if}

@@ -6,6 +6,7 @@
   import ErrorBox from '../../lib/components/ErrorBox.svelte';
   import Icon, { type IconName } from '../../lib/components/Icon.svelte';
   import Logo from '../../lib/components/Logo.svelte';
+  import { hasField } from '../../lib/errors';
   import { t, type MessageKey } from '../../lib/i18n';
   import { call } from '../../lib/ipc';
   import { router } from '../../lib/router.svelte';
@@ -28,7 +29,11 @@
       if (state) await session.enter(state);
     });
 
-  const refused = $derived(action.error?.code === 'UNAUTHENTICATED' ? t('auth.refused') : undefined);
+  /** The usual texts are for people who are signed in. */
+  const errorText = $derived.by(() => {
+    if (action.error?.code === 'UNAUTHENTICATED') return t('auth.refused');
+    return action.error && hasField(action.error, 'run', 'unfinished') ? t('auth.otherRun') : undefined;
+  });
 
   onMount(() => heading.focus({ preventScroll: true }));
 </script>
@@ -50,8 +55,9 @@
     {/each}
   </ul>
   <div class="flex flex-col gap-3">
-    <ErrorBox error={action.error} text={refused} />
+    <ErrorBox error={action.error} text={errorText} />
     <GoogleButton busy={action.busy} onclick={() => void signIn()} />
+    <p class="text-center text-sm text-muted">{t('auth.stored')}</p>
     <div class="flex flex-wrap justify-center">
       <Button kind="quiet" onclick={() => router.push({ name: 'appearance' })}>{t('auth.appearance')}</Button>
       <Button kind="quiet" onclick={() => router.push({ name: 'terms' })}>{t('auth.terms')}</Button>

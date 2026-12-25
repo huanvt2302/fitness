@@ -509,7 +509,7 @@ async fn create_invite(
     .await?;
     active.ok_or(ApiError::Unauthenticated)?;
     let open: i64 = sqlx::query_scalar(
-        "SELECT count(*) FROM friend_invites WHERE creator_id = $1 AND expires_at > now()",
+        "SELECT count(*) FROM friend_invites WHERE creator_id = $1 AND used_by IS NULL AND expires_at > now()",
     )
     .bind(viewer)
     .fetch_one(&mut *tx)
@@ -531,11 +531,15 @@ async fn create_invite(
 }
 
 async fn cancel_invites(State(app): State<App>, Member(viewer): Member) -> Result<StatusCode, ApiError> {
-    sqlx::query("DELETE FROM friend_invites WHERE creator_id = $1").bind(viewer).execute(&app.db).await?;
+    sqlx::query("DELETE FROM friend_invites WHERE creator_id = $1 AND used_by IS NULL")
+        .bind(viewer)
+        .execute(&app.db)
+        .await?;
     Ok(StatusCode::NO_CONTENT)
 }
 
-/// Every code that cannot be used gets the same answer, also one that has the wrong form.
+/// Every code that cannot be used gets the same answer, also one that has the wrong form. The person who used
+/// a code may repeat it, because the first answer can be lost.
 async fn accept_invite(
     State(app): State<App>,
     Member(viewer): Member,
@@ -556,17 +560,28 @@ async fn accept_invite(
     if !pair.visible {
         return Err(ApiError::NotFound);
     }
-    // A code entered by a friend by mistake stays usable for someone else.
-    if pair.link().await?.is_none_or(|link| link.status != "ACCEPTED") {
-        // Someone else may have used the code while this request waited for the lock.
-        let used = sqlx::query("DELETE FROM friend_invites WHERE code_hash = $1")
+    // Read under the lock, because someone else may have used the code while this request waited for it.
+    let used_by: Option<Uuid> =
+        sqlx::query_scalar("SELECT used_by FROM friend_invites WHERE code_hash = $1 FOR UPDATE")
             .bind(&hash)
-            .execute(&mut *pair.tx)
-            .await?;
-        if used.rows_affected() == 0 {
-            return Err(ApiError::NotFound);
+            .fetch_optional(&mut *pair.tx)
+            .await?
+            .ok_or(ApiError::NotFound)?;
+    let friends = pair.link().await?.is_some_and(|link| link.status == "ACCEPTED");
+    match used_by {
+        // A code entered by a friend by mistake stays usable for someone else.
+        None if friends => {}
+        None => {
+            sqlx::query("UPDATE friend_invites SET used_by = $2 WHERE code_hash = $1")
+                .bind(&hash)
+                .bind(viewer)
+                .execute(&mut *pair.tx)
+                .await?;
+            pair.befriend().await?;
         }
-        pair.befriend().await?;
+        // A repeat only shows the friend again. It does not undo a removal or a block.
+        Some(person) if person == viewer && friends => {}
+        Some(_) => return Err(ApiError::NotFound),
     }
     let profile = user_profile(&mut pair.tx, viewer, creator).await?;
     pair.tx.commit().await?;

@@ -1,5 +1,7 @@
 //! Comments and reactions.
 
+use std::time::Duration;
+
 use axum::{
     Json, Router,
     extract::{
@@ -19,6 +21,7 @@ use uuid::Uuid;
 use crate::{
     App,
     error::ApiError,
+    jobs::{Job, enqueue},
     limits::Limit,
     posts::{PageQuery, Window, one, visible_author},
     shared::{CARD, Cursor, Member, Path, card},
@@ -189,18 +192,22 @@ async fn remove(
     Member(viewer): Member,
     Path(id): Path<Uuid>,
 ) -> Result<StatusCode, ApiError> {
+    let mut tx = app.db.begin().await?;
     let deleted = sqlx::query(
         "DELETE FROM comments c USING posts p WHERE c.id = $2 AND p.id = c.post_id
          AND (c.author_id = $1 OR (p.author_id = $1 AND can_view_post($1, p.id)))",
     )
     .bind(viewer)
     .bind(id)
-    .execute(&app.db)
+    .execute(&mut *tx)
     .await?
     .rows_affected();
     if deleted > 0 {
+        enqueue(&mut tx, &Job::EraseComment(id), Duration::ZERO).await?;
+        tx.commit().await?;
         return Ok(StatusCode::NO_CONTENT);
     }
+    drop(tx);
     visible_writer(&app.db, viewer, id).await?;
     Err(ApiError::Forbidden)
 }

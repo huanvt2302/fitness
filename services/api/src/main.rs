@@ -76,6 +76,11 @@ async fn serve() -> Result<(), Box<dyn Error>> {
     if config.storage.is_none() {
         tracing::warn!("no photo storage is configured: photo requests answer 503");
     }
+    if config.deletion_log.is_none() {
+        tracing::warn!(
+            "DELETION_LOG is not set: after a backup is restored, deleted accounts, posts and comments come back"
+        );
+    }
     let app = app(&config, verifier).await?;
     let admin = config.auth_admin.as_ref().map(AuthAdmin::new).transpose()?;
     let worker = Worker::new(app.db.clone(), app.store.clone(), admin, config.deletion_log.clone());

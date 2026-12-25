@@ -18,7 +18,7 @@ pub struct Config {
     pub auth_admin: Option<AuthAdminConfig>,
     /// Believe the visitor's address that Cloudflare adds. Only safe when nobody can reach the API directly.
     pub trust_cf_connecting_ip: bool,
-    /// Accepted deletions are added here, to be repeated after a backup is restored.
+    /// Accepted deletions are added here, to be repeated after a backup is restored. Without it, they come back.
     pub deletion_log: Option<PathBuf>,
 }
 

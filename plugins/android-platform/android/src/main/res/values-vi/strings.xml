@@ -12,5 +12,5 @@
     <string name="reminder_channel">Nhắc lịch tập</string>
     <string name="reminder_title">Đến giờ tập rồi</string>
     <string name="health_rationale_title">FitnessCircle dùng dữ liệu sức khỏe thế nào</string>
-    <string name="health_rationale_text">FitnessCircle đọc các buổi tập, số bước, quãng đường và nhịp tim mà bạn cho phép, để hiển thị lịch sử và tiến bộ của riêng bạn. Dữ liệu được lưu trên điện thoại này, không dùng cho quảng cáo và không chia sẻ với người khác trừ khi bạn chọn chia sẻ một hoạt động. Bạn có thể tắt từng quyền bất cứ lúc nào trong Health Connect.</string>
+    <string name="health_rationale_text">FitnessCircle đọc các buổi tập, quãng đường và nhịp tim mà bạn cho phép, để hiển thị lịch sử và tiến bộ của riêng bạn. Dữ liệu được lưu trên điện thoại này, không dùng cho quảng cáo và không chia sẻ với người khác trừ khi bạn chọn chia sẻ một hoạt động. Bạn có thể tắt từng quyền bất cứ lúc nào trong Health Connect.</string>
 </resources>

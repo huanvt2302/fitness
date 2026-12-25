@@ -6,6 +6,7 @@ import android.app.ForegroundServiceStartNotAllowedException
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.location.LocationManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -137,6 +138,9 @@ class PlatformPlugin(private val activity: Activity) : Plugin(activity) {
         if (!isGranted(Manifest.permission.ACCESS_FINE_LOCATION)) {
             return invoke.reject("permission", "PERMISSION_DENIED")
         }
+        // Asking a missing receiver for positions would end the app.
+        val providers = context.getSystemService(LocationManager::class.java)?.allProviders.orEmpty()
+        if (LocationManager.GPS_PROVIDER !in providers) return invoke.reject("gps", "UNAVAILABLE")
         try {
             RecordingService.start(context, invoke.getArgs().getString("sessionId"))
             invoke.resolve()

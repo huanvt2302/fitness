@@ -19,6 +19,11 @@ fn ipc(error: CoreError) -> (ErrorCode, String) {
     (error.code, error.fields.first().map(|f| format!("{}/{}", f.field, f.reason)).unwrap_or_default())
 }
 
+/// The person is told that the account may be gone already.
+fn maybe_deleted() -> (ErrorCode, String) {
+    (ErrorCode::Offline, "account/maybeDeleted".into())
+}
+
 async fn state(core: &MobileCore) -> SessionState {
     core.app_status("1").await.unwrap().session
 }
@@ -81,7 +86,7 @@ async fn nothing_is_sent_without_a_fresh_confirmation() {
 async fn a_request_that_never_left_is_not_repeated() {
     let (phone, core) = Phone::signed_in().await;
     phone.server.cut().await;
-    assert_eq!(ipc(core.delete_account().await.unwrap_err()).0, ErrorCode::Offline);
+    assert_eq!(ipc(core.delete_account().await.unwrap_err()), (ErrorCode::Offline, String::new()));
     assert!(!phone.has_task());
     phone.server.connect().await;
     let core = phone.start().await;
@@ -105,7 +110,7 @@ async fn a_lost_answer_is_settled_by_asking_again() {
     // The server had accepted.
     let (phone, core) = Phone::signed_in().await;
     phone.server.fault("POST /me/deletion", Fault::After);
-    assert_eq!(ipc(core.delete_account().await.unwrap_err()).0, ErrorCode::Offline);
+    assert_eq!(ipc(core.delete_account().await.unwrap_err()), maybe_deleted());
     assert!(phone.has_task() && !files_of(&phone, 1).is_empty());
     drop(core);
     let core = phone.start().await;
@@ -115,7 +120,7 @@ async fn a_lost_answer_is_settled_by_asking_again() {
     // The server had not received it. A renewed session is not a recent sign-in.
     let (phone, core) = Phone::signed_in().await;
     phone.server.fault("POST /me/deletion", Fault::Before(502));
-    assert_eq!(ipc(core.delete_account().await.unwrap_err()).0, ErrorCode::Offline);
+    assert_eq!(ipc(core.delete_account().await.unwrap_err()), maybe_deleted());
     drop(core);
     let core = phone.start().await;
     eventually("refused", async || !phone.has_task()).await;
@@ -129,7 +134,7 @@ async fn other_failures_keep_the_data_and_the_question() {
     let (phone, core) = Phone::signed_in().await;
     for fault in [Fault::Before(500), Fault::Busy(9), Fault::Before(404)] {
         phone.server.fault("POST /me/deletion", fault);
-        assert!(core.delete_account().await.is_err(), "{fault:?}");
+        assert_eq!(ipc(core.delete_account().await.unwrap_err()), maybe_deleted(), "{fault:?}");
         assert!(phone.has_task() && !files_of(&phone, 1).is_empty());
     }
     // The answer that the account is being deleted settles it too.
@@ -207,7 +212,7 @@ async fn deleting_content_also_drops_waiting_posts() {
 async fn unanswered(accepted: bool) -> (Phone, MobileCore) {
     let (phone, core) = Phone::signed_in().await;
     phone.server.fault("POST /me/deletion", if accepted { Fault::After } else { Fault::Before(502) });
-    assert_eq!(ipc(core.delete_account().await.unwrap_err()).0, ErrorCode::Offline);
+    assert_eq!(ipc(core.delete_account().await.unwrap_err()), maybe_deleted());
     (phone, core)
 }
 
@@ -223,7 +228,7 @@ async fn a_repeat_that_never_left_says_nothing_about_the_first_request() {
     a_moment().await;
     assert_eq!((phone.has_task(), core.changes().borrow().notice), (true, None));
     // The same when the person tries again, or when the phone cannot save the task.
-    assert_eq!(ipc(core.delete_account().await.unwrap_err()).0, ErrorCode::Offline);
+    assert_eq!(ipc(core.delete_account().await.unwrap_err()), maybe_deleted());
     let blocker = phone.dir.path().join("unfinished-task.part");
     std::fs::create_dir(&blocker).unwrap();
     core.resume().await;

@@ -1,6 +1,8 @@
 package vn.fluxion.fitnesscircle.platform
 
 import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
 import android.os.Bundle
 import androidx.appcompat.app.AppCompatActivity
@@ -24,6 +26,18 @@ class HostActivity : AppCompatActivity() {
         super.onDestroy()
     }
 
+    /** A phone without a GPS receiver can lack the whole location service. */
+    override fun getApplicationContext(): Context {
+        val real = super.getApplicationContext()
+        if (!withoutGps) return real
+        return object : ContextWrapper(real) {
+            override fun getSystemService(name: String): Any? =
+                if (name == Context.LOCATION_SERVICE) null else super.getSystemService(name)
+
+            override fun startForegroundService(service: Intent) = error("must not start")
+        }
+    }
+
     /** Opens the stand-in instead of the system's picker or camera, so that the test decides the answer. */
     @Deprecated("Used by AndroidX")
     override fun startActivityForResult(intent: Intent, requestCode: Int, options: Bundle?) {
@@ -36,6 +50,7 @@ class HostActivity : AppCompatActivity() {
     companion object {
         @Volatile var current: HostActivity? = null
         @Volatile var nothingInstalled = false
+        @Volatile var withoutGps = false
         val opened = mutableListOf<Intent>()
     }
 }

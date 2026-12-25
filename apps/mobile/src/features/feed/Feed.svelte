@@ -26,10 +26,11 @@
 
   const pager = new Pager<Post>(
     async (cursor) => {
+      const asked = posts.ask();
       const feed = await call('feed_list', { cursor });
       savedAtMs = feed.savedAtMs;
       for (const post of feed.items) {
-        if (feed.savedAtMs === null) posts.keep(post);
+        if (feed.savedAtMs === null) posts.keep(post, asked);
         else posts.keepSaved(post);
       }
       return feed;

@@ -8,7 +8,6 @@ import androidx.health.connect.client.permission.HealthPermission
 import androidx.health.connect.client.records.DistanceRecord
 import androidx.health.connect.client.records.ExerciseSessionRecord
 import androidx.health.connect.client.records.HeartRateRecord
-import androidx.health.connect.client.records.StepsRecord
 import androidx.health.connect.client.request.AggregateRequest
 import androidx.health.connect.client.request.ChangesTokenRequest
 import androidx.health.connect.client.request.ReadRecordsRequest
@@ -143,9 +142,9 @@ internal class HealthReader(private val context: Context) {
     }
 
     companion object {
+        /** Only what is read. Other types are not asked for. */
         val TYPES: Map<String, String> = mapOf(
             "EXERCISE" to HealthPermission.getReadPermission(ExerciseSessionRecord::class),
-            "STEPS" to HealthPermission.getReadPermission(StepsRecord::class),
             "DISTANCE" to HealthPermission.getReadPermission(DistanceRecord::class),
             "HEART_RATE" to HealthPermission.getReadPermission(HeartRateRecord::class),
         )

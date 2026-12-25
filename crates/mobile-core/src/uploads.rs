@@ -5,7 +5,8 @@
 use std::{path::Path, sync::Arc, time::Duration};
 
 use fitness_contracts::{
-    DraftRequest, IpcError, PendingPost, Post, PostRequest, PostVisibility, PublishRequest, UploadState,
+    DraftRequest, ErrorCode, FieldError, IpcError, PendingPost, Post, PostRequest, PostVisibility,
+    PublishRequest, UploadState,
     rest::{CreatePostBody, CreateUploadRequest, MediaInfo, UploadLink},
 };
 use fitness_domain::social;
@@ -84,8 +85,20 @@ fn visibility_text(value: PostVisibility) -> &'static str {
     }
 }
 
+/// For a broken rule the key of its field, because the general text only points at fields.
 fn error_key(error: &CoreError) -> String {
-    IpcError::from(error).message_key
+    let error = IpcError::from(error);
+    match error.fields.first() {
+        Some(FieldError { field, reason }) if error.code == ErrorCode::Validation => {
+            format!("field.{field}.{reason}")
+        }
+        _ => error.message_key,
+    }
+}
+
+/// The keys that `error_key` gives for a broken rule.
+fn is_broken_rule(key: &str) -> bool {
+    key == "error.validation" || key.starts_with("field.")
 }
 
 enum Sent {
@@ -147,7 +160,7 @@ impl MobileCore {
         if row.is_too_old(self.0.clock.wall_ms()) {
             return Err(CoreError::NotFound);
         }
-        if row.last_error_key.as_deref() == Some("error.validation") {
+        if row.last_error_key.as_deref().is_some_and(is_broken_rule) {
             // The server refused this picture for good. A new ID lets it check the picture again.
             self.new_media_id(&account, id).await?;
         }
@@ -219,9 +232,9 @@ impl MobileCore {
             Ok(link) => self.http()?.put_file(&link.url, JPEG, bytes).await?,
             // The server has the file already, and only its answer was lost.
             Err(error) if error.status() == Some(409) => {}
-            Err(error) => return Err(error),
+            Err(error) => return Err(name_too_large(error)),
         }
-        self.call(account, Call::post(format!("/media/{id}/complete"))).await
+        self.call(account, Call::post(format!("/media/{id}/complete"))).await.map_err(name_too_large)
     }
 }
 
@@ -332,7 +345,7 @@ impl MobileCore {
             let result = match uploaded {
                 Ok(_) => self.create(account, id, media_id, row).await,
                 // The picture ID is not usable, for example because it belongs to someone else.
-                Err(error) if error.status() == Some(404) => Err(not_ready()),
+                Err(error) if error.status() == Some(404) => Err(refused(422, "mediaIds", "notReady")),
                 Err(error) => Err(error),
             };
             match result {
@@ -515,10 +528,12 @@ impl MobileCore {
     }
 }
 
-fn not_ready() -> CoreError {
-    CoreError::Refused {
-        status: 422,
-        code: fitness_contracts::ErrorCode::Validation,
-        fields: vec![fitness_contracts::FieldError { field: "mediaIds".into(), reason: "notReady".into() }],
-    }
+/// The server's 413 names no field.
+fn name_too_large(error: CoreError) -> CoreError {
+    if error.status() == Some(413) { refused(413, "file", "tooLarge") } else { error }
+}
+
+fn refused(status: u16, field: &str, reason: &str) -> CoreError {
+    let field = FieldError { field: field.to_owned(), reason: reason.to_owned() };
+    CoreError::Refused { status, code: ErrorCode::Validation, fields: vec![field] }
 }

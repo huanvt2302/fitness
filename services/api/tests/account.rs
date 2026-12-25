@@ -17,9 +17,11 @@ use axum::{
 };
 use common::*;
 use fitness_api::{
-    auth::AuthAdmin,
+    App,
+    auth::{AuthAdmin, Verifier},
     config::{AuthAdminConfig, StorageConfig},
     jobs::{Job, Worker, enqueue, reapply_deletions},
+    reports,
     store::Store,
 };
 use image::{ExtendedColorType, ImageEncoder, codecs::jpeg::JpegEncoder};
@@ -729,7 +731,12 @@ async fn old_rows_are_removed_at_their_time(db: PgPool) {
         ("SELECT count(*) FROM friend_invites", 1),
         ("SELECT count(*) FROM content_reports", 10),
         ("SELECT count(*) FROM posts", 2),
-        ("SELECT count(*) FROM jobs", 0),
+        // An upload link for the unused picture could still work, so its original is deleted once more later.
+        ("SELECT count(*) FROM jobs", 1),
+        (
+            "SELECT count(*) FROM jobs WHERE payload->>'key' LIKE 'uploads/%' AND run_after > now() + interval '5 minutes'",
+            1,
+        ),
     ] {
         assert_eq!(count(&db, sql).await, left, "{sql}");
     }
@@ -800,6 +807,90 @@ async fn deletions_are_logged_and_can_be_repeated(db: PgPool) {
     an_hour_later(&db).await;
     worker(&db, &service).tick().await;
     assert_eq!(service.asked(), [me, me]);
+    std::fs::remove_file(path).unwrap();
+}
+
+/// A backup brings back comments that their writer, the post's author or the operator removed.
+#[sqlx::test(migrations = "./migrations")]
+async fn removed_comments_stay_removed_after_a_restore(db: PgPool) {
+    let app = app(&db);
+    let (author, writer) = (person(&db, "author").await, person(&db, "writer").await);
+    relate(&db, author, writer, "ACCEPTED").await;
+    let mut comments = Vec::new();
+    for _ in 0..4 {
+        let (post, _) = post(&db, author, writer).await;
+        let id: Uuid = sqlx::query_scalar("SELECT id FROM comments WHERE post_id = $1")
+            .bind(post)
+            .fetch_one(&db)
+            .await
+            .unwrap();
+        comments.push(id);
+    }
+    run(&db, "CREATE TABLE backup AS SELECT * FROM comments").await;
+    for (who, comment) in [(writer, comments[0]), (author, comments[1])] {
+        assert_eq!(call(&app, who, "DELETE", &format!("/comments/{comment}"), None).await.0, NO_CONTENT);
+    }
+    let report: Uuid = sqlx::query_scalar(
+        "INSERT INTO content_reports (target_kind, target_id, reason) VALUES ('COMMENT', $1, 'PRIVACY') RETURNING id",
+    )
+    .bind(comments[2])
+    .fetch_one(&db)
+    .await
+    .unwrap();
+    let operator = App {
+        db: db.clone(),
+        store: None,
+        verifier: Arc::new(Verifier::refuse_all()),
+        limits: Arc::default(),
+    };
+    reports::run(&operator, &["resolve".into(), report.to_string(), "remove".into()]).await.unwrap();
+    let path = log_file();
+    Worker::new(db.clone(), Some(store()), None, Some(path.clone())).tick().await;
+    assert_eq!(count(&db, "SELECT count(*) FROM jobs").await, 0);
+    let text = std::fs::read_to_string(&path).unwrap();
+    let lines: Vec<&str> = text.lines().map(|line| line.split_once(' ').unwrap().1).collect();
+    assert_eq!(lines, comments[..3].iter().map(|id| format!("COMMENT {id}")).collect::<Vec<_>>());
+
+    run(&db, "DELETE FROM comments; INSERT INTO comments SELECT * FROM backup").await;
+    for _ in 0..2 {
+        assert_eq!(reapply_deletions(&db, &path).await.unwrap(), (3, 0));
+        let left: Vec<Uuid> = sqlx::query_scalar("SELECT id FROM comments").fetch_all(&db).await.unwrap();
+        assert_eq!(left, comments[3..]);
+    }
+    std::fs::remove_file(path).unwrap();
+}
+
+/// Erasure goes on without a deletion log, but nothing claims to be in one.
+#[sqlx::test(migrations = "./migrations")]
+async fn a_missing_deletion_log_is_not_hidden(db: PgPool) {
+    let app = app(&db);
+    let me = person(&db, "leaving").await;
+    let (_, key) = post(&db, me, me).await;
+    assert_eq!(call(&app, me, "POST", "/me/deletion", None).await.0, NO_CONTENT);
+    Worker::new(db.clone(), Some(store()), None, None).tick().await;
+    assert!(!exists(&key).await);
+    assert_eq!(count(&db, "SELECT count(*) FROM jobs WHERE payload ? 'logged'").await, 0);
+    // A log that is set later still gets what is not finished.
+    let path = log_file();
+    Worker::new(db.clone(), Some(store()), None, Some(path.clone())).tick().await;
+    let text = std::fs::read_to_string(&path).unwrap();
+    assert!(text.ends_with(&format!(" ACCOUNT {me}\n")), "{text}");
+
+    // The program says so when it starts. The wrong address stops it after that.
+    let mut database: url::Url = std::env::var("DATABASE_URL").unwrap().parse().unwrap();
+    database.set_path(db.connect_options().get_database().unwrap());
+    for (log, warned) in [(None, true), (Some(&path), false)] {
+        let mut program = std::process::Command::new(env!("CARGO_BIN_EXE_fitness-api"));
+        program.env_clear().env("DATABASE_URL", database.as_str()).env("BIND", "nowhere");
+        if let Some(log) = log {
+            program.env("DELETION_LOG", log);
+        }
+        let output = program.output().unwrap();
+        assert!(!output.status.success());
+        let text = String::from_utf8(output.stdout).unwrap();
+        let warning = text.lines().any(|line| line.contains("WARN") && line.contains("DELETION_LOG"));
+        assert_eq!(warning, warned, "{text}");
+    }
     std::fs::remove_file(path).unwrap();
 }
 

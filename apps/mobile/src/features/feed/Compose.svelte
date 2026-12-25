@@ -36,9 +36,10 @@
     action.run(async () => {
       if (!draft.picture || !visibility) return;
       const { draftId } = draft.picture;
+      const screen = router.screen;
       await posts.setPending(call('post_publish', { draftId, caption, visibility }));
       draft.release();
-      await router.back();
+      await router.close(screen);
       notice.show(t('compose.queued'));
     });
 </script>

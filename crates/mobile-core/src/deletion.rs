@@ -49,7 +49,15 @@ impl MobileCore {
         if account.runs.current().await.is_some() {
             return Err(CoreError::ConflictIn("run", "unfinished"));
         }
-        let Some(access) = self.confirm_identity(&account).await? else { return Ok(false) };
+        let access = match self.confirm_identity(&account).await {
+            Ok(Some(access)) => access,
+            Ok(None) => return Ok(false),
+            // Nothing was sent now, but an earlier request may have been accepted.
+            Err(error) if error.is_offline() && accounts::is_unanswered(&self.0.dir, account.id) => {
+                return Err(CoreError::DeletionUnanswered);
+            }
+            Err(error) => return Err(error),
+        };
         let _gate = self.0.gate.lock().await;
         account.runs.seal().await?;
         match self.request_deletion(&account, &access).await {
@@ -57,9 +65,14 @@ impl MobileCore {
                 self.erase(&account, &access).await;
                 Ok(true)
             }
-            Answer::Refused(error) | Answer::Unknown(error) => {
+            Answer::Refused(error) => {
                 account.runs.unseal().await;
                 Err(error)
+            }
+            Answer::Unknown(error) => {
+                tracing::warn!(%error, "the deletion is unanswered");
+                account.runs.unseal().await;
+                Err(CoreError::DeletionUnanswered)
             }
         }
     }

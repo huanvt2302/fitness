@@ -46,11 +46,11 @@ Status: the routes for Phase 1 follow the [shared design](../specs/phase-1-desig
 | `PUT`, `DELETE /close-friends/{userId}` | `Relationship` | Current friend |
 | `PUT`, `DELETE /blocks/{userId}` | `Relationship` | The person who blocks. `DELETE` always answers `NONE` (R18) |
 | `POST /invites` | `Invite` | 409 `code`/`limit` with 10 open codes |
-| `DELETE /invites` | 204 | Cancels all of one's open codes (R20) |
-| `POST /invites/accept` | `InviteCodeRequest` to `UserProfile` | Every unusable code gives 404 |
+| `DELETE /invites` | 204 | Cancels all of one's open codes that nobody has used (R20) |
+| `POST /invites/accept` | `InviteCodeRequest` to `UserProfile` | Every unusable code gives 404. The person who used a code may repeat it while they are friends (C11) |
 | **Media (004)** | | |
 | `POST /media/uploads` | `CreateUploadRequest` to `UploadLink` | Self. An upload link for one object, valid for 5 minutes |
-| `POST /media/{id}/complete` | `MediaInfo` | Owner. The server checks and encodes the picture again |
+| `POST /media/{id}/complete` | `MediaInfo` | Owner. The server checks and encodes the picture again. At most 6 megapixels (C9) |
 | `DELETE /media/{id}` | 204 | Owner, while unattached |
 | `GET /posts/{id}/media/{mediaId}` | `MediaLink` | `can_view_post`. The link works for 60 seconds |
 | **Posts (004)** | | |
@@ -85,7 +85,7 @@ Held in memory, per person: search 30 a minute; friend requests 20 an hour; acce
 | `fitness-api reports` | Lists open reports, without naming who reported |
 | `fitness-api reports <id> --link` | Prints a link to the reported picture that works for 60 seconds |
 | `fitness-api resolve <id> dismiss` or `remove` | Closes a report, or removes the content and closes all open reports about it |
-| `fitness-api reapply-deletions` | Applies the file named by `DELETION_LOG` after a backup is restored |
+| `fitness-api reapply-deletions` | Applies the file named by `DELETION_LOG` after a backup is restored. Ends with an error if a line could not be read |
 
 ## Endpoints of later phases
 
@@ -100,6 +100,8 @@ Held in memory, per person: search 30 a minute; friend requests 20 an hour; acce
 ## Tests
 
 `services/api/tests/matrix.rs` lists every method and path once and fails when a route has no entry. Each entry has a result for the nine viewers in [SECURITY_MODEL.md](SECURITY_MODEL.md#test-matrix), for a person without a profile and for a person being deleted (R31).
+
+How to run the commands on the server is in [PRODUCTION_SERVER.md](PRODUCTION_SERVER.md).
 
 ## Example
 

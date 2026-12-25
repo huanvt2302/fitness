@@ -156,5 +156,11 @@ export const type = async (label: string, value: string) =>
   void (await fireEvent.input(await page().findByLabelText(label), { target: { value } }));
 export const title = (name: string) =>
   waitFor(() => expect(page().getByRole('heading', { level: 1 })).toHaveTextContent(name));
+/** An answer that arrives when the test says so. */
+export function later<T>() {
+  let arrive: (value: T) => void = () => {};
+  const answer = new Promise<T>((resolve) => (arrive = resolve));
+  return { answer, arrive };
+}
 /** Android's back gesture. */
 export const goBack = () => history.back();

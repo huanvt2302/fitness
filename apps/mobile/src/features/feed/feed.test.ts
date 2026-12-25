@@ -11,6 +11,7 @@ import {
   dialog,
   fail,
   goBack,
+  later,
   open,
   page,
   post,
@@ -191,6 +192,118 @@ test('an edited post is shown at once, and an error keeps the text', async () =>
   expect(page().getByText('Visible only to you')).toBeInTheDocument();
 });
 
+test('editing the words shows the current audience and leaves it as it is', async () => {
+  const app = await open('SIGNED_IN', {
+    // An older copy: the audience was made smaller on another phone.
+    feed_list: () => feed([post('mine', { author: an, visibility: 'FRIENDS' })]),
+    post_get: () => post('mine', { author: an, visibility: 'ONLY_ME' }),
+    post_update: ({ caption }) => post('mine', { author: an, caption, visibility: 'ONLY_ME' }),
+  });
+  await tap('Actions for the post by An Example');
+  await answer('Edit');
+  await title('Edit post');
+  expect(await page().findByRole('radio', { name: 'Only me' })).toBeChecked();
+  await type('Caption (optional)', 'Fixed words');
+  await tap('Save');
+  await title('Feed');
+  expect(app.asked('post_update')).toEqual([{ postId: 'mine', caption: 'Fixed words', visibility: null }]);
+  expect(page().getByText('Visible only to you')).toBeInTheDocument();
+});
+
+test('changing the audience sends only the audience', async () => {
+  const app = await open('SIGNED_IN', {
+    feed_list: () => feed([mine]),
+    post_get: () => mine,
+    post_update: () => ({ ...mine, visibility: 'ONLY_ME' }),
+  });
+  await tap('Actions for the post by An Example');
+  await answer('Edit');
+  await title('Edit post');
+  await fireEvent.click(await page().findByRole('radio', { name: 'Only me' }));
+  await tap('Save');
+  await title('Feed');
+  expect(app.asked('post_update')).toEqual([{ postId: 'mine', caption: null, visibility: 'ONLY_ME' }]);
+});
+
+test('a post is edited only when its current audience is known', async () => {
+  const app = await open('SIGNED_IN', { feed_list: () => feed([mine]), post_get: () => fail('OFFLINE') });
+  await tap('Actions for the post by An Example');
+  await answer('Edit');
+  await title('Edit post');
+  expect(await page().findByRole('alert')).toHaveTextContent('You are offline');
+  expect(page().queryByRole('button', { name: 'Save' })).toBeNull();
+  app.replace({ post_get: () => mine });
+  await tap('Try again');
+  expect(await page().findByRole('radio', { name: 'Close friends' })).toBeChecked();
+});
+
+test('an older answer that arrives late does not undo a change', async () => {
+  const shared = post('mine', { author: an, visibility: 'FRIENDS' });
+  const app = await open('SIGNED_IN', {
+    feed_list: () => feed([shared]),
+    post_get: () => shared,
+    post_update: () => ({ ...shared, visibility: 'ONLY_ME' }),
+  });
+  await page().findByText('Visible to your friends');
+  const old = later<Feed>();
+  app.replace({ feed_list: () => old.answer });
+  await tap('Refresh');
+  await tap('Actions for the post by An Example');
+  await answer('Edit');
+  await title('Edit post');
+  await fireEvent.click(await page().findByRole('radio', { name: 'Only me' }));
+  await tap('Save');
+  await title('Feed');
+  expect(await page().findByText('Visible only to you')).toBeInTheDocument();
+  old.arrive(feed([shared, post('p2')]));
+  await page().findByText('Caption p2');
+  expect(page().getByText('Visible only to you')).toBeInTheDocument();
+});
+
+test('a deleted post does not come back with an older answer, but with a newer one', async () => {
+  const app = await open('SIGNED_IN', { feed_list: () => feed([mine]) });
+  await page().findByText('Caption mine');
+  const old = later<Feed>();
+  app.replace({ feed_list: () => old.answer });
+  await tap('Refresh');
+  await tap('Actions for the post by An Example');
+  await answer('Delete');
+  await waitFor(() => expect(screen.getByText('Delete this post?')).toBeInTheDocument());
+  await answer('Delete');
+  await waitFor(() => expect(page().queryByText('Caption mine')).toBeNull());
+  old.arrive(feed([mine, post('p2')]));
+  await page().findByText('Caption p2');
+  expect(page().queryByText('Caption mine')).toBeNull();
+  // For example a post that its author shared with this person again.
+  app.replace({ feed_list: () => feed([mine]) });
+  await tap('Refresh');
+  expect(await page().findByText('Caption mine')).toBeInTheDocument();
+});
+
+test('when two changes of one post cross, the lists are read again', async () => {
+  const shared = post('mine', { author: an, visibility: 'FRIENDS' });
+  const reaction = later<Post>();
+  let now = shared;
+  const app = await open('SIGNED_IN', {
+    feed_list: () => feed([now]),
+    post_get: () => now,
+    reaction_set: () => reaction.answer,
+    post_update: () => (now = { ...shared, visibility: 'ONLY_ME', myReaction: 'FIRE' }),
+  });
+  await tap('On fire, 0');
+  await tap('Actions for the post by An Example');
+  await answer('Edit');
+  await title('Edit post');
+  await fireEvent.click(await page().findByRole('radio', { name: 'Only me' }));
+  await tap('Save');
+  await title('Feed');
+  const asked = app.asked('feed_list').length;
+  reaction.arrive({ ...shared, myReaction: 'FIRE' });
+  await waitFor(() => expect(app.asked('feed_list')).toHaveLength(asked + 1));
+  expect(await page().findByText('Visible only to you')).toBeInTheDocument();
+  expect(await button('On fire, 0')).toHaveAttribute('aria-pressed', 'true');
+});
+
 const comment = (id: string, changes: Partial<Comment> = {}): Comment => ({
   id,
   author: binh,
@@ -271,6 +384,51 @@ test('a report needs a reason and is confirmed', async () => {
   ]);
 });
 
+test('a report that is answered after the person left the form closes nothing else', async () => {
+  const sent = later<null>();
+  const app = await open('SIGNED_IN', {
+    feed_list: () => feed([post('p1')]),
+    report_create: () => sent.answer,
+  });
+  await tap('0 comments');
+  await title('Post');
+  await tap(menu);
+  await answer('Report');
+  await title('Report');
+  await fireEvent.click(page().getByRole('radio', { name: 'Spam' }));
+  await tap('Send report');
+  await waitFor(() => expect(app.asked('report_create')).toHaveLength(1));
+  goBack();
+  await title('Post');
+  sent.arrive(null);
+  expect(await screen.findByText(/Your report was received/)).toBeInTheDocument();
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  await title('Post');
+});
+
+test('an edit that is answered after the person left the form closes nothing else', async () => {
+  const saved = later<Post>();
+  const app = await open('SIGNED_IN', {
+    feed_list: () => feed([mine]),
+    post_get: () => mine,
+    post_update: () => saved.answer,
+  });
+  await tap('0 comments');
+  await title('Post');
+  await tap('Actions for the post by An Example');
+  await answer('Edit');
+  await title('Edit post');
+  await type('Caption (optional)', 'New words');
+  await tap('Save');
+  await waitFor(() => expect(app.asked('post_update')).toHaveLength(1));
+  goBack();
+  await title('Post');
+  saved.arrive({ ...mine, caption: 'New words' });
+  expect(await page().findByText('New words')).toBeInTheDocument();
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  await title('Post');
+});
+
 const draft = { draftId: 'd1', width: 400, height: 300 };
 const pending: PendingPost = {
   postId: 'd1',
@@ -305,6 +463,26 @@ test('composing starts with the default audience, names it in words and publishe
     { draftId: 'd1', caption: 'Morning run', visibility: 'ONLY_ME' },
   ]);
   expect(app.asked('media_discard')).toHaveLength(0);
+});
+
+test('a post that is accepted after the person left the form closes nothing else', async () => {
+  const accepted = later<PendingPost>();
+  const app = await open('SIGNED_IN', {
+    feed_list: () => feed([post('p1')]),
+    media_pick: () => draft,
+    post_publish: () => accepted.answer,
+  });
+  await tap('Share a photo');
+  await tap('Choose a photo');
+  await tap('Publish');
+  await waitFor(() => expect(app.asked('post_publish')).toHaveLength(1));
+  goBack();
+  await title('Feed');
+  await tap('0 comments');
+  await title('Post');
+  accepted.arrive(pending);
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  await title('Post');
 });
 
 test('without a known default audience only the person sees a new post', async () => {

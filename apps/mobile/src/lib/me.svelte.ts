@@ -12,9 +12,13 @@ const UNCHANGED: UpdateProfileRequest = {
 class Me {
   profile = $state.raw<MyProfile>();
   savedAtMs = $state<number | null>(null);
+  #changes = 0;
 
   async load() {
+    const before = this.#changes;
     const own = await call('profile_me');
+    // Asked before the last change, so it can be older.
+    if (before !== this.#changes) return;
     this.profile = own.profile;
     this.savedAtMs = own.savedAtMs;
   }
@@ -24,11 +28,13 @@ class Me {
   }
 
   set(profile: MyProfile) {
+    this.#changes++;
     this.profile = profile;
     this.savedAtMs = null;
   }
 
   reset() {
+    this.#changes++;
     this.profile = undefined;
     this.savedAtMs = null;
   }

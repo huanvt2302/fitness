@@ -13,17 +13,19 @@ Status: Phase 1 follows its [shared design](../specs/phase-1-design.md); later p
 | Activity summary | Sensitive | Draft | After consent | Yes, with the post's audience |
 | Photos and captions | Personal | Draft, unsent post and saved copy | Yes, without location or other metadata | Yes, with the post's audience |
 | Profile and relationships | Personal | Cache | Yes | Profile basics only |
-| Google account details: email address, name, picture address | Personal | Not kept | Only in the self-run sign-in service, as Google's identity token gives them. The API does not store them | No |
+| Google account details: email address, name, picture address | Personal | Not kept | Only in the self-run sign-in service, as Google's identity token gives them. The API does not store them. FitnessCircle uses neither the name nor the picture address, but access tokens contain them | No |
+| Sign-ins: IP address and device information of each session | Personal | Not kept | Only in the self-run sign-in service, until the session or the account is deleted | No |
 | Birth date | Personal | Checked at sign-up, not kept | Never. Only a confirmation of adulthood | No |
 | Reports | Sensitive | Not kept | Yes | Only with the operator |
 
-"Never" is enforced by design: the API has no field that accepts these values, and the client crate has no type for sending them. A test checks the API schema for forbidden field names.
+"Never" is enforced by design: the API has no field for these values and refuses requests with unknown fields, and the client crate has no type for sending them. A test sends a heart rate and is refused, and the access matrix searches every answer for such field names.
 
 ## Signing in with Google
 
 - Google learns that a person signs in to FitnessCircle and when. FitnessCircle receives an identity token and asks for nothing else from the Google account.
 - The username and display name are typed by the person and are not taken from Google.
 - FitnessCircle sends no email.
+- The sign-in screen and the terms say what is stored.
 
 ## Sharing an activity summary
 
@@ -38,7 +40,8 @@ Not part of Phase 1.
 
 ## Health Connect
 
-- The app explains each data type before Android's permission screen, and asks when the user turns on that function.
+- The app explains each data type before Android's permission screen, and asks when the user turns on that function. The Phase 0 test screen does not explain them yet.
+- It asks only for types it reads: exercise, distance and heart rate now. Steps follow when F10 reads them.
 - Read access only. The MVP writes nothing to Health Connect.
 - Exercise routes from other apps are not read in the MVP.
 - Background and older-than-30-days access are not requested in the MVP.
@@ -49,11 +52,13 @@ Not part of Phase 1.
 
 - Precise location is requested when the user first starts a run, and used only until that run finishes.
 - Background location permission is not requested. The recording service starts while the app is visible.
+- The page inside the app cannot ask for the location. Only the recording service reads it.
+- On a locked screen the notification of a run shows only that a run is being recorded. If the person lets Android show all notification content there, time and distance are visible too.
 - If route pictures are added, hiding the start and end is on by default. Distance hidden: 200 m at each end as a starting proposal, chosen in the F12 specification.
 
 ## Notifications
 
-Reminders on the lock screen show a neutral text. Health values, captions and names of other people are not included in push messages; the app loads details after opening.
+Reminders on the lock screen show a neutral text. Health values, captions and names of other people are not included in push messages; the app loads details after opening. For a run, see [Location](#location).
 
 ## User controls
 
@@ -71,15 +76,18 @@ Reminders on the lock screen show a neutral text. Health values, captions and na
 
 Both deletions of content and account are confirmed in words and then with a new Google sign-in. If the server's answer is lost, the phone keeps its records until it knows that the deletion was accepted.
 
-Reports about abuse may be kept after account deletion for safety, without the reporter's identity and the details they wrote, and for one year after closing. The privacy policy must say so. Data in database backups remains until those backups expire. So that a restored backup does not bring deleted data back, the server keeps a list of accepted deletions with ID, kind and time only.
+Reports about abuse may be kept after account deletion for safety, without the reporter's identity and the details they wrote, and for one year after closing. The privacy policy must say so. Data in database backups remains until those backups expire. So that a restored backup does not bring deleted data back, the server keeps a list of accepted deletions with ID, kind and time only. It covers accounts, contents, posts and comments. A post or comment that the operator removed is erased after 14 days.
 
 ## What removing access cannot do
 
-Removing a friend, blocking, narrowing an audience or deleting a post stops later views. It cannot recall screenshots, saved copies, or a picture link issued in the previous 60 seconds. The app says so in its settings.
+Removing a friend, blocking, narrowing an audience or deleting a post stops later views. It cannot recall screenshots, saved copies, or a picture link issued in the previous 60 seconds. The app says so in its settings. Without a connection, the phone still shows the feed page and pictures that it loaded before, because it cannot ask whether access has ended.
 
 ## Known limits
 
 - A person who signs in and does not finish the profile stays in the sign-in service until they delete the account from the new-profile screen.
+- An account deleted on one phone leaves the fitness records on every other phone where it was used. That phone signs out at its next request, and the records can no longer be opened there: signing in again with the same Google account makes a new account with a new, empty file. Removing the app or clearing its storage removes them. The records on the phone where the account was deleted are deleted with it.
+- After a backup of the server is restored, blocks, removed friends, narrowed audiences, reactions taken back and profile texts that the operator removed since that backup are lost. The list of deletions does not hold them, because it would have to name who blocked whom. See [PRODUCTION_SERVER.md](PRODUCTION_SERVER.md#restore-a-backup).
+- The sign-in service keeps the email address in its audit table after a deletion unless it is set up as [PRODUCTION_SERVER.md](PRODUCTION_SERVER.md#sign-in-service) says.
 - If the answer to an account deletion is lost and the session cannot be renewed any more, the records on that phone stay there. Nobody can open them, and removing the app removes them.
 
 ## Diagnostics

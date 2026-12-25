@@ -13,8 +13,9 @@
 
   const pager = new Pager<Post>(
     async (cursor) => {
+      const asked = posts.ask();
       const page = await call('post_list', { userId, cursor });
-      page.items.forEach((post) => posts.keep(post));
+      page.items.forEach((post) => posts.keep(post, asked));
       return page;
     },
     (post) => post.id,

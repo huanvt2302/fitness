@@ -11,6 +11,7 @@
   import type { ActivityType, MyProfile } from '../../lib/ipc';
   import { me } from '../../lib/me.svelte';
   import { notice } from '../../lib/notice.svelte';
+  import { posts } from '../../lib/posts.svelte';
   import { router } from '../../lib/router.svelte';
 
   let { profile }: { profile: MyProfile } = $props();
@@ -25,8 +26,11 @@
 
   const save = () =>
     action.run(async () => {
+      const screen = router.screen;
       await me.update({ displayName, bio, preferredActivities });
-      await router.back();
+      // Open lists of one's own posts still show the old name.
+      posts.changed();
+      await router.close(screen);
       notice.show(t('app.saved'));
     });
 </script>

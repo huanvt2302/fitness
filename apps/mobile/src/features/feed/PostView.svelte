@@ -1,12 +1,11 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { untrack } from 'svelte';
 
   import { Action } from '../../lib/action.svelte';
   import ErrorBox from '../../lib/components/ErrorBox.svelte';
   import Loading from '../../lib/components/Loading.svelte';
   import Screen from '../../lib/components/Screen.svelte';
   import { t } from '../../lib/i18n';
-  import { call } from '../../lib/ipc';
   import { posts } from '../../lib/posts.svelte';
   import Comments from './Comments.svelte';
   import PostCard from './PostCard.svelte';
@@ -15,14 +14,18 @@
 
   const action = new Action();
   const post = $derived(posts.get(id));
-  const gone = $derived(action.error?.code === 'NOT_FOUND');
+  const gone = $derived(action.error?.code === 'NOT_FOUND' || posts.isGone(id));
 
   async function load() {
-    await action.run(async () => posts.keep(await call('post_get', { postId: id })));
-    if (gone) posts.remove(id);
+    await action.runLast(async () => void (await posts.load(id)));
+    if (action.error?.code === 'NOT_FOUND') posts.remove(id);
   }
 
-  onMount(() => void load());
+  /** Also after a change on a screen above, which can end the access to this post. */
+  $effect(() => {
+    void posts.version;
+    untrack(() => void load());
+  });
 </script>
 
 <Screen title={t('post.title')}>

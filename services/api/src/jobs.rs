@@ -36,6 +36,8 @@ pub enum Job {
     ErasePost(Uuid),
     /// The same for every deleted post of a person.
     EraseContent(Uuid),
+    /// Only for the deletion log: the comment is gone already, or [`sweep`] erases it later.
+    EraseComment(Uuid),
     /// Deletes one stored file. With `only_if_unused`, only when no row names it.
     DeleteObject { key: String, only_if_unused: bool },
     /// Files and content first, then the sign-in user after an hour, then the profile after a day.
@@ -47,6 +49,7 @@ pub async fn enqueue(db: &mut PgConnection, job: &Job, delay: Duration) -> Resul
     let (kind, payload) = match job {
         Job::ErasePost(id) => ("ERASE_POST", serde_json::json!({ "id": id })),
         Job::EraseContent(id) => ("ERASE_CONTENT", serde_json::json!({ "id": id })),
+        Job::EraseComment(id) => ("ERASE_COMMENT", serde_json::json!({ "id": id })),
         Job::DeleteObject { key, only_if_unused } => {
             ("DELETE_OBJECT", serde_json::json!({ "key": key, "onlyIfUnused": only_if_unused }))
         }
@@ -155,10 +158,12 @@ impl Worker {
         let row: Option<(i64, String, String, i16, i64)> = sqlx::query_as(
             "SELECT id, kind, payload::text, attempts, extract(epoch FROM now() - created_at)::bigint
              FROM jobs
-             WHERE run_after <= now() AND (kind = 'DELETE_OBJECT' OR payload ? 'logged') AND kind <> ALL($1)
+             WHERE run_after <= now() AND ($2 OR kind = 'DELETE_OBJECT' OR payload ? 'logged')
+               AND kind <> ALL($1)
              ORDER BY run_after, id LIMIT 1 FOR UPDATE SKIP LOCKED",
         )
         .bind(&*skipped)
+        .bind(self.deletion_log.is_none())
         .fetch_optional(&mut *tx)
         .await?;
         let Some((id, kind, payload, attempts, age)) = row else { return Ok(false) };
@@ -215,6 +220,7 @@ impl Worker {
         match kind {
             "ERASE_POST" => erase_posts(db, Some(id()?), None).await.map(|()| Outcome::Done),
             "ERASE_CONTENT" => erase_posts(db, None, Some(id()?)).await.map(|()| Outcome::Done),
+            "ERASE_COMMENT" => Ok(Outcome::Done),
             "DELETE_OBJECT" => {
                 let key = payload["key"].as_str().ok_or(JobError::Unknown)?;
                 self.delete_object(db, key, payload["onlyIfUnused"] == true).await
@@ -316,8 +322,9 @@ impl Worker {
     }
 
     /// Writes accepted deletions to the file before anything is erased. The commit that accepted them made the
-    /// job row, so nothing is logged that did not happen.
+    /// job row, so nothing is logged that did not happen. Without a file, jobs run unlogged.
     async fn log_deletions(&self) -> Result<(), JobError> {
+        let Some(path) = self.deletion_log.clone() else { return Ok(()) };
         let mut tx = self.db.begin().await?;
         let rows: Vec<(i64, String, Option<String>, i64)> = sqlx::query_as(
             "SELECT id, kind, payload->>'id', (extract(epoch FROM created_at) * 1000000)::bigint FROM jobs
@@ -329,18 +336,14 @@ impl Worker {
             return Ok(());
         }
         let ids: Vec<i64> = rows.iter().map(|row| row.0).collect();
-        if let Some(path) = self.deletion_log.clone() {
-            let lines = rows
-                .iter()
-                .filter_map(|(_, kind, id, micros)| {
-                    let kind = kind.strip_prefix("ERASE_")?;
-                    Some(format!("{micros} {kind} {}\n", id.as_deref()?))
-                })
-                .collect::<String>();
-            tokio::task::spawn_blocking(move || append(&path, &lines))
-                .await
-                .map_err(std::io::Error::other)??;
-        }
+        let lines = rows
+            .iter()
+            .filter_map(|(_, kind, id, micros)| {
+                let kind = kind.strip_prefix("ERASE_")?;
+                Some(format!("{micros} {kind} {}\n", id.as_deref()?))
+            })
+            .collect::<String>();
+        tokio::task::spawn_blocking(move || append(&path, &lines)).await.map_err(std::io::Error::other)??;
         sqlx::query("UPDATE jobs SET payload = payload || '{\"logged\": true}' WHERE id = ANY($1)")
             .bind(ids)
             .execute(&mut *tx)
@@ -441,14 +444,19 @@ async fn erase_profile(db: &mut PgConnection, person: Uuid) -> Result<(), JobErr
 /// Removes what has reached the end of its time.
 async fn sweep(db: &PgPool) -> Result<(), JobError> {
     let mut tx = db.begin().await?;
+    // Pictures that were uploaded but never used.
+    let unused: Vec<(Uuid, String)> = sqlx::query_as(
+        "DELETE FROM post_media WHERE post_id IS NULL AND created_at < now() - interval '24 hours'
+         RETURNING id, object_key",
+    )
+    .fetch_all(&mut *tx)
+    .await?;
+    for (id, key) in unused {
+        enqueue(&mut tx, &Job::DeleteObject { key, only_if_unused: true }, Duration::ZERO).await?;
+        // The phone may have asked for a new link a moment ago.
+        forget_upload(&mut tx, id).await?;
+    }
     for sql in [
-        // Pictures that were uploaded but never used.
-        "WITH gone AS (
-           DELETE FROM post_media WHERE post_id IS NULL AND created_at < now() - interval '24 hours'
-           RETURNING id, object_key)
-         INSERT INTO jobs (kind, payload)
-         SELECT DISTINCT 'DELETE_OBJECT', jsonb_build_object('key', key, 'onlyIfUnused', false)
-         FROM gone, unnest(ARRAY[object_key, 'uploads/' || id]) AS key",
         // Posts that were removed two weeks ago, and deleted posts whose job is missing.
         "INSERT INTO jobs (kind, payload)
          SELECT 'ERASE_POST', jsonb_build_object('id', p.id) FROM posts p
@@ -462,6 +470,8 @@ async fn sweep(db: &PgPool) -> Result<(), JobError> {
         "DELETE FROM posts p
          WHERE COALESCE(p.deleted_at, p.removed_by_moderation_at) < now() - interval '30 days'
            AND p.caption IS NULL AND NOT EXISTS (SELECT 1 FROM post_media m WHERE m.post_id = p.id)",
+        // Kept as long as a removed post, so that the operator can look at them again.
+        "DELETE FROM comments WHERE removed_by_moderation_at < now() - interval '14 days'",
         // Declined requests end together with pending ones, so that the sender sees no difference.
         "DELETE FROM friendships
          WHERE status IN ('PENDING', 'DECLINED') AND created_at < now() - interval '30 days'",
@@ -500,7 +510,7 @@ struct Deletion {
 fn parse(line: &str) -> Option<Deletion> {
     let mut parts = line.split(' ');
     let (micros, kind, id) = (parts.next()?, parts.next()?, parts.next()?);
-    let known = ["POST", "CONTENT", "ACCOUNT"].contains(&kind) && parts.next().is_none();
+    let known = ["POST", "COMMENT", "CONTENT", "ACCOUNT"].contains(&kind) && parts.next().is_none();
     known.then_some(())?;
     Some(Deletion { micros: micros.parse().ok()?, kind: kind.to_owned(), id: id.parse().ok()? })
 }
@@ -537,6 +547,9 @@ async fn reapply(db: &PgPool, deletion: &Deletion) -> Result<(), JobError> {
         "CONTENT" => {
             remove_content(&mut tx, deletion.id, Some(deletion.micros)).await?;
             enqueue(&mut tx, &Job::EraseContent(deletion.id), Duration::ZERO).await?;
+        }
+        "COMMENT" => {
+            sqlx::query("DELETE FROM comments WHERE id = $1").bind(deletion.id).execute(&mut *tx).await?;
         }
         _ => {
             sqlx::query("UPDATE posts SET deleted_at = now(), updated_at = now() WHERE id = $1 AND deleted_at IS NULL")

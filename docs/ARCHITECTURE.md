@@ -109,7 +109,7 @@ stateDiagram-v2
   Completed --> [*]
 ```
 
-Friendship: none to Pending (request), Pending to Accepted or Declined (recipient), Pending to none (requester cancels), Accepted to none (either removes). A request to someone who has already asked, or an invite code, leads to Accepted at once. Declined still looks Pending to its sender, also after cancelling and asking again. Pending and Declined both end 30 days after the request was sent. A block from any state deletes the friendship and prevents a new request in both directions.
+Friendship: none to Pending (request), Pending to Accepted or Declined (recipient), Pending to none (requester cancels), Accepted to none (either removes). A request to someone who has already asked, or an invite code, leads to Accepted at once. Declined still looks Pending to its sender, also after cancelling and asking again. Pending and Declined both end 30 days after the request was sent. A block from any state deletes the friendship and prevents a new request in both directions. Only when the sender of a declined request blocks does that request stay, so that blocking and unblocking cannot send it again.
 
 ### Key interfaces
 
@@ -137,7 +137,7 @@ There is no general two-way sync. Four separate mechanisms cover the product:
 
 ## Error handling
 
-Every layer uses typed errors. The UI receives a stable code, a translation key and whether a retry makes sense. Codes are listed in [IPC_CONTRACTS.md](IPC_CONTRACTS.md). 502, 503 and 504 without problem details count as offline. Logs contain codes and internal IDs, never health values, coordinates, captions, names, email addresses, links or tokens.
+Every layer uses typed errors. The UI receives a stable code, a translation key and whether a retry makes sense. Codes are listed in [IPC_CONTRACTS.md](IPC_CONTRACTS.md). 502, 503 and 504 without problem details count as offline. Logs contain codes, and on the server the route without the IDs in it, never health values, coordinates, captions, names, email addresses, links or tokens.
 
 ## Verified versions
 

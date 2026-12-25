@@ -69,8 +69,8 @@ export function dropMissing(postId: string, error: IpcError | undefined): boolea
 }
 
 async function leave(postId: string) {
-  posts.remove(postId);
   await leaveScreen(postId);
+  posts.remove(postId);
   await router.refocus();
 }
 

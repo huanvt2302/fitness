@@ -33,8 +33,9 @@
     if (!reason) return;
     const report = { targetKind: kind, targetId: id, reason, details };
     await action.run(async () => {
+      const screen = router.screen;
       await call('report_create', report);
-      await router.back();
+      await router.close(screen);
       notice.show(t('report.sent'));
     });
   }

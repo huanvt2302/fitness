@@ -21,7 +21,7 @@
       let sent: ReactionKind | null | undefined;
       while (wanted !== undefined && sent !== wanted) {
         sent = wanted;
-        posts.keep(await call('reaction_set', { postId: post.id, kind: sent }));
+        await posts.change(call('reaction_set', { postId: post.id, kind: sent }));
       }
     });
     wanted = undefined;
