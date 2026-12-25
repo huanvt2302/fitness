@@ -14,7 +14,7 @@ use uuid::Uuid;
 
 use crate::{
     CoreError, Now, Storage, gym,
-    health::resolve_overlap,
+    overlap::{delete_session, resolve},
     plans,
     storage::{complete_activity, find_activity, insert_activity},
     text::name,
@@ -51,7 +51,7 @@ pub(crate) async fn detail(
     let distance = activity.distance_m.filter(|_| has_pace);
     Ok(ActivityDetail {
         edit: scope(activity.source),
-        can_delete: activity.source != SourceKind::HealthConnect,
+        can_delete: true,
         pace_s_per_km: distance.and_then(|m| average_pace_s_per_km(activity.active_ms.unsigned_abs(), m)),
         occurrence: occurrence(plan.as_deref(), original)?,
         gym,
@@ -97,7 +97,7 @@ pub async fn activity_create(
             .execute(&mut *tx)
             .await?;
     }
-    resolve_overlap(&mut tx, &activity).await?;
+    resolve(&mut tx, activity.id).await?;
     let answer = find_activity(&mut tx, activity.id).await?;
     tx.commit().await?;
     Ok(answer)
@@ -163,7 +163,7 @@ pub async fn activity_update(
             check_entry(&activity.data, now.wall_ms)?;
         }
         complete_activity(&mut tx, &activity, now.wall_ms).await?;
-        resolve_overlap(&mut tx, &activity).await?;
+        resolve(&mut tx, activity.id).await?;
     }
     let detail = detail(&mut tx, now, id).await?;
     tx.commit().await?;
@@ -176,13 +176,8 @@ pub async fn activity_delete(
     request: ActivityRequest,
 ) -> Result<(), CoreError> {
     let mut tx = storage.writer().begin().await?;
-    if find_activity(&mut tx, request.id).await?.source == SourceKind::HealthConnect {
-        return Err(CoreError::ConflictIn("source", "imported"));
-    }
-    sqlx::query("DELETE FROM activity_sessions WHERE id = ?1")
-        .bind(request.id.to_string())
-        .execute(&mut *tx)
-        .await?;
+    find_activity(&mut tx, request.id).await?;
+    delete_session(&mut tx, request.id).await?;
     tx.commit().await?;
     storage.empty_journal().await;
     Ok(())

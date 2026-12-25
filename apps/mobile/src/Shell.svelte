@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { onMount } from 'svelte';
+
   import Activity from './features/activity/Activity.svelte';
   import NewProfile from './features/auth/NewProfile.svelte';
   import Terms from './features/auth/Terms.svelte';
@@ -23,10 +25,13 @@
   import NoticeBar from './lib/components/NoticeBar.svelte';
   import QuestionDialog from './lib/components/QuestionDialog.svelte';
   import TabBar from './lib/components/TabBar.svelte';
+  import { health } from './lib/health.svelte';
   import type { SessionState } from './lib/ipc';
   import { router } from './lib/router.svelte';
 
   let { state }: { state: SessionState } = $props();
+
+  onMount(() => void health.automatic());
 
   const TABS = ['feed', 'friends', 'activity', 'profile'];
   const question = $derived(router.current.dialog?.question);

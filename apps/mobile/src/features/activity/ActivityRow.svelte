@@ -24,6 +24,10 @@
         {t(`activity.${activity.activityType}`)} · {clock(activity.activeMs)}{#if activity.distanceM !== null}
           · {kilometres(activity.distanceM)}{/if}
       </span>
+      {#if activity.sourceApp}<span class="block text-sm text-muted">{activity.sourceApp}</span>{/if}
+      {#if activity.supersededBy}
+        <span class="block text-sm text-muted">{t('origin.notCounted')}</span>
+      {/if}
     </span>
     <span class="text-muted"><Icon name="next" size={18} /></span>
   </button>

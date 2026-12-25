@@ -238,12 +238,126 @@ pub enum HealthDataType {
     HeartRate,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+pub enum HealthLink {
+    NotConnected,
+    NeedsPermission,
+    Connected,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+pub enum DeviceKind {
+    Watch,
+    Phone,
+    Other,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+pub enum OverlapChoice {
+    Separate,
+    Merge,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct HealthStatus {
     pub availability: HealthAvailability,
+    pub link: HealthLink,
     pub granted: Vec<HealthDataType>,
+    /// The last complete import.
     pub last_sync_ms: Option<i64>,
+    pub last_sync_failed: bool,
+    /// Still on this phone, also after disconnecting.
+    pub imported_sessions: u32,
+    pub imported_step_days: u32,
+    /// Newest first, at most 10.
+    pub sources: Vec<HealthSourceApp>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct HealthSourceApp {
+    /// The name of the app, or of its package when the name is not known.
+    pub name: String,
+    /// From its newest session.
+    pub device: Option<String>,
+    pub device_kind: Option<DeviceKind>,
+    pub sessions: u32,
+    pub last_started_at_ms: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct HealthSyncRequest {
+    /// Imported because the app was opened, not because the person asked.
+    pub automatic: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct HealthDisconnectRequest {
+    pub delete_imported: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct HealthStepsRequest {
+    /// Inclusive local dates, at most 366 days.
+    pub from_date: String,
+    pub to_date: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct DailySteps {
+    pub local_date: String,
+    pub steps: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ActivityOriginRequest {
+    pub activity_id: Uuid,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct ActivityOrigin {
+    /// `null` only when the source is not `HEALTH_CONNECT`.
+    pub imported: Option<ImportedFrom>,
+    /// Sessions that look like the same workout, by start time.
+    pub same: Vec<OverlapItem>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct ImportedFrom {
+    pub app: String,
+    pub device: Option<String>,
+    pub device_kind: Option<DeviceKind>,
+    pub imported_at_ms: i64,
+    pub removed_at_source: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct OverlapItem {
+    pub activity: ActivityDto,
+    /// False: the person keeps them apart, or has not decided.
+    pub merged: bool,
+    /// This one is in the totals.
+    pub counted: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct OverlapRequest {
+    pub activity_id: Uuid,
+    pub other_id: Uuid,
+    pub choice: OverlapChoice,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]

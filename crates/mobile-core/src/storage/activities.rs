@@ -1,5 +1,5 @@
 use fitness_contracts::{ActivityDto, ListActivitiesRequest, Page};
-use fitness_domain::{Activity, ActivityType, DataSource, NewActivity, ValidationError, health::SessionSpan};
+use fitness_domain::{Activity, ActivityType, DataSource, NewActivity, ValidationError};
 use sqlx::{FromRow, SqliteConnection};
 use uuid::Uuid;
 
@@ -13,7 +13,7 @@ struct Row {
     id: String,
     activity_type: String,
     source: String,
-    source_package: Option<String>,
+    source_app: Option<String>,
     title: Option<String>,
     started_at_ms: i64,
     ended_at_ms: i64,
@@ -39,7 +39,7 @@ impl TryFrom<Row> for ActivityDto {
                 .ok_or(CoreError::Corrupt("activity type"))?
                 .into(),
             source: DataSource::parse(&row.source).ok_or(CoreError::Corrupt("source"))?.into(),
-            source_app: row.source_package,
+            source_app: row.source_app,
             title: row.title,
             started_at_ms: row.started_at_ms,
             ended_at_ms: row.ended_at_ms,
@@ -84,8 +84,9 @@ impl Storage {
                 .ok_or(ValidationError { field: "cursor", reason: "invalid" })?,
         };
         let rows = sqlx::query_as::<_, Row>(
-            "SELECT a.*, i.source_package FROM activity_sessions a
-             LEFT JOIN imported_health_records i ON i.session_id = a.id AND i.record_type = 'EXERCISE'
+            "SELECT a.*, CASE a.source WHEN 'HEALTH_CONNECT'
+               THEN COALESCE(i.source_name, i.source_package, 'Health Connect') END AS source_app FROM activity_sessions a
+             LEFT JOIN imported_health_records i ON i.session_id = a.id
              WHERE a.status = 'COMPLETED' AND a.local_date BETWEEN ?1 AND ?2
                AND (a.started_at_ms, a.id) < (?3, ?4)
              ORDER BY a.started_at_ms DESC, a.id DESC LIMIT ?5",
@@ -114,8 +115,9 @@ pub(crate) async fn find_activity(
     id: Uuid,
 ) -> Result<ActivityDto, CoreError> {
     sqlx::query_as::<_, Row>(
-        "SELECT a.*, i.source_package FROM activity_sessions a
-         LEFT JOIN imported_health_records i ON i.session_id = a.id AND i.record_type = 'EXERCISE'
+        "SELECT a.*, CASE a.source WHEN 'HEALTH_CONNECT'
+               THEN COALESCE(i.source_name, i.source_package, 'Health Connect') END AS source_app FROM activity_sessions a
+         LEFT JOIN imported_health_records i ON i.session_id = a.id
          WHERE a.id = ?1 AND a.status = 'COMPLETED'",
     )
     .bind(id.to_string())
@@ -197,40 +199,4 @@ pub(crate) async fn update_imported_activity(
     .execute(connection)
     .await?;
     Ok(())
-}
-
-/// Counted sessions that share time with the given span and were not reviewed by the user.
-pub(crate) async fn spans_overlapping(
-    connection: &mut SqliteConnection,
-    exclude: Uuid,
-    start_ms: i64,
-    end_ms: i64,
-) -> Result<Vec<(Uuid, SessionSpan)>, CoreError> {
-    let rows: Vec<(String, String, String, i64, i64, u8)> = sqlx::query_as(
-        "SELECT id, activity_type, source, started_at_ms, ended_at_ms,
-                (distance_m IS NOT NULL) + (avg_heart_rate_bpm IS NOT NULL)
-         FROM activity_sessions
-         WHERE status = 'COMPLETED' AND superseded_by IS NULL AND overlap_reviewed = 0
-           AND id <> ?1 AND started_at_ms < ?3 AND ended_at_ms > ?2
-         ORDER BY created_at_ms, id",
-    )
-    .bind(exclude.to_string())
-    .bind(start_ms)
-    .bind(end_ms)
-    .fetch_all(connection)
-    .await?;
-    rows.into_iter()
-        .map(|(id, kind, source, start_ms, end_ms, metric_count)| {
-            Ok((
-                parse_id(&id)?,
-                SessionSpan {
-                    activity_type: ActivityType::parse(&kind).ok_or(CoreError::Corrupt("activity type"))?,
-                    source: DataSource::parse(&source).ok_or(CoreError::Corrupt("source"))?,
-                    start_ms,
-                    end_ms,
-                    metric_count,
-                },
-            ))
-        })
-        .collect()
 }

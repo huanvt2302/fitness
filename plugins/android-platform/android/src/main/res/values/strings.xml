@@ -19,5 +19,5 @@
     <string name="rest_running">Rest</string>
     <string name="rest_over">Rest is over</string>
     <string name="health_rationale_title">How FitnessCircle uses health data</string>
-    <string name="health_rationale_text">FitnessCircle reads the exercise, distance and heart rate you allow, to show your own activity history and progress. It is stored on this phone. It is not used for advertising and not shared with other people unless you choose to share an activity. You can turn off each permission at any time in Health Connect.</string>
+    <string name="health_rationale_text">FitnessCircle reads the workouts, distance, heart rate and steps that you allow, to show your own history and progress. It is read only: nothing is written to Health Connect. The data stays on this phone and is never sent to a server. It is not used for advertising. You can turn off each permission at any time in Health Connect.</string>
 </resources>

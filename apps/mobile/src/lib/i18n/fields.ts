@@ -58,13 +58,18 @@ const en = {
   'field.weekdays.required': 'Choose at least one day.',
   'field.activity.open': 'Something is already open. Finish or discard it first.',
   'field.source.locked': 'This was measured or imported, so it cannot be changed here.',
-  'field.source.imported': 'Delete this in the app it came from.',
   'field.occurrence.done': 'This workout is already done or in progress.',
   'field.schedule.past': 'This plan is over. Make a new one.',
   'field.activeMs.tooShort': 'Enter at least 1 minute.',
   'field.startedAt.inFuture': 'The start is in the future.',
   'field.endedAt.tooLong': 'An activity can last at most 48 hours. Correct the time.',
   'field.quietHours.invalid': 'Choose two different times.',
+  'field.healthConnect.notConnected': 'Connect Health Connect first.',
+  'field.healthConnect.running': 'An import is already running.',
+  'field.healthConnect.unavailable': 'Health Connect is not ready on this phone.',
+  'field.healthConnect.noStore':
+    'The store could not be opened. Search for Health Connect in your app store.',
+  'field.otherId.notSame': 'These workouts do not overlap enough.',
 };
 
 const vi: Record<keyof typeof en, string> = {
@@ -127,13 +132,17 @@ const vi: Record<keyof typeof en, string> = {
   'field.weekdays.required': 'Hãy chọn ít nhất một ngày.',
   'field.activity.open': 'Đang có một buổi chưa kết thúc. Hãy kết thúc hoặc bỏ buổi đó trước.',
   'field.source.locked': 'Số liệu này được đo hoặc nhập từ ứng dụng khác nên không sửa được ở đây.',
-  'field.source.imported': 'Hãy xóa buổi này trong ứng dụng đã ghi nó.',
   'field.occurrence.done': 'Buổi này đã tập hoặc đang tập.',
   'field.schedule.past': 'Lịch này đã qua. Hãy tạo lịch mới.',
   'field.activeMs.tooShort': 'Hãy nhập ít nhất 1 phút.',
   'field.startedAt.inFuture': 'Giờ bắt đầu ở tương lai.',
   'field.endedAt.tooLong': 'Một buổi dài nhất 48 giờ. Hãy sửa lại thời gian.',
   'field.quietHours.invalid': 'Hãy chọn hai giờ khác nhau.',
+  'field.healthConnect.notConnected': 'Hãy kết nối Health Connect trước.',
+  'field.healthConnect.running': 'Đang nhập dữ liệu rồi.',
+  'field.healthConnect.unavailable': 'Health Connect chưa sẵn sàng trên điện thoại này.',
+  'field.healthConnect.noStore': 'Không mở được cửa hàng. Hãy tìm Health Connect trong cửa hàng ứng dụng.',
+  'field.otherId.notSame': 'Hai buổi tập này không trùng nhau đủ nhiều.',
 };
 
 export const fields = { en, vi };

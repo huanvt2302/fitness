@@ -47,6 +47,7 @@ impl Clock for TestClock {
 }
 
 pub mod fake;
+pub mod health;
 
 use std::{
     collections::HashMap,

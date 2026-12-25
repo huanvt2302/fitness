@@ -37,7 +37,64 @@ export type ListActivitiesRequest = {
 fromDate: string, toDate: string, cursor: string | null, };
 export type HealthAvailability = "AVAILABLE" | "UPDATE_REQUIRED" | "UNAVAILABLE";
 export type HealthDataType = "EXERCISE" | "STEPS" | "DISTANCE" | "HEART_RATE";
-export type HealthStatus = { availability: HealthAvailability, granted: Array<HealthDataType>, lastSyncMs: number | null, };
+export type HealthLink = "NOT_CONNECTED" | "NEEDS_PERMISSION" | "CONNECTED";
+export type DeviceKind = "WATCH" | "PHONE" | "OTHER";
+export type OverlapChoice = "SEPARATE" | "MERGE";
+export type HealthStatus = { availability: HealthAvailability, link: HealthLink, granted: Array<HealthDataType>, 
+/**
+ * The last complete import.
+ */
+lastSyncMs: number | null, lastSyncFailed: boolean, 
+/**
+ * Still on this phone, also after disconnecting.
+ */
+importedSessions: number, importedStepDays: number, 
+/**
+ * Newest first, at most 10.
+ */
+sources: Array<HealthSourceApp>, };
+export type HealthSourceApp = { 
+/**
+ * The name of the app, or of its package when the name is not known.
+ */
+name: string, 
+/**
+ * From its newest session.
+ */
+device: string | null, deviceKind: DeviceKind | null, sessions: number, lastStartedAtMs: number, };
+export type HealthSyncRequest = { 
+/**
+ * Imported because the app was opened, not because the person asked.
+ */
+automatic: boolean, };
+export type HealthDisconnectRequest = { deleteImported: boolean, };
+export type HealthStepsRequest = { 
+/**
+ * Inclusive local dates, at most 366 days.
+ */
+fromDate: string, toDate: string, };
+export type DailySteps = { localDate: string, steps: number, };
+export type ActivityOriginRequest = { activityId: string, };
+export type ActivityOrigin = { 
+/**
+ * `null` only when the source is not `HEALTH_CONNECT`.
+ */
+imported: ImportedFrom | null, 
+/**
+ * Sessions that look like the same workout, by start time.
+ */
+same: Array<OverlapItem>, };
+export type ImportedFrom = { app: string, device: string | null, deviceKind: DeviceKind | null, importedAtMs: number, removedAtSource: boolean, };
+export type OverlapItem = { activity: Activity, 
+/**
+ * False: the person keeps them apart, or has not decided.
+ */
+merged: boolean, 
+/**
+ * This one is in the totals.
+ */
+counted: boolean, };
+export type OverlapRequest = { activityId: string, otherId: string, choice: OverlapChoice, };
 export type HealthPermissionRequest = { types: Array<HealthDataType>, };
 export type SyncResult = { added: number, updated: number, removed: number, unchanged: number, skipped: number, };
 export type RunState = "RECORDING" | "PAUSED" | "INTERRUPTED" | "COMPLETED" | "DISCARDED";
@@ -263,7 +320,12 @@ export type Commands = {
   habit_check: { request: HabitCheckRequest; response: Goals };
   health_status: { request: null; response: HealthStatus };
   health_request_permissions: { request: HealthPermissionRequest; response: HealthStatus };
-  health_sync: { request: null; response: SyncResult };
+  health_sync: { request: HealthSyncRequest; response: SyncResult | null };
+  health_disconnect: { request: HealthDisconnectRequest; response: HealthStatus };
+  health_open: { request: null; response: null };
+  health_steps: { request: HealthStepsRequest; response: Array<DailySteps> };
+  activity_origin: { request: ActivityOriginRequest; response: ActivityOrigin };
+  overlap_resolve: { request: OverlapRequest; response: ActivityOrigin };
   run_current: { request: null; response: ActiveRun | null };
   run_start: { request: RunStartRequest; response: ActiveRun };
   run_pause: { request: RunRequest; response: ActiveRun };

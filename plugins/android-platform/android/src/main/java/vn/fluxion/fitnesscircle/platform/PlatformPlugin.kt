@@ -126,6 +126,25 @@ class PlatformPlugin(private val activity: Activity) : Plugin(activity) {
     @Command
     fun healthChanges(invoke: Invoke) = answer(invoke) { health.changes(invoke.getArgs().getString("token")) }
 
+    @Command
+    fun healthSteps(invoke: Invoke) = answer(invoke) { health.steps(invoke.getArgs().getLong("days")) }
+
+    /** Opens the first page that this phone has. */
+    @Command
+    fun healthOpen(invoke: Invoke) {
+        for (page in health.pages()) {
+            try {
+                activity.startActivity(page)
+                return invoke.resolve()
+            } catch (_: ActivityNotFoundException) {
+                continue
+            } catch (_: SecurityException) {
+                continue
+            }
+        }
+        invoke.reject("page", "UNAVAILABLE")
+    }
+
     // Runtime permissions
 
     @Command

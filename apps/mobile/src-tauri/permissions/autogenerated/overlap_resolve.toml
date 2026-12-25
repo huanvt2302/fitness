@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-overlap-resolve"
+description = "Enables the overlap_resolve command without any pre-configured scope."
+commands.allow = ["overlap_resolve"]
+
+[[permission]]
+identifier = "deny-overlap-resolve"
+description = "Denies the overlap_resolve command without any pre-configured scope."
+commands.deny = ["overlap_resolve"]

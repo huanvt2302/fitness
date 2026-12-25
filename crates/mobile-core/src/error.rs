@@ -111,7 +111,12 @@ impl From<&CoreError> for IpcError {
             CoreError::Conflict(_) | CoreError::Transition(_) => ErrorCode::Conflict.into(),
             CoreError::ConflictIn(field, reason) => with_field(ErrorCode::Conflict, field, reason),
             CoreError::Health(HealthError::PermissionDenied) => ErrorCode::PermissionDenied.into(),
-            CoreError::Health(HealthError::Unavailable) => ErrorCode::CapabilityUnavailable.into(),
+            CoreError::Health(HealthError::Unavailable) => {
+                with_field(ErrorCode::CapabilityUnavailable, "healthConnect", "unavailable")
+            }
+            CoreError::Health(HealthError::NoStore) => {
+                with_field(ErrorCode::CapabilityUnavailable, "healthConnect", "noStore")
+            }
             CoreError::Unavailable(field, reason) => {
                 with_field(ErrorCode::CapabilityUnavailable, field, reason)
             }

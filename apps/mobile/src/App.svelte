@@ -6,6 +6,7 @@
   import Loading from './lib/components/Loading.svelte';
   import { watchApp, type AppEvent } from './lib/ipc';
   import { fitness } from './lib/fitness.svelte';
+  import { health } from './lib/health.svelte';
   import { posts } from './lib/posts.svelte';
   import { router } from './lib/router.svelte';
   import { session } from './lib/session.svelte';
@@ -26,7 +27,11 @@
   }
 
   /** The clocks and the day may be different when the app comes back to the front. */
-  const seen = () => document.visibilityState === 'visible' && fitness.changed();
+  function seen() {
+    if (document.visibilityState !== 'visible') return;
+    fitness.changed();
+    void health.automatic();
+  }
 
   onMount(() => {
     router.start();

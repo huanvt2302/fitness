@@ -22,6 +22,7 @@ import { addDays, today } from '../lib/dates';
 import { me } from '../lib/me.svelte';
 import { notice } from '../lib/notice.svelte';
 import { posts } from '../lib/posts.svelte';
+import { healthStatus } from './fitness';
 import { run } from '../lib/run.svelte';
 import { settings } from '../lib/settings.svelte';
 import { session } from '../lib/session.svelte';
@@ -166,7 +167,7 @@ export async function open(state: SessionState, handlers: Handlers = {}) {
   const calls: Call[] = [];
   let watcher: Watcher | undefined;
   const all: Handlers = {
-    app_status: () => ({ appVersion: '9.8.7', schemaVersion: 4, session: state }),
+    app_status: () => ({ appVersion: '9.8.7', schemaVersion: 5, session: state }),
     settings_update: (value) => value,
     profile_me: () => own(),
     feed_list: () => ({ ...empty, savedAtMs: null }),
@@ -199,7 +200,9 @@ export async function open(state: SessionState, handlers: Handlers = {}) {
       backgroundRestricted: false,
       nextAtMs: null,
     }),
-    health_status: () => ({ availability: 'UNAVAILABLE', granted: [], lastSyncMs: null }),
+    health_status: () => healthStatus({ availability: 'UNAVAILABLE' }),
+    activity_origin: () => ({ imported: null, same: [] }),
+    health_steps: () => [],
     ...handlers,
   };
   mockIPC(async (name, args) => {

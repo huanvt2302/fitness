@@ -213,6 +213,12 @@
           "markdownDescription": "Enables the activity_list command without any pre-configured scope."
         },
         {
+          "description": "Enables the activity_origin command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-activity-origin",
+          "markdownDescription": "Enables the activity_origin command without any pre-configured scope."
+        },
+        {
           "description": "Enables the activity_update command without any pre-configured scope.",
           "type": "string",
           "const": "allow-activity-update",
@@ -417,6 +423,18 @@
           "markdownDescription": "Enables the habit_save command without any pre-configured scope."
         },
         {
+          "description": "Enables the health_disconnect command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-health-disconnect",
+          "markdownDescription": "Enables the health_disconnect command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the health_open command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-health-open",
+          "markdownDescription": "Enables the health_open command without any pre-configured scope."
+        },
+        {
           "description": "Enables the health_request_permissions command without any pre-configured scope.",
           "type": "string",
           "const": "allow-health-request-permissions",
@@ -427,6 +445,12 @@
           "type": "string",
           "const": "allow-health-status",
           "markdownDescription": "Enables the health_status command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the health_steps command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-health-steps",
+          "markdownDescription": "Enables the health_steps command without any pre-configured scope."
         },
         {
           "description": "Enables the health_sync command without any pre-configured scope.",
@@ -475,6 +499,12 @@
           "type": "string",
           "const": "allow-occurrence-change",
           "markdownDescription": "Enables the occurrence_change command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the overlap_resolve command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-overlap-resolve",
+          "markdownDescription": "Enables the overlap_resolve command without any pre-configured scope."
         },
         {
           "description": "Enables the phone_page_open command without any pre-configured scope.",
@@ -765,6 +795,12 @@
           "markdownDescription": "Denies the activity_list command without any pre-configured scope."
         },
         {
+          "description": "Denies the activity_origin command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-activity-origin",
+          "markdownDescription": "Denies the activity_origin command without any pre-configured scope."
+        },
+        {
           "description": "Denies the activity_update command without any pre-configured scope.",
           "type": "string",
           "const": "deny-activity-update",
@@ -969,6 +1005,18 @@
           "markdownDescription": "Denies the habit_save command without any pre-configured scope."
         },
         {
+          "description": "Denies the health_disconnect command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-health-disconnect",
+          "markdownDescription": "Denies the health_disconnect command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the health_open command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-health-open",
+          "markdownDescription": "Denies the health_open command without any pre-configured scope."
+        },
+        {
           "description": "Denies the health_request_permissions command without any pre-configured scope.",
           "type": "string",
           "const": "deny-health-request-permissions",
@@ -979,6 +1027,12 @@
           "type": "string",
           "const": "deny-health-status",
           "markdownDescription": "Denies the health_status command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the health_steps command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-health-steps",
+          "markdownDescription": "Denies the health_steps command without any pre-configured scope."
         },
         {
           "description": "Denies the health_sync command without any pre-configured scope.",
@@ -1027,6 +1081,12 @@
           "type": "string",
           "const": "deny-occurrence-change",
           "markdownDescription": "Denies the occurrence_change command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the overlap_resolve command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-overlap-resolve",
+          "markdownDescription": "Denies the overlap_resolve command without any pre-configured scope."
         },
         {
           "description": "Denies the phone_page_open command without any pre-configured scope.",

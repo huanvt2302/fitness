@@ -4,6 +4,7 @@ mod activities;
 
 use std::{
     path::{Path, PathBuf},
+    sync::Arc,
     time::Duration,
 };
 
@@ -11,12 +12,13 @@ use sqlx::{
     SqlitePool,
     sqlite::{SqliteConnectOptions, SqliteJournalMode, SqlitePoolOptions},
 };
+use tokio::sync::Mutex;
 use uuid::Uuid;
 
 use crate::CoreError;
 
 pub(crate) use activities::{
-    complete_activity, find_activity, insert_activity, spans_overlapping, update_imported_activity,
+    complete_activity, find_activity, insert_activity, parse_id, update_imported_activity,
 };
 
 static MIGRATOR: sqlx::migrate::Migrator = sqlx::migrate!("./migrations");
@@ -26,6 +28,8 @@ static MIGRATOR: sqlx::migrate::Migrator = sqlx::migrate!("./migrations");
 pub struct Storage {
     writer: SqlitePool,
     reader: SqlitePool,
+    /// Held during an import, so there is one at a time.
+    importing: Arc<Mutex<()>>,
 }
 
 impl Storage {
@@ -63,12 +67,16 @@ impl Storage {
         MIGRATOR.run(&writer).await?;
         let reader =
             SqlitePoolOptions::new().max_connections(3).connect_with(options.read_only(true)).await?;
-        Ok(Self { writer, reader })
+        Ok(Self { writer, reader, importing: Arc::default() })
     }
 
     #[must_use]
     pub fn writer(&self) -> &SqlitePool {
         &self.writer
+    }
+
+    pub(crate) fn importing(&self) -> &Mutex<()> {
+        &self.importing
     }
 
     #[must_use]

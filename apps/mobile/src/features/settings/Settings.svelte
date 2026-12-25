@@ -37,6 +37,9 @@
       ]}
     />
   </Section>
+  <Section title={t('settings.data')}>
+    <LinkRows rows={[{ label: t('health.title'), icon: 'HEART', route: { name: 'health' } }]} />
+  </Section>
   <Section title={t('settings.limits')}>
     <p>{t('settings.limits.does')}</p>
     <p>{t('settings.limits.cannot')}</p>

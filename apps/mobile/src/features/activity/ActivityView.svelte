@@ -10,6 +10,7 @@
   import { router } from '../../lib/router.svelte';
   import { clock, kilometres, pace } from '../../lib/values';
   import GymSets from '../gym/GymSets.svelte';
+  import ActivityOrigin from '../health/ActivityOrigin.svelte';
   import { nameOf } from './open';
 
   let { id }: { id: string } = $props();
@@ -20,7 +21,9 @@
   async function remove() {
     const place = router.screen;
     const label = t('activity.delete');
-    if (!(await router.confirm(t('activity.delete.title'), [t('activity.delete.text')], label))) return;
+    const text = [t('activity.delete.text')];
+    if (source.value?.activity.source === 'HEALTH_CONNECT') text.push(t('origin.delete.text'));
+    if (!(await router.confirm(t('activity.delete.title'), text, label))) return;
     await action.run(async () => {
       await call('activity_delete', { id });
       await router.close(place);
@@ -73,6 +76,7 @@
           {editingSets ? t('gym.set.edit.end') : t('gym.set.edit')}
         </Button>
       {/if}
+      <ActivityOrigin {activity} changed={fitness.changed} />
       <Button onclick={() => void router.push({ name: 'activity-edit', id })}>{t('activity.edit')}</Button>
       {#if detail.canDelete}
         <Button kind="quiet" busy={action.busy} onclick={remove}>{t('activity.delete')}</Button>

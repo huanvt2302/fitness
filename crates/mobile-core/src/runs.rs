@@ -16,6 +16,7 @@ use uuid::Uuid;
 
 use crate::{
     Clock, CoreError, Storage,
+    overlap::resolve,
     workouts::{ACTIVITY_OPEN, or_open},
 };
 
@@ -242,9 +243,9 @@ impl RunService {
         .bind(recorder.rejected())
         .bind(to_i64(recorder.gap_ms()))
         .bind(now)
-        .execute(connection)
+        .execute(&mut *connection)
         .await?;
-        Ok(())
+        if ended.is_some() { resolve(connection, open.id).await } else { Ok(()) }
     }
 
     fn expect_open(slot: &Option<Open>, id: Uuid) -> Result<&Open, CoreError> {

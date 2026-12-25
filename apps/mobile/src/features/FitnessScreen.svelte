@@ -3,7 +3,6 @@
   import Activities from './activity/Activities.svelte';
   import ActivityEdit from './activity/ActivityEdit.svelte';
   import ActivityView from './activity/ActivityView.svelte';
-  import HealthScreen from './activity/HealthScreen.svelte';
   import RunScreen from './activity/RunScreen.svelte';
   import Session from './activity/Session.svelte';
   import TimerStart from './activity/TimerStart.svelte';
@@ -11,6 +10,7 @@
   import ExerciseView from './gym/ExerciseView.svelte';
   import RoutineEdit from './gym/RoutineEdit.svelte';
   import Routines from './gym/Routines.svelte';
+  import HealthScreen from './health/HealthScreen.svelte';
   import Plan from './plan/Plan.svelte';
   import PlanEdit from './plan/PlanEdit.svelte';
   import PlanMove from './plan/PlanMove.svelte';

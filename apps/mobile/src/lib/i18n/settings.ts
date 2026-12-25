@@ -30,6 +30,7 @@ const en = {
   'settings.unsure':
     'Your current privacy choices are not known, because the server did not confirm them. You can choose again who sees new posts, or read the choices again.',
   'settings.late': 'Your last privacy choice was not confirmed. Check it in the settings.',
+  'settings.data': 'Your data',
   'settings.limits': 'What removing access can do',
   'settings.limits.does':
     'When you remove or block someone, choose a smaller audience or delete a post, they lose access from the next time they look.',
@@ -108,6 +109,7 @@ const vi: Record<keyof typeof en, string> = {
     'Chưa biết các lựa chọn riêng tư hiện tại của bạn, vì máy chủ chưa xác nhận. Bạn có thể chọn lại ai xem được bài mới, hoặc đọc lại các lựa chọn.',
   'settings.late':
     'Lựa chọn riêng tư gần nhất của bạn chưa được xác nhận. Hãy kiểm tra lại trong phần cài đặt.',
+  'settings.data': 'Dữ liệu của bạn',
   'settings.limits': 'Việc thu hồi quyền xem làm được gì',
   'settings.limits.does':
     'Khi bạn hủy kết bạn, chặn ai đó, chọn ít người xem hơn hoặc xóa bài, họ không xem được nữa kể từ lần xem tiếp theo.',

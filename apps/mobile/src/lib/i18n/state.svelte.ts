@@ -5,12 +5,25 @@ import { common } from './common';
 import { fields } from './fields';
 import { friends } from './friends';
 import { gym } from './gym';
+import { health } from './health';
 import { plan } from './plan';
 import { posts } from './posts';
 import { progress } from './progress';
 import { settings } from './settings';
 
-export const parts = { common, fields, auth, friends, posts, settings, activity, gym, plan, progress };
+export const parts = {
+  common,
+  fields,
+  auth,
+  friends,
+  posts,
+  settings,
+  activity,
+  gym,
+  plan,
+  progress,
+  health,
+};
 
 const en = {
   ...common.en,
@@ -23,6 +36,7 @@ const en = {
   ...gym.en,
   ...plan.en,
   ...progress.en,
+  ...health.en,
 };
 
 export type MessageKey = keyof typeof en;
@@ -38,6 +52,7 @@ const vi: Record<MessageKey, string> = {
   ...gym.vi,
   ...plan.vi,
   ...progress.vi,
+  ...health.vi,
 };
 
 export const messages = { en, vi };

@@ -7,12 +7,39 @@ use crate::activity::{ActivityType, DataSource};
 /// Starting value, to be checked against real watch data in F10.
 pub const OVERLAP_THRESHOLD: f64 = 0.5;
 
+/// What the app may read. The order is the one in which the names are stored.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+pub enum HealthType {
+    Distance,
+    Exercise,
+    HeartRate,
+    Steps,
+}
+
+impl HealthType {
+    #[must_use]
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Distance => "DISTANCE",
+            Self::Exercise => "EXERCISE",
+            Self::HeartRate => "HEART_RATE",
+            Self::Steps => "STEPS",
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ExternalExercise {
     pub external_id: String,
     pub source_package: String,
+    /// The name of the app, when Android lets this app see it.
+    #[serde(default)]
+    pub source_name: Option<String>,
     pub source_device: Option<String>,
+    #[serde(default, rename = "deviceKind")]
+    pub source_device_kind: Option<String>,
     pub activity_type: ActivityType,
     pub title: Option<String>,
     pub start_ms: i64,

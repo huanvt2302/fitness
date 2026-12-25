@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-health-disconnect"
+description = "Enables the health_disconnect command without any pre-configured scope."
+commands.allow = ["health_disconnect"]
+
+[[permission]]
+identifier = "deny-health-disconnect"
+description = "Denies the health_disconnect command without any pre-configured scope."
+commands.deny = ["health_disconnect"]

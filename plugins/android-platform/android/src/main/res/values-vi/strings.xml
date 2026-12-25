@@ -19,5 +19,5 @@
     <string name="rest_running">Đang nghỉ</string>
     <string name="rest_over">Hết giờ nghỉ</string>
     <string name="health_rationale_title">FitnessCircle dùng dữ liệu sức khỏe thế nào</string>
-    <string name="health_rationale_text">FitnessCircle đọc các buổi tập, quãng đường và nhịp tim mà bạn cho phép, để hiển thị lịch sử và tiến bộ của riêng bạn. Dữ liệu được lưu trên điện thoại này, không dùng cho quảng cáo và không chia sẻ với người khác trừ khi bạn chọn chia sẻ một hoạt động. Bạn có thể tắt từng quyền bất cứ lúc nào trong Health Connect.</string>
+    <string name="health_rationale_text">FitnessCircle đọc các buổi tập, quãng đường, nhịp tim và số bước mà bạn cho phép, để hiển thị lịch sử và tiến bộ của riêng bạn. Ứng dụng chỉ đọc và không ghi gì vào Health Connect. Dữ liệu chỉ nằm trên điện thoại này và không bao giờ được gửi lên máy chủ. Dữ liệu không dùng cho quảng cáo. Bạn có thể tắt từng quyền bất cứ lúc nào trong Health Connect.</string>
 </resources>

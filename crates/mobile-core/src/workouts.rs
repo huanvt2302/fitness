@@ -17,7 +17,7 @@ use crate::{
     CoreError, Now, Storage,
     activities::detail,
     gym,
-    health::resolve_overlap,
+    overlap::resolve,
     plans,
     storage::complete_activity,
     text::{id, invalid, name},
@@ -333,7 +333,7 @@ pub async fn session_finish(
         .execute(&mut *tx)
         .await?;
     gym::drop_empty(&mut tx, id).await?;
-    resolve_overlap(&mut tx, &activity).await?;
+    resolve(&mut tx, activity.id).await?;
     let detail = detail(&mut tx, now, id).await?;
     tx.commit().await?;
     Ok(detail)

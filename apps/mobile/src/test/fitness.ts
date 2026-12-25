@@ -5,6 +5,7 @@ import type {
   ActivityDetail,
   Exercise,
   GymWorkout,
+  HealthStatus,
   PlannedWorkout,
   WorkoutExercise,
 } from '../lib/ipc';
@@ -101,3 +102,15 @@ export const planned = (changes: Partial<PlannedWorkout> = {}): PlannedWorkout =
 export const planOf =
   (...workouts: PlannedWorkout[]) =>
   () => ({ today: today(), days: [{ date: today(), restScheduleId: null, workouts }] });
+
+export const healthStatus = (changes: Partial<HealthStatus> = {}): HealthStatus => ({
+  availability: 'AVAILABLE',
+  link: 'NOT_CONNECTED',
+  granted: [],
+  lastSyncMs: null,
+  lastSyncFailed: false,
+  importedSessions: 0,
+  importedStepDays: 0,
+  sources: [],
+  ...changes,
+});

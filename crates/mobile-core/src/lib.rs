@@ -13,6 +13,7 @@ pub mod goals;
 pub mod gym;
 pub mod health;
 mod jpeg;
+pub mod overlap;
 mod pictures;
 pub mod plans;
 mod privacy;

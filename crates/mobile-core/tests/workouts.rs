@@ -140,8 +140,7 @@ async fn measured_and_imported_values_are_locked() {
         assert_eq!((changed.edit, changed.activity.notes.as_deref()), (scope, Some("Mine")));
         assert_eq!(refusal(activity_update(&store, &now, update("Run", 3_000_001)).await), "source/locked");
         assert_eq!(activity_update(&store, &now, update("New", 3_000_000)).await.is_ok(), title_is_free);
-        let deleted = activity_delete(&store, &now, req(json!({ "id": old.id }))).await;
-        assert_eq!(deleted.is_ok(), source == DataSource::Gps);
+        activity_delete(&store, &now, req(json!({ "id": old.id }))).await.unwrap();
     }
 }
 

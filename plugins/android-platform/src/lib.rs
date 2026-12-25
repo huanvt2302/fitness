@@ -174,6 +174,15 @@ impl<R: Runtime> AndroidPlatform<R> {
         self.call("healthChanges", serde_json::json!({ "token": token })).await
     }
 
+    pub async fn health_steps<T: DeserializeOwned>(&self, days: u32) -> Result<T, PlatformError> {
+        self.call("healthSteps", serde_json::json!({ "days": days })).await
+    }
+
+    /// Opens the permissions of this app in Health Connect, or its page in the store when it must be updated.
+    pub async fn health_open(&self) -> Result<(), PlatformError> {
+        self.call("healthOpen", Nothing {}).await
+    }
+
     pub async fn location_permission(&self) -> Result<PermissionResult, PlatformError> {
         self.call("locationPermission", Nothing {}).await.map(|v: Value<_>| v.value)
     }
