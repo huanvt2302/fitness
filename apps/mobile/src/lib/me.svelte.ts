@@ -23,7 +23,7 @@ class Me {
   /** Changes when another person can be signed in. */
   #person = 0;
   /** Privacy choices on this page that have not ended. Rust does not know the ones that still wait here. */
-  #choosing = 0;
+  #choosing = $state(0);
 
   /**
    * Where a new post starts. Only a default that is known counts, and only while no choice waits. Otherwise the
@@ -33,6 +33,9 @@ class Me {
     const sure = !this.unsure && this.savedAtMs === null && this.#choosing === 0;
     return (sure && this.profile?.defaultVisibility) || 'ONLY_ME';
   }
+
+  /** More choices are being saved than the `own` ones of a screen: it was opened again, and shows old values. */
+  isChoosing = (own: number) => this.#choosing > own;
 
   /** `work` saves privacy choices, also after the person has left their screen. */
   async choosing<T>(work: () => Promise<T>): Promise<T> {

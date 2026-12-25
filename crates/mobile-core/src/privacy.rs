@@ -165,7 +165,7 @@ fn unanswered(path: &str) -> String {
     format!("unanswered {path}")
 }
 
-/// A privacy choice whose request is running.
+/// A privacy choice whose request is running or waits for an earlier one.
 struct Running {
     account: Arc<Account>,
     path: String,
@@ -185,6 +185,21 @@ impl Drop for Running {
 impl Account {
     fn is_choosing(&self, path: &str) -> bool {
         locked(&self.choices).iter().any(|running| running == path)
+    }
+
+    /// False when the server has answered something newer already: this answer was only slower.
+    pub(crate) fn is_newest(&self, path: String, privacy: i32, words: i32) -> bool {
+        let mut all = locked(&self.revisions);
+        let (known_privacy, known_words) = all.entry(path).or_insert((privacy, words));
+        if privacy < *known_privacy || words < *known_words {
+            return false;
+        }
+        (*known_privacy, *known_words) = (privacy, words);
+        true
+    }
+
+    fn is_outrun(&self, path: &str, privacy: i32) -> bool {
+        locked(&self.revisions).get(path).is_some_and(|(known, _)| privacy < *known)
     }
 }
 
@@ -249,11 +264,22 @@ impl MobileCore {
         &self,
         account: &Arc<Account>,
         key: T::Key,
-        now: T,
+        mut now: T,
         _turn: &MutexGuard<'_, ()>,
     ) -> Result<(T, bool), CoreError> {
         let path = T::path(key);
-        let Some(revision) = now.privacy_revision() else { return Ok((now, true)) };
+        let Some(mut revision) = now.privacy_revision() else { return Ok((now, true)) };
+        // Read before a choice ended, and answered after it.
+        if account.is_outrun(&path, revision) {
+            match T::ask(self, account, key, Call::get(path.clone())).await {
+                Ok(newer) => now = newer,
+                Err(error) => {
+                    tracing::warn!(%error, "an audience was read too early");
+                    return Ok((now.without_audience(), false));
+                }
+            }
+            revision = now.privacy_revision().unwrap_or(revision);
+        }
         if account.is_choosing(&path) {
             return Ok((now.without_audience(), false));
         }
@@ -291,21 +317,21 @@ impl MobileCore {
         path: String,
         choice: Choice,
     ) -> Result<Running, CoreError> {
+        locked(&account.choices).push(path.clone());
+        let mut running = Running { account: account.clone(), path: path.clone(), first: None };
         // While an audience is being sent again, a wider choice waits. Otherwise the older value could follow it and
         // take it back. The narrowest choice never waits, and it can be late without harm.
         let _turn = if choice.can_widen { Some(account.settling.lock().await) } else { None };
-        let mut first = None;
         if let (true, Some(revision)) = (choice.can_widen, choice.revision) {
             let key = unanswered(&path);
             let before = cached::<i32>(&account.storage, &key).await?.map(|(revision, _)| revision);
             let number = account.noted.fetch_add(1, Ordering::SeqCst) + 1;
-            first = before.is_none().then_some(number);
+            running.first = before.is_none().then_some(number);
             if before.is_none_or(|before| before < revision) {
                 cache(&account.storage, &key, &revision, self.0.clock.wall_ms()).await?;
             }
         }
-        locked(&account.choices).push(path.clone());
-        Ok(Running { account: account.clone(), path, first })
+        Ok(running)
     }
 
     /// A post that is gone cannot change any more.

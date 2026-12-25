@@ -136,8 +136,8 @@ async fn a_lost_wider_choice_that_arrives_late_does_nothing() {
     assert_eq!(seen_me(&core).await, (OnlyMe, true));
     assert_eq!(phone.server.arrive(&phone.server.seen("PATCH /me")[0]), 409);
     assert_eq!(stored_me(&phone, "defaultVisibility"), "ONLY_ME");
-    // The person can choose again.
-    assert_eq!(core.update_profile(default(2, Friends)).await.unwrap().default_visibility, Friends);
+    // The person can choose again. The late request also asked for the search value that was stored, so it counted.
+    assert_eq!(core.update_profile(default(3, Friends)).await.unwrap().default_visibility, Friends);
 }
 
 #[tokio::test]
@@ -339,4 +339,48 @@ async fn an_outdated_wider_choice_is_left_to_the_person() {
     assert_eq!(ipc(core.update_post(audience(1, Friends)).await.unwrap_err()).0, ErrorCode::Offline);
     phone.server.with(|s| s.posts.clear());
     assert_eq!(ipc(core.update_post(audience(1, Friends)).await.unwrap_err()).0, ErrorCode::NotFound);
+}
+
+/// Attacks 3 and 4: an answer from before a choice arrives after it.
+#[tokio::test]
+async fn an_answer_that_is_older_than_the_choice_is_not_believed() {
+    let (phone, core) = with_post("ONLY_ME").await;
+    phone.server.fault("GET /me", Fault::SlowAnswer(300));
+    phone.server.fault("GET /posts", Fault::SlowAnswer(300));
+    let choose = async {
+        while phone.server.seen("GET /posts").is_empty() || phone.server.seen("GET /me").is_empty() {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        core.update_profile(default(1, Friends)).await.unwrap();
+        core.update_post(audience(1, Friends)).await.unwrap();
+    };
+    phone.server.with(|s| s.seen.clear());
+    let (me, post, ()) = tokio::join!(seen_me(&core), read(&core), choose);
+    assert_eq!((me, post.visibility), ((Friends, true), Some(Friends)));
+    // The copy on the phone is the newer one as well.
+    phone.server.cut().await;
+    let saved = core.my_profile().await.unwrap();
+    assert_eq!((saved.profile.default_visibility, saved.saved_at_ms.is_some()), (Friends, true));
+}
+
+/// Attack 3 with a choice that still waits in the core for an earlier one.
+#[tokio::test]
+async fn a_choice_that_waits_makes_the_saved_copy_uncertain() {
+    let (phone, core) = with_post("ONLY_ME").await;
+    core.my_profile().await.unwrap();
+    // The first one is refused as unclear, and settling it is slow.
+    phone.server.fault("PATCH /me", Fault::Before(502));
+    phone.server.fault("GET /me", Fault::Slow(400));
+    let look = async {
+        tokio::time::sleep(Duration::from_millis(150)).await;
+        phone.server.cut().await;
+        assert!(!core.my_profile().await.unwrap().privacy_known);
+        phone.server.connect().await;
+    };
+    let second = async {
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        core.update_profile(UpdateProfileRequest { searchable: Some(true), ..default(1, CloseFriends) }).await
+    };
+    let _ = tokio::join!(core.update_profile(default(1, Friends)), second, look);
 }

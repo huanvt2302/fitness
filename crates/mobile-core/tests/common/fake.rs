@@ -434,10 +434,10 @@ fn change(current: &mut Value, body: &Value, fields: &[&str], is_older: bool) ->
         }
     }
     if !outdated.is_empty() {
-        let narrower: Vec<_> =
-            privacy.into_iter().filter(|field| width(&body[*field]) < width(&current[*field])).collect();
-        if !is_older && !narrower.is_empty() {
-            for field in narrower {
+        let kept: Vec<_> =
+            privacy.into_iter().filter(|field| width(&body[*field]) <= width(&current[*field])).collect();
+        if !is_older && !kept.is_empty() {
+            for field in kept {
                 current[field] = body[field].clone();
             }
             current["privacyRevision"] = (current["privacyRevision"].as_i64().unwrap() + 1).into();

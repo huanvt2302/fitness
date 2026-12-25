@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { getContext } from 'svelte';
   import type { HTMLInputAttributes } from 'svelte/elements';
 
   import FieldNote from './FieldNote.svelte';
@@ -24,12 +25,14 @@
   }: Props = $props();
 
   const id = $props.id();
+  const isBusy = getContext<(() => boolean) | undefined>('form-busy');
   const described = $derived([hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(' '));
   const box = $derived(
     `w-full min-w-0 rounded-2xl border bg-surface px-4 py-3 text-ink ${error ? 'border-2 border-danger' : 'border-control'}`,
   );
   const shared = $derived({
     id,
+    readonly: isBusy?.() ?? false,
     'aria-invalid': error ? (true as const) : undefined,
     'aria-describedby': described || undefined,
     ...(plain ? { spellcheck: false, autocapitalize: 'none' as const } : {}),

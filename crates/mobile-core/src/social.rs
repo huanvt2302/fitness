@@ -167,6 +167,7 @@ impl MobileCore {
         result: &Result<MyProfile, CoreError>,
     ) -> Result<(), CoreError> {
         let (storage, now) = (&account.storage, self.0.clock.wall_ms());
+        let _turn = account.keeping.lock().await;
         let has_none = match result {
             Ok(_) => false,
             Err(error) if is_missing(error) => true,
@@ -175,9 +176,13 @@ impl MobileCore {
         self.log("forget a deletion request", accounts::not_deleting(&self.0.dir, account.id));
         let had_none = self.session_state(account).await? == SessionState::NeedsProfile;
         if let Ok(profile) = result {
-            cache(storage, PROFILE, profile, now).await?;
+            if account.is_newest("/me".into(), profile.privacy_revision, profile.words_revision) {
+                cache(storage, PROFILE, profile, now).await?;
+            }
             uncache(storage, NO_PROFILE).await?;
         } else {
+            // A new profile begins with new revisions.
+            locked(&account.revisions).remove("/me");
             cache(storage, NO_PROFILE, &true, now).await?;
         }
         if had_none != has_none {
@@ -383,10 +388,16 @@ impl MobileCore {
         match &result {
             Ok(new) => {
                 account.note_own([new]);
-                copies::change_feed(account, |posts| {
-                    posts.iter_mut().filter(|p| p.id == new.id).for_each(|p| *p = new.clone());
-                })
-                .await?;
+                let is_newest = match (new.privacy_revision, new.words_revision) {
+                    (Some(privacy), Some(words)) => account.is_newest(post_path(id), privacy, words),
+                    _ => true,
+                };
+                if is_newest {
+                    copies::change_feed(account, |posts| {
+                        posts.iter_mut().filter(|p| p.id == new.id).for_each(|p| *p = new.clone());
+                    })
+                    .await?;
+                }
             }
             Err(error) if is_missing(error) => self.forget_post(account, id).await?,
             Err(_) => {}

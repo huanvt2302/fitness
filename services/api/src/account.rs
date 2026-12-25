@@ -24,7 +24,7 @@ use crate::{
     jobs::{Job, enqueue},
     limits::Limit,
     media::{forget_upload, process},
-    shared::{Member, activities, activity_text, not_widened_by, visibility, visibility_text, wider_than},
+    shared::{Member, activities, activity_text, not_widened_by, visibility, visibility_text},
 };
 
 const AVATAR_SIDE: u32 = 512;
@@ -154,18 +154,15 @@ async fn update(
     if !(words && privacy) {
         // The row stays locked until the commit, so the checks above still hold.
         sqlx::query(
-            "UPDATE profiles SET searchable = searchable AND NOT hides,
-               default_visibility = CASE WHEN narrows THEN $3 ELSE default_visibility END,
+            "UPDATE profiles SET searchable = searchable AND COALESCE($2, true),
+               default_visibility = CASE WHEN default_visibility = ANY($4) THEN $3 ELSE default_visibility END,
                privacy_revision = privacy_revision + 1, updated_at = now()
-             FROM (SELECT searchable AND NOT COALESCE($2, true) AS hides,
-                     COALESCE(default_visibility = ANY($4), false) AS narrows
-                   FROM profiles WHERE id = $1) part
-             WHERE id = $1 AND (hides OR narrows)",
+             WHERE id = $1 AND (NOT $2 OR $2 AND searchable OR default_visibility = ANY($4))",
         )
         .bind(viewer)
         .bind(request.searchable)
         .bind(request.default_visibility.map(visibility_text))
-        .bind(request.default_visibility.map(wider_than))
+        .bind(request.default_visibility.map(not_widened_by))
         .execute(&mut *tx)
         .await?;
         tx.commit().await?;

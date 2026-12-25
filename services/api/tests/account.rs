@@ -1001,22 +1001,22 @@ async fn being_found_needs_the_current_revision_and_hiding_never_does(db: PgPool
     assert_eq!(state().await, json!([false, "ONLY_ME", 2, 2]));
 
     let privacy = json!([{ "field": "privacyRevision", "reason": "outdated" }]);
-    for body in [
-        json!({ "privacyRevision": 1, "searchable": true }),
-        json!({ "searchable": true }),
-        // Of two values, one wider one is enough.
-        json!({ "privacyRevision": 1, "searchable": false, "defaultVisibility": "FRIENDS" }),
-        json!({ "privacyRevision": 1, "searchable": true, "defaultVisibility": "ONLY_ME" }),
+    for (body, revision) in [
+        (json!({ "privacyRevision": 1, "searchable": true }), 2),
+        (json!({ "searchable": true }), 2),
+        // Of two values, one wider one is enough. The other one is chosen all the same, so it counts.
+        (json!({ "privacyRevision": 1, "searchable": false, "defaultVisibility": "FRIENDS" }), 3),
+        (json!({ "privacyRevision": 1, "searchable": true, "defaultVisibility": "ONLY_ME" }), 4),
     ] {
         let (status, problem) = change(body).await;
         assert_eq!((status, &problem["fields"]), (StatusCode::CONFLICT, &privacy));
+        assert_eq!(state().await, json!([false, "ONLY_ME", revision, 2]));
     }
-    assert_eq!(state().await, json!([false, "ONLY_ME", 2, 2]));
     // The same value again, without a revision, makes every older request outdated.
     assert_eq!(change(json!({ "searchable": false, "defaultVisibility": "ONLY_ME" })).await.0, OK);
-    assert_eq!(change(json!({ "privacyRevision": 2, "searchable": true })).await.0, StatusCode::CONFLICT);
-    assert_eq!(change(json!({ "privacyRevision": 3, "searchable": true })).await.0, OK);
-    assert_eq!(state().await, json!([true, "ONLY_ME", 4, 2]));
+    assert_eq!(change(json!({ "privacyRevision": 4, "searchable": true })).await.0, StatusCode::CONFLICT);
+    assert_eq!(change(json!({ "privacyRevision": 5, "searchable": true })).await.0, OK);
+    assert_eq!(state().await, json!([true, "ONLY_ME", 6, 2]));
 }
 
 #[sqlx::test(migrations = "./migrations")]

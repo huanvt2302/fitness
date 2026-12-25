@@ -117,16 +117,10 @@ pub fn visibility(text: &str) -> PostVisibility {
     }
 }
 
-/// The stored audiences that may be replaced by `value` without the current privacy revision.
+/// The stored audiences that may be replaced by `value` without the current privacy revision: itself and wider ones.
 #[must_use]
 pub fn not_widened_by(value: PostVisibility) -> Vec<&'static str> {
     PostVisibility::ALL.into_iter().filter(|now| !value.is_wider_than(*now)).map(visibility_text).collect()
-}
-
-/// The stored audiences that `value` makes narrower.
-#[must_use]
-pub fn wider_than(value: PostVisibility) -> Vec<&'static str> {
-    PostVisibility::ALL.into_iter().filter(|now| now.is_wider_than(value)).map(visibility_text).collect()
 }
 
 #[must_use]

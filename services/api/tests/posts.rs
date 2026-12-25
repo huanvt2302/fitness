@@ -1052,7 +1052,6 @@ async fn words_and_audience_are_protected_separately(db: PgPool) {
     refused(json!({ words: 1, "caption": "x", privacy: 2, "visibility": "FRIENDS" }), &[words]).await;
     refused(json!({ words: 2, "caption": "x", privacy: 1, "visibility": "FRIENDS" }), &[privacy]).await;
     refused(json!({ words: 1, "caption": "x", "visibility": "FRIENDS" }), &[words, privacy]).await;
-    refused(json!({ words: 1, "caption": "x", "visibility": "ONLY_ME" }), &[words]).await;
     refused(json!({ "caption": "x" }), &[words]).await;
     // A request about nothing changes nothing.
     assert_eq!(change(json!({})).await, (OK, now.clone()));
@@ -1090,9 +1089,11 @@ async fn a_refusal_still_saves_what_makes_something_narrower(db: PgPool) {
     expected["visibility"] = "CLOSE_FRIENDS".into();
     expected[privacy] = 2.into();
     assert_eq!(refused(&path, body.clone(), &[words]).await, expected);
-    // The same once more changes nothing, and an older wider choice is refused from then on.
+    // The same once more keeps the value, but it is a choice too: a wider one that was made before it, on the
+    // state of now, is refused from then on.
+    expected[privacy] = 3.into();
     assert_eq!(refused(&path, body, &[words]).await, expected);
-    assert_eq!(refused(&path, json!({ privacy: 1, "visibility": "FRIENDS" }), &[privacy]).await, expected);
+    assert_eq!(refused(&path, json!({ privacy: 2, "visibility": "FRIENDS" }), &[privacy]).await, expected);
 
     let sql = "UPDATE profiles SET default_visibility = 'CLOSE_FRIENDS', searchable = true";
     let mut expected = call(&app, author, "GET", "/me", None).await.1;
@@ -1112,6 +1113,14 @@ async fn a_refusal_still_saves_what_makes_something_narrower(db: PgPool) {
             false,
             "CLOSE_FRIENDS",
         ),
+        // The value that is stored already is a choice too.
+        (
+            json!({ words: 7, "bio": "x", "defaultVisibility": "CLOSE_FRIENDS" }),
+            vec![words],
+            true,
+            "CLOSE_FRIENDS",
+        ),
+        (json!({ words: 7, "bio": "x", "searchable": true }), vec![words], true, "CLOSE_FRIENDS"),
     ] {
         sqlx::raw_sql(sql).execute(&db).await.unwrap();
         expected[privacy] = (expected[privacy].as_i64().unwrap() + 1).into();

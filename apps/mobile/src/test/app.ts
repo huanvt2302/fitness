@@ -92,8 +92,8 @@ type Revisions = { wordsRevision: number | null; privacyRevision: number | null 
 
 /**
  * Something that several phones change, as Rust and the server handle it: words need their current revision, and an
- * audience only to become wider. A refused request succeeds when everything is as asked already, and what it asks to
- * make narrower is always saved.
+ * audience only to become wider. A refused request succeeds when everything is as asked already, and an audience in it
+ * that is not wider always counts.
  */
 export class Shared<T extends Revisions> {
   constructor(public now: T) {}
@@ -117,8 +117,8 @@ export class Shared<T extends Revisions> {
       if (privacy.length) this.privacy(privacy);
       return this.now;
     }
-    const narrower = privacy.filter(([key, value]) => width(value) < width(now[key]));
-    if (narrower.length) this.privacy(narrower);
+    const kept = privacy.filter(([key, value]) => width(value) <= width(now[key]));
+    if (kept.length) this.privacy(kept);
     const current = this.now as Record<string, unknown>;
     if (asked.every(([key, value]) => String(current[key]) === String(value))) return this.now;
     return fail('CONFLICT', ...refused);

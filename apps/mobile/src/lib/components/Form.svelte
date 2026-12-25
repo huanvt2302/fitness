@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { tick, type Snippet } from 'svelte';
+  import { setContext, tick, type Snippet } from 'svelte';
 
   import type { Action } from '../action.svelte';
   import ErrorBox from './ErrorBox.svelte';
@@ -14,6 +14,8 @@
   };
   let { action, shown = [], errorText, onsubmit, children }: Props = $props();
   let form = $state<HTMLFormElement>();
+  /** What is typed while the form is being saved would be lost when it closes. */
+  setContext('form-busy', () => action.busy);
 
   /** TalkBack continues at the first wrong field, or at the message when no field is wrong. */
   $effect(() => {

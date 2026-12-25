@@ -775,3 +775,31 @@ test('a quick correction to only me counts, whatever became of the wider choice 
   await waitFor(() => expect(page().getByRole('radio', { name: 'Only me' })).toBeChecked());
   expect(page().queryByRole('alert')).toBeNull();
 });
+
+test('settings that are opened again show no old value while a choice is still being saved', async () => {
+  const slow = later<MyProfile>();
+  const app = await openSettings({ profile_update: () => slow.answer });
+  await fireEvent.click(page().getByRole('radio', { name: 'Friends' }));
+  goBack();
+  await title('Profile');
+  await tap('Settings');
+  await title('Settings');
+  expect(await page().findByRole('radio', { name: 'Only me' })).not.toBeChecked();
+  const saved: MyProfile = { ...profile, defaultVisibility: 'FRIENDS', privacyRevision: 2 };
+  app.replace({ profile_me: () => own(saved) });
+  slow.arrive(saved);
+  await waitFor(() => expect(page().getByRole('radio', { name: 'Friends' })).toBeChecked());
+});
+
+test('nothing can be typed while the words are being saved', async () => {
+  const slow = later<MyProfile>();
+  await open('SIGNED_IN', { profile_update: () => slow.answer });
+  await tab('Profile');
+  await tap('Edit profile');
+  const bio = await page().findByLabelText('About you (optional)');
+  await type('About you (optional)', 'Runner');
+  await tap('Save');
+  await waitFor(() => expect(bio).toHaveAttribute('readonly'));
+  slow.arrive({ ...profile, bio: 'Runner' });
+  await title('Profile');
+});

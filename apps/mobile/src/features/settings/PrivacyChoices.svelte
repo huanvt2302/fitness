@@ -24,7 +24,8 @@
   /** The privacy revision that the choices were made on. */
   let seen = 0;
   /** Choices whose saving has not ended. */
-  let open = 0;
+  let open = $state(0);
+  const unsure = $derived(me.unsure || me.isChoosing(open));
 
   async function send() {
     const { privacyRevision } = await me.update({ ...wanted, privacyRevision: seen });
@@ -51,7 +52,7 @@
 </script>
 
 <ErrorBox error={saving.error} />
-{#if me.unsure}
+{#if unsure}
   <div class="flex flex-col gap-3 rounded-2xl border border-control p-4">
     <p role="status">{t('settings.unsure')}</p>
     <Button busy={loading || saving.busy} onclick={readAgain}>{t('app.retry')}</Button>
@@ -62,7 +63,7 @@
 <Switch
   label={t('settings.searchable')}
   hint={t('settings.searchable.hint')}
-  on={me.unsure ? undefined : profile.searchable}
+  on={unsure ? undefined : profile.searchable}
   busy={wanted.searchable !== undefined}
   onchange={(searchable) => void save({ searchable })}
 />
@@ -70,7 +71,7 @@
   label={t('settings.audience')}
   hint={t('settings.audience.hint')}
   bind:value={
-    () => wanted.defaultVisibility ?? (me.unsure ? undefined : profile.defaultVisibility),
+    () => wanted.defaultVisibility ?? (unsure ? undefined : profile.defaultVisibility),
     (defaultVisibility = 'ONLY_ME') => (wanted = { ...wanted, defaultVisibility })
   }
   onchange={(defaultVisibility) => void save({ defaultVisibility })}

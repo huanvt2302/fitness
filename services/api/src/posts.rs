@@ -28,7 +28,7 @@ use crate::{
     limits::Limit,
     shared::{
         CARD, Cursor, MAX_PAGE_SIZE, Member, PAGE_SIZE, Path, card, is_visible, not_widened_by, visibility,
-        visibility_text, wider_than,
+        visibility_text,
     },
 };
 
@@ -297,8 +297,8 @@ async fn store(db: &PgPool, author: Uuid, media: Uuid, body: &CreatePostBody) ->
 
 /// One statement checks both parts and saves the whole change or refuses it. Every accepted audience raises the privacy
 /// revision, also without a change of value, so that every older wider choice on its way is refused from then on.
-/// A refusal still saves an audience that is narrower than the stored one, because the app can stop before it sends
-/// that alone.
+/// A refusal still saves an audience that is not wider than the stored one, because the app can stop before it sends
+/// that alone. The same audience counts too, as a choice that no older wider one may replace.
 async fn update(
     State(app): State<App>,
     Member(viewer): Member,
@@ -340,7 +340,7 @@ async fn update(
         )
         .bind(id)
         .bind(visibility_text(to))
-        .bind(wider_than(to))
+        .bind(not_widened_by(to))
         .execute(&mut *tx)
         .await?;
     }

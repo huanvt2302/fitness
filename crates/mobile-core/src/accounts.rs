@@ -42,7 +42,11 @@ pub struct Account {
     pub(crate) published: StdMutex<HashMap<Uuid, PendingPost>>,
     /// One's own posts that were seen since the account was opened.
     pub(crate) own_posts: StdMutex<HashSet<Uuid>>,
-    /// The paths of the privacy choices whose request is running.
+    /// The highest privacy and words revisions that the server has answered for something of one's own, by path.
+    pub(crate) revisions: StdMutex<HashMap<String, (i32, i32)>>,
+    /// Held while the copy of the profile is compared and replaced.
+    pub(crate) keeping: Mutex<()>,
+    /// The paths of the privacy choices whose request is running or waits here.
     pub(crate) choices: StdMutex<Vec<String>>,
     /// Counts the choices that have noted their revision.
     pub(crate) noted: AtomicU64,
@@ -86,6 +90,8 @@ impl Account {
             failures: StdMutex::default(),
             published: StdMutex::default(),
             own_posts: StdMutex::default(),
+            revisions: StdMutex::default(),
+            keeping: Mutex::default(),
             choices: StdMutex::default(),
             noted: AtomicU64::default(),
             settling: Mutex::new(()),
