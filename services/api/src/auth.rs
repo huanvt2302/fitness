@@ -32,6 +32,12 @@ struct Claims {
 }
 
 impl Verifier {
+    /// Refuses every token. Used until a sign-in service is configured.
+    #[must_use]
+    pub fn refuse_all() -> Self {
+        Self::fixed("", JwkSet { keys: Vec::new() })
+    }
+
     /// With fixed keys, for tests.
     #[must_use]
     pub fn fixed(issuer: &str, keys: JwkSet) -> Self {

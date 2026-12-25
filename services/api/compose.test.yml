@@ -2,10 +2,10 @@
 name: fitness-test
 services:
   postgres:
-    image: postgres:18.7-bookworm
+    image: postgres:17-alpine
     environment: { POSTGRES_USER: test, POSTGRES_PASSWORD: test, POSTGRES_DB: test }
     ports: ["127.0.0.1:55732:5432"]
-    tmpfs: [/var/lib/postgresql]
+    tmpfs: [/var/lib/postgresql/data]
     healthcheck: { test: ["CMD", "pg_isready", "-U", "test", "-h", "127.0.0.1"], interval: 1s, retries: 30 }
   storage:
     image: bitnamilegacy/minio:2025.4.22

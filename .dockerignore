@@ -1,0 +1,13 @@
+**
+!Cargo.toml
+!Cargo.lock
+!rust-toolchain.toml
+!crates
+!services
+!plugins
+!apps/mobile/src-tauri
+**/target
+**/build
+**/gen
+**/node_modules
+**/.env*

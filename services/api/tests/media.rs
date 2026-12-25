@@ -60,7 +60,7 @@ fn app(db: &PgPool) -> Router {
     let jwks = json!({ "keys": [{ "kty": "EC", "crv": "P-256", "kid": "test", "alg": "ES256",
         "x": part(public.x().unwrap()), "y": part(public.y().unwrap()) }] });
     let verifier = Verifier::fixed(ISSUER, serde_json::from_value(jwks).unwrap());
-    router(App { db: db.clone(), store: store(), verifier: Arc::new(verifier) })
+    router(App { db: db.clone(), store: Some(store()), verifier: Arc::new(verifier) })
 }
 
 async fn send(
@@ -401,4 +401,13 @@ async fn health_and_unknown_paths(db: PgPool) {
     assert_eq!(send(&app, "GET", "/health", None, None).await.0, StatusCode::OK);
     let (status, problem) = send(&app, "GET", "/nothing", None, None).await;
     assert_eq!((status, &problem["status"]), (StatusCode::NOT_FOUND, &json!(404)));
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn without_sign_in_and_storage_nothing_private_is_reachable(db: PgPool) {
+    let author = person(&db, "author").await;
+    let path = format!("/api/v1/posts/{}/media/{}", Uuid::new_v4(), Uuid::new_v4());
+    let closed = router(App { db: db.clone(), store: None, verifier: Arc::new(Verifier::refuse_all()) });
+    assert_eq!(send(&closed, "GET", "/health", None, None).await.0, StatusCode::OK);
+    assert_eq!(send(&closed, "GET", &path, Some(&token(author)), None).await.0, StatusCode::UNAUTHORIZED);
 }

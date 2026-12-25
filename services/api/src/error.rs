@@ -22,6 +22,8 @@ pub enum ApiError {
     Malformed,
     #[error("invalid {0}: {1}")]
     Invalid(&'static str, &'static str),
+    #[error("not configured")]
+    Unavailable,
     #[error("database: {0}")]
     Database(#[from] sqlx::Error),
     #[error("storage: {0}")]
@@ -43,6 +45,7 @@ impl IntoResponse for ApiError {
             Self::TooLarge => (StatusCode::PAYLOAD_TOO_LARGE, ErrorCode::Validation),
             Self::Malformed => (StatusCode::BAD_REQUEST, ErrorCode::Validation),
             Self::Invalid(..) => (StatusCode::UNPROCESSABLE_ENTITY, ErrorCode::Validation),
+            Self::Unavailable => (StatusCode::SERVICE_UNAVAILABLE, ErrorCode::CapabilityUnavailable),
             Self::Database(_) | Self::Storage(_) => {
                 tracing::error!(error = %self, "request failed");
                 (StatusCode::INTERNAL_SERVER_ERROR, ErrorCode::Internal)

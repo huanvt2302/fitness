@@ -21,7 +21,7 @@ pub static MIGRATOR: sqlx::migrate::Migrator = sqlx::migrate!("./migrations");
 #[derive(Clone)]
 pub struct App {
     pub db: PgPool,
-    pub store: store::Store,
+    pub store: Option<store::Store>,
     pub verifier: Arc<auth::Verifier>,
 }
 

@@ -24,16 +24,37 @@ async fn main() -> Result<(), Box<dyn Error>> {
         return Ok(());
     }
 
+    if std::env::args().nth(1).as_deref() == Some("check") {
+        // Used by the container's health check, which has no other HTTP client.
+        let url = format!("http://127.0.0.1:{}/health", bind_port());
+        reqwest::get(url).await?.error_for_status()?;
+        return Ok(());
+    }
+
     let config = Config::from_env()?;
+    let verifier = if let Some(auth) = &config.auth {
+        Verifier::load(&auth.issuer, &auth.jwks_url).await?
+    } else {
+        tracing::warn!("no sign-in service is configured: every private request is refused");
+        Verifier::refuse_all()
+    };
+    if config.storage.is_none() {
+        tracing::warn!("no photo storage is configured: photo requests answer 503");
+    }
     let app = App {
         db: PgPoolOptions::new().max_connections(10).connect(&config.database_url).await?,
-        store: Store::new(&config.storage)?,
-        verifier: Arc::new(Verifier::load(&config.auth_issuer, &config.auth_jwks_url).await?),
+        store: config.storage.as_ref().map(Store::new).transpose()?,
+        verifier: Arc::new(verifier),
     };
     let listener = tokio::net::TcpListener::bind(&config.bind).await?;
     tracing::info!(address = %listener.local_addr()?, "ready");
     axum::serve(listener, router(app)).with_graceful_shutdown(stop()).await?;
     Ok(())
+}
+
+fn bind_port() -> String {
+    let bind = std::env::var("BIND").unwrap_or_default();
+    bind.rsplit(':').next().filter(|port| !port.is_empty()).unwrap_or("8080").to_owned()
 }
 
 async fn stop() {

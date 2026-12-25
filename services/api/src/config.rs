@@ -10,9 +10,15 @@ pub struct ConfigError(pub &'static str);
 pub struct Config {
     pub bind: String,
     pub database_url: String,
-    pub auth_issuer: String,
-    pub auth_jwks_url: String,
-    pub storage: StorageConfig,
+    /// Without it, every request that needs a signed-in person is refused.
+    pub auth: Option<AuthConfig>,
+    /// Without it, photo requests answer 503.
+    pub storage: Option<StorageConfig>,
+}
+
+pub struct AuthConfig {
+    pub issuer: String,
+    pub jwks_url: String,
 }
 
 #[derive(Clone)]
@@ -29,17 +35,30 @@ impl Config {
         Ok(Self {
             bind: env::var("BIND").unwrap_or_else(|_| "127.0.0.1:8080".to_owned()),
             database_url: required("DATABASE_URL")?,
-            auth_issuer: required("AUTH_ISSUER")?,
-            auth_jwks_url: required("AUTH_JWKS_URL")?,
-            storage: StorageConfig {
-                endpoint: required("S3_ENDPOINT")?,
-                region: required("S3_REGION")?,
-                bucket: required("S3_BUCKET")?,
-                access_key: required("S3_ACCESS_KEY")?,
-                secret_key: required("S3_SECRET_KEY")?,
+            auth: if any_set(&["AUTH_ISSUER", "AUTH_JWKS_URL"]) {
+                Some(AuthConfig { issuer: required("AUTH_ISSUER")?, jwks_url: required("AUTH_JWKS_URL")? })
+            } else {
+                None
+            },
+            storage: if any_set(&["S3_ENDPOINT", "S3_REGION", "S3_BUCKET", "S3_ACCESS_KEY", "S3_SECRET_KEY"])
+            {
+                Some(StorageConfig {
+                    endpoint: required("S3_ENDPOINT")?,
+                    region: required("S3_REGION")?,
+                    bucket: required("S3_BUCKET")?,
+                    access_key: required("S3_ACCESS_KEY")?,
+                    secret_key: required("S3_SECRET_KEY")?,
+                })
+            } else {
+                None
             },
         })
     }
+}
+
+/// A partly filled group is a mistake and stops the start.
+fn any_set(names: &[&str]) -> bool {
+    names.iter().any(|name| env::var(name).is_ok_and(|v| !v.is_empty()))
 }
 
 pub fn required(name: &'static str) -> Result<String, ConfigError> {
