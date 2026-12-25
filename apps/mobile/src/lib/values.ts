@@ -1,5 +1,5 @@
 import { formatNumber, isMessageKey, plural, t } from './i18n';
-import { CommandError, type Exercise, type GymSet } from './ipc';
+import { CommandError, type ActivityRecord, type Exercise, type GymSet } from './ipc';
 
 /** An input that cannot be sent, reported like the errors that Rust finds. */
 export const wrong = (field: string, reason: string) =>
@@ -41,6 +41,13 @@ export const kilometres = (m: number | null): string =>
   m === null ? t('activity.missing') : `${formatNumber(m / 1000, 2)} km`;
 export const kilograms = (g: number): string => `${formatNumber(g / 1000, 3)} kg`;
 export const pace = (secondsPerKm: number): string => `${clock(secondsPerKm * 1000)} /km`;
+
+export const recordText = ({ kind, value }: Pick<ActivityRecord, 'kind' | 'value'>): string =>
+  kind === 'LONGEST_RUN'
+    ? kilometres(value)
+    : kind === 'FASTEST_RUN'
+      ? pace(Math.round(value))
+      : clock(value);
 
 /** Built-in exercises have a key as their name. */
 export function exerciseName({ name, isCustom }: Exercise): string {

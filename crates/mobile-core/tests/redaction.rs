@@ -7,15 +7,16 @@ use std::{
 };
 
 use common::{
-    Phone, eventually,
+    HOME, Phone, at, eventually,
     fake::Fault,
     transfer::{export, open, sql},
 };
 use fitness_contracts::{
-    CreateCommentRequest, CreateProfileRequest, InviteCodeRequest, IpcError, PublishRequest, SearchRequest,
+    CreateCommentRequest, CreateProfileRequest, InviteCodeRequest, IpcError, PublishRequest, RecapRequest,
+    SearchRequest,
 };
 use fitness_domain::fitness::recorder::Sample;
-use fitness_mobile_core::{Clock, problems, redact::Sensitive, running, runs::RunCommand};
+use fitness_mobile_core::{Clock, problems, redact::Sensitive, running, runs::RunCommand, training};
 
 #[derive(Clone, Default)]
 struct Buffer(Arc<Mutex<Vec<u8>>>);
@@ -91,6 +92,10 @@ async fn the_log_of_a_whole_visit_holds_nothing_personal() {
     let detail = running::get(&core.account().unwrap().storage, run).await.unwrap();
     assert_eq!(detail.splits.len(), 1);
     sql(&core, "UPDATE activity_sessions SET title = 'secret title', notes = 'secret notes'").await;
+    let account = core.account().unwrap();
+    let now = at("2027-01-15T15:00", HOME);
+    training::recap_get(&account.storage, &now, RecapRequest { year: None }).await.unwrap();
+    training::training_get(&account.storage, &now).await.unwrap();
     let mut files = export(&core).await;
     let data = String::from_utf8(files["fitness/data.json"].clone()).unwrap();
     files.insert("fitness/data.json".into(), data.replace("secret title", "secret \\u0007").into_bytes());

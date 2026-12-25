@@ -74,6 +74,40 @@ pub(crate) fn sum<'a>(sessions: impl IntoIterator<Item = &'a Counted>) -> Sum {
     sum
 }
 
+/// Longest time first, then in the usual order of the types.
+pub(crate) fn types<'a>(sessions: impl Iterator<Item = &'a Counted> + Clone) -> Vec<TypeTotals> {
+    let kinds = [
+        ActivityType::Gym,
+        ActivityType::Running,
+        ActivityType::Walking,
+        ActivityType::Cycling,
+        ActivityType::Swimming,
+        ActivityType::Other,
+    ];
+    let mut types: Vec<TypeTotals> = kinds
+        .into_iter()
+        .map(|kind| (kind, sum(sessions.clone().filter(|s| s.activity_type == kind))))
+        .filter(|(_, sum)| sum.workouts > 0)
+        .map(|(kind, sum)| TypeTotals {
+            activity_type: kind.into(),
+            workouts: sum.workouts,
+            active_ms: sum.active_ms,
+            distance_m: sum.distance_m,
+        })
+        .collect();
+    types.sort_by_key(|total| std::cmp::Reverse(total.active_ms));
+    types
+}
+
+/// What counts, with the time in which a run was measured.
+pub(crate) const MEASURED: &str =
+    "(SELECT *, active_ms - COALESCE((SELECT no_signal_ms FROM running_sessions r
+    WHERE r.session_id = a.id), 0) AS measured_ms FROM activity_sessions a
+  WHERE status = 'COMPLETED' AND superseded_by IS NULL)";
+/// An average above 12.5 m/s was not run, as in the recorder. A shorter run says little about the pace.
+pub(crate) const HAS_PACE: &str = "activity_type = 'RUNNING' AND distance_m >= 1000 AND measured_ms > 0
+    AND distance_m <= 12.5 * measured_ms / 1000.0";
+
 pub async fn analytics_get(
     storage: &Storage,
     now: &Now,
@@ -101,27 +135,6 @@ pub async fn analytics_get(
             without_distance: sum.without_distance,
         }
     });
-    let kinds = [
-        ActivityType::Gym,
-        ActivityType::Running,
-        ActivityType::Walking,
-        ActivityType::Cycling,
-        ActivityType::Swimming,
-        ActivityType::Other,
-    ];
-    let mut types: Vec<TypeTotals> = kinds
-        .into_iter()
-        .map(|kind| (kind, sum(within(current).filter(|s| s.activity_type == kind))))
-        .filter(|(_, sum)| sum.workouts > 0)
-        .map(|(kind, sum)| TypeTotals {
-            activity_type: kind.into(),
-            workouts: sum.workouts,
-            active_ms: sum.active_ms,
-            distance_m: sum.distance_m,
-        })
-        .collect();
-    types.sort_by_key(|total| std::cmp::Reverse(total.active_ms));
-
     let days: Vec<String> = sqlx::query_scalar(
         "SELECT DISTINCT local_date FROM activity_sessions WHERE status = 'COMPLETED' AND superseded_by IS NULL",
     )
@@ -131,17 +144,20 @@ pub async fn analytics_get(
     let (weeks_in_a_row, best_weeks_in_a_row) = progress::weeks_in_a_row(days, today);
     Ok(Analytics {
         periods: periods.collect(),
-        types,
+        types: types(within(current)),
         weeks_in_a_row,
         best_weeks_in_a_row,
-        records: records(&mut connection).await?,
+        records: records(&mut connection, (Date::ZERO, Date::MAX)).await?,
         strength: strength(&mut connection, today).await?,
     })
 }
 
-async fn records(connection: &mut SqliteConnection) -> Result<Vec<ActivityRecord>, CoreError> {
+/// The records of the workouts between two days.
+pub(crate) async fn records(
+    connection: &mut SqliteConnection,
+    (from, to): (Date, Date),
+) -> Result<Vec<ActivityRecord>, CoreError> {
     let mut records = Vec::new();
-    // An average above 12.5 m/s was not run, as in the recorder.
     for (kind, value, condition, order) in [
         (
             ActivityRecordKind::LongestRun,
@@ -149,25 +165,19 @@ async fn records(connection: &mut SqliteConnection) -> Result<Vec<ActivityRecord
             "activity_type = 'RUNNING' AND distance_m > 0",
             "DESC",
         ),
-        (
-            ActivityRecordKind::FastestRun,
-            "measured_ms / distance_m",
-            "activity_type = 'RUNNING' AND distance_m >= 1000 AND measured_ms > 0
-             AND distance_m <= 12.5 * measured_ms / 1000.0",
-            "ASC",
-        ),
+        (ActivityRecordKind::FastestRun, "measured_ms / distance_m", HAS_PACE, "ASC"),
         (ActivityRecordKind::LongestWorkout, "active_ms * 1.0", "active_ms > 0", "DESC"),
     ] {
         let sql = format!(
-            "SELECT id, local_date, {value} AS value FROM (
-               SELECT *, active_ms - COALESCE((SELECT no_signal_ms FROM running_sessions r
-                 WHERE r.session_id = a.id), 0) AS measured_ms FROM activity_sessions a)
-             WHERE status = 'COMPLETED' AND superseded_by IS NULL AND {condition}
-             ORDER BY value {order}, started_at_ms, id LIMIT 1"
+            "SELECT id, local_date, {value} AS value FROM {MEASURED}
+             WHERE {condition} AND local_date BETWEEN ?1 AND ?2 ORDER BY value {order}, started_at_ms, id LIMIT 1"
         );
         // Only the fixed texts above are put into it.
-        let row: Option<(String, String, f64)> =
-            sqlx::query_as(sqlx::AssertSqlSafe(sql)).fetch_optional(&mut *connection).await?;
+        let row: Option<(String, String, f64)> = sqlx::query_as(sqlx::AssertSqlSafe(sql))
+            .bind(from.to_string())
+            .bind(to.to_string())
+            .fetch_optional(&mut *connection)
+            .await?;
         if let Some((session, date, value)) = row {
             records.push(ActivityRecord { kind, session_id: id(&session)?, date, value });
         }

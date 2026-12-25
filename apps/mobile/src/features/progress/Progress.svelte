@@ -2,15 +2,16 @@
   import BarChart, { type Bar } from '../../lib/components/BarChart.svelte';
   import Empty from '../../lib/components/Empty.svelte';
   import Icon from '../../lib/components/Icon.svelte';
+  import LinkRows from '../../lib/components/LinkRows.svelte';
   import Loaded from '../../lib/components/Loaded.svelte';
   import Screen from '../../lib/components/Screen.svelte';
   import Section from '../../lib/components/Section.svelte';
   import Tabs from '../../lib/components/Tabs.svelte';
   import { Source } from '../../lib/fitness.svelte';
   import { formatDay, formatNumber, plural, t } from '../../lib/i18n';
-  import { call, type ActivityRecord, type PeriodKind, type PeriodTotals } from '../../lib/ipc';
+  import { call, type PeriodKind, type PeriodTotals } from '../../lib/ipc';
   import { router, type Route } from '../../lib/router.svelte';
-  import { clock, exerciseName, kilometres, pace, setText } from '../../lib/values';
+  import { clock, exerciseName, kilometres, recordText, setText } from '../../lib/values';
 
   let period = $state<PeriodKind>('WEEK');
   /** With its period, because the one that is chosen changes before the answer arrives. */
@@ -38,8 +39,6 @@
     const value = Math.floor(activeMs / 60_000);
     return { value, text: t('plan.minutes', { count: formatNumber(value) }) };
   };
-  const recordText = ({ kind, value }: ActivityRecord) =>
-    kind === 'LONGEST_RUN' ? kilometres(value) : kind === 'FASTEST_RUN' ? pace(value) : clock(value);
 </script>
 
 {#snippet row(title: string, text: string, route: Route)}
@@ -131,4 +130,10 @@
       {/if}
     {/snippet}
   </Loaded>
+  <LinkRows
+    rows={[
+      { label: t('recap.title'), icon: 'calendar', route: { name: 'recap' } },
+      { label: t('training.title'), icon: 'chart', route: { name: 'training' } },
+    ]}
+  />
 </Screen>

@@ -36,6 +36,8 @@ const COMMANDS: &[&str] = &[
     "reminder_ask_permission",
     "phone_page_open",
     "analytics_get",
+    "recap_get",
+    "training_get",
     "goal_list",
     "goal_save",
     "goal_end",

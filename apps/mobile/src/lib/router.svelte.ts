@@ -32,7 +32,16 @@ export type PlanStart = { date?: string; time?: string; title?: string; remind?:
 export type FitnessRoute =
   | {
       name:
-        'session' | 'activities' | 'timer-start' | 'routines' | 'plan' | 'reminders' | 'progress' | 'goals';
+        | 'session'
+        | 'activities'
+        | 'timer-start'
+        | 'routines'
+        | 'plan'
+        | 'reminders'
+        | 'progress'
+        | 'goals'
+        | 'recap'
+        | 'training';
     }
   | { name: 'run'; occurrence?: OccurrenceRef }
   | { name: 'runs' | 'run-battery' | 'health' | 'data' | 'data-export' | 'data-import' | 'problems' }

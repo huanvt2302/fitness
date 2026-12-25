@@ -10,5 +10,6 @@ pub mod progress;
 pub mod schedule;
 pub mod social;
 pub mod stopwatch;
+pub mod training;
 
 pub use activity::{Activity, ActivityType, DataSource, NewActivity, ValidationError};

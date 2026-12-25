@@ -71,6 +71,8 @@ pub fn run() {
             fitness_commands::reminder_ask_permission,
             fitness_commands::phone_page_open,
             fitness_commands::analytics_get,
+            fitness_commands::recap_get,
+            fitness_commands::training_get,
             fitness_commands::goal_list,
             fitness_commands::goal_save,
             fitness_commands::goal_end,

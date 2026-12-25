@@ -242,6 +242,8 @@ export async function open(state: SessionState, handlers: Handlers = {}) {
       records: [],
       strength: [],
     }),
+    recap_get: () => ({ years: [], recap: null }),
+    training_get: () => ({ muscles: [], gymWeeks: [], runWeeks: [], bestRuns: [] }),
     goal_list: () => ({ today: today(), goals: [], habits: [] }),
     exercise_list: () => [],
     routine_list: () => [],

@@ -44,6 +44,8 @@
     "allow-reminder-ask-permission",
     "allow-phone-page-open",
     "allow-analytics-get",
+    "allow-recap-get",
+    "allow-training-get",
     "allow-goal-list",
     "allow-goal-save",
     "allow-goal-end",

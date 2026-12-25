@@ -14,6 +14,7 @@ import { posts } from './posts';
 import { progress } from './progress';
 import { run } from './run';
 import { settings } from './settings';
+import { training } from './training';
 
 export const parts = {
   common,
@@ -31,6 +32,7 @@ export const parts = {
   data,
   groups,
   journey,
+  training,
 };
 
 const en = {
@@ -49,6 +51,7 @@ const en = {
   ...data.en,
   ...groups.en,
   ...journey.en,
+  ...training.en,
 };
 
 export type MessageKey = keyof typeof en;
@@ -69,6 +72,7 @@ const vi: Record<MessageKey, string> = {
   ...data.vi,
   ...groups.vi,
   ...journey.vi,
+  ...training.vi,
 };
 
 export const messages = { en, vi };
@@ -102,7 +106,8 @@ type Counted =
   | 'gym.set.reps'
   | 'groups.waiting'
   | 'challenge.imported'
-  | 'challenge.noDistance';
+  | 'challenge.noDistance'
+  | 'training.runs';
 
 export function plural(key: Counted, count: number): string {
   const form = new Intl.PluralRules(locale).select(count) === 'one' ? 'one' : 'other';

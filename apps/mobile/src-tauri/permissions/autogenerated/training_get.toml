@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-training-get"
+description = "Enables the training_get command without any pre-configured scope."
+commands.allow = ["training_get"]
+
+[[permission]]
+identifier = "deny-training-get"
+description = "Denies the training_get command without any pre-configured scope."
+commands.deny = ["training_get"]

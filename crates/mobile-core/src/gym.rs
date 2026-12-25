@@ -24,9 +24,9 @@ const HISTORY: usize = 20;
 
 // Exercises
 
-type ExerciseRow = (String, String, String, bool);
+pub(crate) type ExerciseRow = (String, String, String, bool);
 
-fn exercise((key, name, group, is_custom): ExerciseRow) -> Result<Exercise, CoreError> {
+pub(crate) fn exercise((key, name, group, is_custom): ExerciseRow) -> Result<Exercise, CoreError> {
     Ok(Exercise { id: id(&key)?, name, muscle_group: read_choice(group)?, is_custom })
 }
 

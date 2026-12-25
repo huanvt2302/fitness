@@ -13,6 +13,7 @@ Meaning: **PASS** was run and seen to work. **PARTLY** names what is missing. **
 | Phase 4, 2026-12-26 | 428 passed | 269 passed | Build passed; `RecordingTest` 4 passed |
 | Phase 5, 2026-12-26 | 458 passed | 368 passed | Build and lint passed; all plugin tests 71 passed, 1 skipped (as in Phase 3) |
 | Phase 6, 2026-12-26 | 512 passed | 438 passed | Build and lint passed; all plugin tests 75 passed, 1 skipped (as in Phase 3) |
+| Phase 7, 2026-12-26 | 519 passed | 450 passed | Build and lint passed. No Kotlin changed, so the plugin tests were not repeated |
 
 Each run also includes formatting, Clippy without warnings, the check that the domain has no outside effects, `cargo deny`, ESLint, the type check, the interface build and `pnpm audit`.
 
@@ -22,7 +23,7 @@ Each run also includes formatting, Clippy without warnings, the check that the d
 |---|---|
 | Plan a gym workout, get the reminder, record it, see it in progress, in airplane mode | PASS on the emulator. The reminder came 2 to 3 minutes late, which is expected of inexact alarms |
 | "Skip" and "Done" on the reminder | PARTLY: tested by automated tests, not tapped in the app |
-| A weekly goal counts the workouts | PARTLY: automated tests only |
+| A weekly goal counts the workouts | PASS: "5 of 6 workouts", then "Reached" after another workout |
 | 320 dp, text at 200%, TalkBack, both themes, on every screen | See Phase 5 |
 
 ## Phase 3: Health Connect and watches (012)
@@ -89,3 +90,17 @@ One person used the app; the others were invented accounts that called the local
 | Sign-in protocol against the real sign-in service | PASS, local service |
 
 Release build with these screens: 30.2 MB for all processors, and an App Bundle for Google Play of about 23 MB, both signed with a test key.
+
+## Phase 7: year recap and training details (020)
+
+| Scenario | Result |
+|---|---|
+| Both screens with the records of the earlier trials, in airplane mode | PASS. One difference was found and corrected: the fastest pace was cut to whole seconds here and rounded elsewhere |
+| Years, months, New Year, a copy that counts once, missing distances, sets without a weight, a year that disappears | PASS in automated tests |
+| 500 invented workouts over three years against a second calculation (SC-001) | PASS |
+| 5,000 workouts, 50,000 sets, 20,000 kilometres (SC-002, limit 1 s) | PASS on the emulator, with a slower debug build: recap 67 ms from tap to text, training details 200 ms |
+| Text at 200% on a screen 320 dp wide, English in light and Vietnamese in dark | PASS |
+| TalkBack (SC-003) | NOT RUN: needs a person. Names, roles and tables are tested automatically |
+| The log holds nothing of both screens | PASS |
+
+One difference from the design: running pace by week is a list ("2 runs · 15 km · 5:40 /km") and not a table with four columns, which does not fit on a small screen with large text.

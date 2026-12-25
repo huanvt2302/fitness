@@ -23,6 +23,8 @@
   import BatteryHelp from './run/BatteryHelp.svelte';
   import Runs from './run/Runs.svelte';
   import RunScreen from './run/RunScreen.svelte';
+  import Recap from './training/Recap.svelte';
+  import Training from './training/Training.svelte';
 
   let { route }: { route: FitnessRoute } = $props();
 </script>
@@ -42,6 +44,8 @@
 {:else if route.name === 'reminders'}<Reminders />
 {:else if route.name === 'progress'}<Progress />
 {:else if route.name === 'goals'}<Goals />
+{:else if route.name === 'recap'}<Recap />
+{:else if route.name === 'training'}<Training />
 {:else if route.name === 'run'}<RunScreen occurrence={route.occurrence} />
 {:else if route.name === 'runs'}<Runs />
 {:else if route.name === 'run-battery'}<BatteryHelp />

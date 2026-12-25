@@ -33,6 +33,7 @@ mod settings;
 mod social;
 pub mod storage;
 mod text;
+pub mod training;
 mod uploads;
 pub mod widget;
 pub mod workouts;

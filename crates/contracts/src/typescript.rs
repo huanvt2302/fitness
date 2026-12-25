@@ -225,6 +225,17 @@ pub fn bindings() -> String {
         WidgetStatus,
         JourneyMonth,
         Journey,
+        RecapRequest,
+        RecapMonth,
+        ExerciseSets,
+        RecapGym,
+        YearRecap,
+        Recap,
+        MuscleSets,
+        GymWeek,
+        RunWeek,
+        BestRun,
+        Training,
     );
     out.push_str("\nexport type Commands = {\n");
     commands!(
@@ -357,6 +368,8 @@ pub fn bindings() -> String {
         "notification_list": PageRequest => Page<SocialNotification>,
         "notification_unread": () => UnreadCount,
         "notification_seen": NotificationsSeenRequest => (),
+        "recap_get": RecapRequest => Recap,
+        "training_get": () => Training,
         "journey_get": JourneyRequest => Journey,
         "journey_read_photos": () => (),
         "widget_status": () => WidgetStatus,

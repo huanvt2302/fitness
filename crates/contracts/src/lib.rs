@@ -37,6 +37,7 @@ pub mod groups;
 pub mod rest;
 pub mod running;
 pub mod social;
+pub mod training;
 pub mod typescript;
 
 pub use data::*;
@@ -44,6 +45,7 @@ pub use fitness::*;
 pub use groups::*;
 pub use running::*;
 pub use social::*;
+pub use training::*;
 
 use fitness_domain::{ActivityType, DataSource, ValidationError};
 use serde::{Deserialize, Serialize};

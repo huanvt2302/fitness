@@ -2,7 +2,7 @@
 
 use fitness_contracts::*;
 use fitness_mobile_core::{
-    MobileCore, activities, goals, gym, plans, progress, reminders,
+    MobileCore, activities, goals, gym, plans, progress, reminders, training,
     workouts::{self, session_current as open_session},
 };
 use tauri::{AppHandle, State};
@@ -63,6 +63,8 @@ forward! {
     occurrence_change => plans(request: OccurrenceChangeRequest) -> (), then set_reminders;
 
     analytics_get => progress(request: AnalyticsRequest) -> Analytics;
+    recap_get => training(request: RecapRequest) -> Recap;
+    training_get => training() -> Training;
     goal_list => goals() -> Goals;
     goal_save => goals(request: GoalSaveRequest) -> Goals, then refresh_widget;
     goal_end => goals(request: GoalRequest) -> Goals, then refresh_widget;

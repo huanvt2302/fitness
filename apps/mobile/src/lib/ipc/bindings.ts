@@ -467,6 +467,17 @@ export type Journey = { months: Array<JourneyMonth>, nextBefore: string | null,
  * When the list of photos was last read from the server. `null` when never.
  */
 photosReadAtMs: number | null, };
+export type RecapRequest = { year: number | null, };
+export type RecapMonth = { month: number, workouts: number, activeMs: number, };
+export type ExerciseSets = { exercise: Exercise, sets: number, };
+export type RecapGym = { sets: number, setsWithoutWeight: number, liftedG: number | null, exercises: Array<ExerciseSets>, };
+export type YearRecap = { year: number, soFar: boolean, workouts: number, activeMs: number, activeDays: number, bestWeeksInARow: number, months: Array<RecapMonth>, busiestMonth: number | null, types: Array<TypeTotals>, withoutDistance: number, records: Array<ActivityRecord>, gym: RecapGym | null, };
+export type Recap = { years: Array<number>, recap: YearRecap | null, };
+export type MuscleSets = { muscleGroup: MuscleGroup, sets: number, };
+export type GymWeek = { weekStart: string, sets: number, setsWithoutWeight: number, liftedG: number | null, };
+export type RunWeek = { weekStart: string, runs: number, distanceM: number, paceSPerKm: number, };
+export type BestRun = { kilometres: number, activeMs: number, sessionId: string, date: string, };
+export type Training = { muscles: Array<MuscleSets>, gymWeeks: Array<GymWeek>, runWeeks: Array<RunWeek>, bestRuns: Array<BestRun>, };
 
 export type Commands = {
   app_status: { request: null; response: AppStatus };
@@ -597,6 +608,8 @@ export type Commands = {
   notification_list: { request: PageRequest; response: Page<SocialNotification> };
   notification_unread: { request: null; response: UnreadCount };
   notification_seen: { request: NotificationsSeenRequest; response: null };
+  recap_get: { request: RecapRequest; response: Recap };
+  training_get: { request: null; response: Training };
   journey_get: { request: JourneyRequest; response: Journey };
   journey_read_photos: { request: null; response: null };
   widget_status: { request: null; response: WidgetStatus };
