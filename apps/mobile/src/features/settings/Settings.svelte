@@ -45,6 +45,7 @@
       <li>{t('settings.limits.2')}</li>
       <li>{t('settings.limits.3')}</li>
     </ul>
+    <p>{t('settings.limits.offline')}</p>
   </Section>
   <Section title={t('settings.appearance')}><Appearance /></Section>
   <Section title={t('settings.account')}>

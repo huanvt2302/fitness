@@ -6,17 +6,18 @@
 //! the answer to a request to delete that account is unknown.
 
 use std::{
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     path::{Path, PathBuf},
     sync::{Arc, Mutex as StdMutex},
 };
 
 use fitness_contracts::PendingPost;
 use serde::{Deserialize, Serialize};
+use sqlx::SqliteConnection;
 use tokio::sync::{Mutex, watch};
 use uuid::Uuid;
 
-use crate::{Clock, CoreError, MobileCore, Storage, core::View, files, runs::RunService};
+use crate::{Clock, CoreError, MobileCore, Storage, copies, core::View, files, runs::RunService};
 
 const ACTIVE: &str = "active-account";
 const TASK: &str = "unfinished-task";
@@ -39,6 +40,8 @@ pub struct Account {
     pub(crate) failures: StdMutex<HashMap<Uuid, u32>>,
     /// Posts sent since the account was opened, so that a repeated tap gets the same answer.
     pub(crate) published: StdMutex<HashMap<Uuid, PendingPost>>,
+    /// One's own posts that were seen since the account was opened.
+    pub(crate) own_posts: StdMutex<HashSet<Uuid>>,
 }
 
 /// How an account is closed, and which step an interrupted task has reached.
@@ -76,8 +79,13 @@ impl Account {
             sending: Mutex::new(()),
             failures: StdMutex::default(),
             published: StdMutex::default(),
+            own_posts: StdMutex::default(),
         };
         account.prepare_posts().await?;
+        // Not a reason to keep the fitness records closed. Before a copy is shown, this happens again.
+        if let Err(error) = copies::delete_expired(&account, &**clock).await {
+            tracing::error!(%error, "could not delete old copies");
+        }
         Ok(account)
     }
 
@@ -106,10 +114,19 @@ impl Account {
             .execute(self.storage.writer())
             .await?;
         self.try_posts_now().await?;
-        let named: Vec<String> = sqlx::query_scalar("SELECT local_file FROM pending_uploads")
-            .fetch_all(self.storage.reader())
+        let mut named: Vec<String> = sqlx::query_scalar("SELECT local_file FROM pending_uploads")
+            .fetch_all(self.storage.writer())
             .await?;
-        for file in files::list(&self.folder.join("drafts"))? {
+        let drafts = self.folder.join("drafts");
+        // The picture of a settled post goes just before its row. Here the app stopped between the two.
+        let is_missing = |name: &mut String| drafts.join(name).try_exists().is_ok_and(|exists| !exists);
+        for name in named.extract_if(.., is_missing) {
+            sqlx::query("DELETE FROM pending_uploads WHERE local_file = ?1")
+                .bind(name)
+                .execute(self.storage.writer())
+                .await?;
+        }
+        for file in files::list(&drafts)? {
             if !named.iter().any(|name| file.file_name() == name.as_str()) {
                 files::remove(&file.path())?;
             }
@@ -130,7 +147,9 @@ impl Account {
     /// Deletes what others shared and, unless `keep_posts`, what the person has not sent yet.
     async fn wipe_social(&self, keep_posts: bool) -> Result<(), CoreError> {
         if keep_posts {
-            sqlx::query("DELETE FROM social_cache").execute(self.storage.writer()).await?;
+            let mut tx = self.storage.writer().begin().await?;
+            delete_copies(&mut tx).await?;
+            tx.commit().await?;
             self.delete_pictures("")?;
         } else {
             wipe_social(&self.storage, &self.folder).await?;
@@ -152,15 +171,18 @@ fn social_folder(dir: &Path, id: Uuid) -> PathBuf {
     dir.join("social").join(id.to_string())
 }
 
+async fn delete_copies(tx: &mut SqliteConnection) -> Result<(), CoreError> {
+    sqlx::query("DELETE FROM social_cache").execute(&mut *tx).await?;
+    sqlx::query("DELETE FROM saved_pictures").execute(tx).await?;
+    Ok(())
+}
+
 async fn wipe_social(storage: &Storage, folder: &Path) -> Result<(), CoreError> {
     let mut tx = storage.writer().begin().await?;
     sqlx::query("DELETE FROM pending_uploads").execute(&mut *tx).await?;
-    sqlx::query("DELETE FROM social_cache").execute(&mut *tx).await?;
+    delete_copies(&mut tx).await?;
     tx.commit().await?;
-    // Old text also has to leave the journal. Another reader can delay this until the database is closed.
-    if let Err(error) = storage.checkpoint().await {
-        tracing::warn!(%error, "the journal is emptied later");
-    }
+    storage.empty_journal().await;
     Ok(files::remove_folder(folder)?)
 }
 

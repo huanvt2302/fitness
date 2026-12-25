@@ -92,7 +92,7 @@ Production allows Google only: email sign-up is off and no other issuer is accep
 - Sign-out: refused with 409 while a run is unfinished. Revokes the session if there is a connection, and always deletes tokens, pending posts, drafts, cached pictures and social cache. Fitness data stays.
 - `api.rs`: the only HTTP client for the API. `reqwest` with `rustls-no-provider`, the `aws-lc-rs` provider and bundled roots through `tls_certs_only`, because the default verifier needs Android setup. No redirects. 10 s to connect, 30 s in all. Never logs addresses with queries, bodies or tokens. Addresses must be HTTPS except `localhost` in debug builds.
 - `social.rs`: people, posts, comments, reports. `uploads.rs`: pending posts. `pictures.rs`: saved copies (100 MB limit, oldest removed first). `settings.rs`: language and theme in a file, available before sign-in.
-- Offline: the first feed page and own profile come from `social_cache`, marked with their time.
+- Offline: the first feed page and own profile come from `social_cache`, marked with their time. Copies of others end after 7 days (C16).
 - Build settings: `FITNESS_API_URL`, `FITNESS_AUTH_URL`, `FITNESS_GOOGLE_CLIENT_ID` (the web client ID, which is public). Without them sign-in answers `CAPABILITY_UNAVAILABLE`.
 
 ## Pictures in the interface
@@ -130,9 +130,16 @@ Privacy settings state plainly that removing access cannot recall screenshots, s
 - C10. When the sender of a declined request blocks the person who declined it, the declined request stays and is marked as withdrawn. Otherwise the sender could block, unblock and ask again. Every other block deletes the friendship or request.
 - C11. The person who used an invite code may enter it again until it expires, because the first answer can be lost. This only shows the profile again, and only while the two are friends.
 - C12. The deletion log also holds removed comments, whether their writer, the post's author or the operator removed them.
-- C13. When the answer to an account deletion is unknown, the phone answers `OFFLINE` with field `account`/`maybeDeleted`.
+- C13. When the answer to an account deletion is unknown, the phone answers `OFFLINE` with field `account`/`maybeDeleted`. For "delete content" the field is `content`/`maybeDeleted`: after a lost answer, a 5xx or an answer that cannot be read. Posts that wait stay held until the person decides. A 429, a refusal or a request that never left deletes nothing and releases them.
 - C14. A picture that needs more than 25 seconds gives 503 at the app-only address. The download goes on, and asking again shows the picture.
 - C15. If Android cannot start the recording service when a run is recovered or resumed, the run is paused and the error is returned.
+- C16. Copies of other people's content (posts on the saved feed page, saved post and profile pictures) are deleted 7 days after the server last confirmed access. One's own are exempt.
+  - Only a successful answer confirms: for a picture its link, for the page the first feed page. Looking at a copy offline, a server error or a change to one post does not.
+  - Age is a counter in the local database that never goes back. Between two readings it grows by the longer of what the wall clock and the running time of the phone show. If the wall clock went back by more than 5 minutes, the time in between is unknown and all copies of others end.
+  - Expired copies are deleted, not hidden: when the records are opened, about once an hour while the app process runs and the phone is awake, and before any copy is shown without the server. If the check fails, nothing is shown.
+  - A picture whose confirmation or owner is not known counts as another person's. Pictures saved by an earlier version of the app are therefore deleted once.
+  - A saved page that held only posts of others is deleted as a whole, so the feed answers `OFFLINE` and not an empty page.
+- C17. A sent or cancelled post and its picture leave the phone together: the picture is deleted just before its row is committed. After a stop in between, the next start deletes a row without a picture, or a picture without a row (R27). A post that was stopped during its transfer and released again is sent, not dropped.
 
 ## Rules settled by the specification review
 

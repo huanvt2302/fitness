@@ -62,7 +62,7 @@ test('an interrupted run offers three choices, and asks before it is discarded',
 });
 
 test('health data is imported only after permission', async () => {
-  await open('SIGNED_IN', {
+  const app = await open('SIGNED_IN', {
     health_status: () => ({ availability: 'AVAILABLE', granted: [], lastSyncMs: null }),
     health_request_permissions: () => ({
       availability: 'AVAILABLE',
@@ -72,9 +72,18 @@ test('health data is imported only after permission', async () => {
     health_sync: () => ({ added: 2, updated: 0, removed: 1, unchanged: 0, skipped: 0 }),
   });
   await tab('Activity');
-  await page().findByRole('button', { name: 'Choose permissions' });
+  const choose = await page().findByRole('button', { name: 'Choose permissions' });
+  const purposes = page().getAllByText(/^(Exercise|Distance|Heart rate): /);
+  expect(purposes).toHaveLength(3);
+  for (const purpose of purposes) {
+    expect(purpose.compareDocumentPosition(choose)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  }
+  expect(page().queryByText(/Steps/)).toBeNull();
   expect(page().queryByRole('button', { name: 'Import exercise' })).toBeNull();
   await tap('Choose permissions');
+  expect(app.asked('health_request_permissions')).toEqual([
+    { types: ['EXERCISE', 'DISTANCE', 'HEART_RATE'] },
+  ]);
   await tap('Import exercise');
   expect(await screen.findByText('Added 2, updated 0, removed 1')).toBeInTheDocument();
 });

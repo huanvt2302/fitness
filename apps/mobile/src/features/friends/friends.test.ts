@@ -2,6 +2,7 @@ import { fireEvent, screen, waitFor } from '@testing-library/svelte';
 import { afterEach, expect, test } from 'vitest';
 
 import type { PeopleFilter, Person, UserProfile } from '../../lib/ipc';
+import { notice } from '../../lib/notice.svelte';
 import {
   answer,
   binh,
@@ -326,4 +327,21 @@ test('blocked people are listed without a picture and unblocked after a question
   await tap('Unblock');
   await answer('Unblock');
   expect(await page().findByText('You have not blocked anyone.')).toBeInTheDocument();
+});
+
+test('a new change removes the message about the one before', async () => {
+  const friend = details(person('FRIEND'));
+  await open('SIGNED_IN', {
+    friends_list: only('FRIENDS', person('FRIEND')),
+    profile_get: () => friend,
+    friends_set_blocked: () => ({ kind: 'BLOCKED', isCloseFriend: false }),
+  });
+  await tab('Friends');
+  await tap(/Binh Example/);
+  await title('Binh Example');
+  notice.show('You and Binh Example are now friends.');
+  await tap('Block');
+  await fireEvent.click((await dialog()).getByRole('button', { name: 'Block' }));
+  await button('Unblock');
+  expect(screen.queryByText('You and Binh Example are now friends.')).toBeNull();
 });

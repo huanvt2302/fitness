@@ -1,5 +1,6 @@
 import { useLanguage } from './i18n';
 import { call, type Settings } from './ipc';
+import { notice } from './notice.svelte';
 
 const FOLLOW_PHONE: Settings = { language: 'SYSTEM', theme: 'SYSTEM' };
 
@@ -30,7 +31,10 @@ class PhoneSettings {
     const { language, theme } = this.value;
     const dark = theme === 'SYSTEM' ? this.#dark.matches : theme === 'DARK';
     document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+    const before = document.documentElement.lang;
     useLanguage(language);
+    // A message keeps the words it was made with.
+    if (document.documentElement.lang !== before) notice.clear();
   };
 }
 

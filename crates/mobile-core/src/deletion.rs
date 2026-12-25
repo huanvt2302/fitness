@@ -31,10 +31,12 @@ impl MobileCore {
         let result = http.api::<()>(&Call::delete("/me/content"), &access).await;
         drop(sending);
         if let Err(error) = result {
-            // Without a clear answer the posts stay held, and the person decides.
-            if !matches!(error, CoreError::Offline { maybe_sent: true }) {
-                self.release_posts(&account, &held).await?;
+            if is_unclear(&error) {
+                // The posts stay held, and the person decides.
+                tracing::warn!(%error, "the deletion of the content is unanswered");
+                return Err(CoreError::DeletionUnanswered("content"));
             }
+            self.release_posts(&account, &held).await?;
             return Err(error);
         }
         self.drop_all_posts(&account).await?;
@@ -54,7 +56,7 @@ impl MobileCore {
             Ok(None) => return Ok(false),
             // Nothing was sent now, but an earlier request may have been accepted.
             Err(error) if error.is_offline() && accounts::is_unanswered(&self.0.dir, account.id) => {
-                return Err(CoreError::DeletionUnanswered);
+                return Err(CoreError::DeletionUnanswered("account"));
             }
             Err(error) => return Err(error),
         };
@@ -72,7 +74,7 @@ impl MobileCore {
             Answer::Unknown(error) => {
                 tracing::warn!(%error, "the deletion is unanswered");
                 account.runs.unseal().await;
-                Err(CoreError::DeletionUnanswered)
+                Err(CoreError::DeletionUnanswered("account"))
             }
         }
     }
@@ -141,6 +143,12 @@ impl MobileCore {
             self.forget_google(platform).await;
         }
     }
+}
+
+/// True when the server may have carried out the request all the same.
+fn is_unclear(error: &CoreError) -> bool {
+    matches!(error, CoreError::Offline { maybe_sent: true } | CoreError::Unexpected(_))
+        || error.status().is_some_and(|status| status >= 500)
 }
 
 fn nothing_deleted() -> CoreError {

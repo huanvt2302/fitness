@@ -6,6 +6,12 @@ import android.webkit.WebView
 import androidx.activity.enableEdgeToEdge
 
 class MainActivity : TauriActivity() {
+  /**
+   * Tauri listens for Back only in the first activity of the process. After the app was left and opened again, Back
+   * would close it from every screen.
+   */
+  override val handleBackNavigation: Boolean = true
+
   private var page: WebView? = null
 
   override fun onCreate(savedInstanceState: Bundle?) {

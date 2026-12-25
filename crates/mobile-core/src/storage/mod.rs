@@ -87,6 +87,13 @@ impl Storage {
         if busy == 0 { Ok(()) } else { Err(CoreError::Conflict("the database is in use")) }
     }
 
+    /// Old text also has to leave the journal. Another reader can delay this until the database is closed.
+    pub(crate) async fn empty_journal(&self) {
+        if let Err(error) = self.checkpoint().await {
+            tracing::warn!(%error, "the journal is emptied later");
+        }
+    }
+
     pub async fn close(&self) {
         self.reader.close().await;
         self.writer.close().await;

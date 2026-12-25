@@ -19,15 +19,15 @@ use uuid::Uuid;
 use crate::{
     Account, CoreError, MobileCore, Storage, accounts,
     api::{Call, Http},
+    copies::{self, FEED},
     core::locked,
     files, pictures,
 };
 
-/// Keys of `social_cache`.
+/// Keys of `social_cache`. The feed is in `copies.rs`.
 const PROFILE: &str = "me";
 /// Present after the server has answered that there is no profile.
 const NO_PROFILE: &str = "no-profile";
-const FEED: &str = "feed";
 
 pub async fn cached<T: DeserializeOwned>(
     storage: &Storage,
@@ -262,21 +262,24 @@ impl MobileCore {
 // Posts
 
 impl MobileCore {
-    /// The first page is saved, and shown again while the phone is offline.
+    /// The first page is saved, and shown again while the phone is offline. Posts of others end after 7 days.
     pub async fn feed(&self, request: PageRequest) -> Result<Feed, CoreError> {
         let account = self.signed_in().await?;
         let first = request.cursor.is_none();
         let call = Call::get("/feed").query("cursor", request.cursor);
         match self.call::<Page<Post>>(&account, call).await {
             Ok(page) => {
+                account.note_own(&page.items);
                 if first {
-                    cache(&account.storage, FEED, &page, self.0.clock.wall_ms()).await?;
+                    copies::save_feed(&account, &*self.0.clock, &page).await?;
                 }
                 Ok(Feed { items: page.items, next_cursor: page.next_cursor, saved_at_ms: None })
             }
             Err(error) if first && error.is_offline() => {
+                copies::delete_expired(&account, &*self.0.clock).await?;
                 let saved: Option<(Page<Post>, i64)> = cached(&account.storage, FEED).await?;
                 let (page, saved) = saved.ok_or(error)?;
+                account.note_own(&page.items);
                 Ok(Feed { items: page.items, next_cursor: page.next_cursor, saved_at_ms: Some(saved) })
             }
             Err(error) => Err(error),
@@ -284,7 +287,11 @@ impl MobileCore {
     }
 
     pub async fn posts_of(&self, request: UserPageRequest) -> Result<Page<Post>, CoreError> {
-        self.ask(Call::get(format!("/users/{}/posts", request.user_id)).query("cursor", request.cursor)).await
+        let account = self.signed_in().await?;
+        let call = Call::get(format!("/users/{}/posts", request.user_id)).query("cursor", request.cursor);
+        let page: Page<Post> = self.call(&account, call).await?;
+        account.note_own(&page.items);
+        Ok(page)
     }
 
     pub async fn post(&self, request: PostRequest) -> Result<Post, CoreError> {
@@ -338,7 +345,8 @@ impl MobileCore {
         let result = self.call::<Post>(&account, call).await;
         match &result {
             Ok(new) => {
-                self.change_feed(&account, |posts| {
+                account.note_own([new]);
+                copies::change_feed(&account, |posts| {
                     posts.iter_mut().filter(|p| p.id == new.id).for_each(|p| *p = new.clone());
                 })
                 .await?;
@@ -353,25 +361,12 @@ impl MobileCore {
         account.delete_pictures(&pictures::avatar_prefix(id))?;
         // A saved picture does not say whose post it belongs to. The others can be downloaded again.
         account.delete_pictures(pictures::POST)?;
-        self.change_feed(account, |posts| posts.retain(|post| post.author.id != id)).await
+        copies::change_feed(account, |posts| posts.retain(|post| post.author.id != id)).await
     }
 
     pub(crate) async fn forget_post(&self, account: &Arc<Account>, id: Uuid) -> Result<(), CoreError> {
         account.delete_pictures(&pictures::post_prefix(id))?;
-        self.change_feed(account, |posts| posts.retain(|post| post.id != id)).await
-    }
-
-    async fn change_feed(
-        &self,
-        account: &Arc<Account>,
-        change: impl FnOnce(&mut Vec<Post>),
-    ) -> Result<(), CoreError> {
-        let Some((mut page, saved)) = cached::<Page<Post>>(&account.storage, FEED).await? else {
-            return Ok(());
-        };
-        let before = page.clone();
-        change(&mut page.items);
-        if page == before { Ok(()) } else { cache(&account.storage, FEED, &page, saved).await }
+        copies::change_feed(account, |posts| posts.retain(|post| post.id != id)).await
     }
 
     /// After all content was deleted: the saved feed and every saved picture.

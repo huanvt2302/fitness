@@ -3,6 +3,7 @@
 pub mod accounts;
 mod api;
 pub mod clock;
+mod copies;
 pub mod core;
 mod deletion;
 pub mod error;

@@ -63,6 +63,58 @@ async fn a_post_is_sent_once_and_is_private_by_default() {
     assert_eq!(posts(&phone), 1);
 }
 
+/// The answer describes the post as it was saved, however fast it is sent in the meantime.
+#[tokio::test(flavor = "multi_thread", worker_threads = 8)]
+async fn publishing_and_trying_again_always_answer_with_a_waiting_post() {
+    let (phone, core) = Phone::signed_in().await;
+    for _ in 0..100 {
+        assert_eq!(publish(&phone, &core, None).await.state, UploadState::Waiting);
+    }
+    eventually("sent", async || is_sent(&core).await).await;
+    for _ in 0..30 {
+        phone.server.fault("POST /media/uploads", Fault::Problem(422, "VALIDATION", "file", "notAnImage"));
+        let post_id = publish(&phone, &core, None).await.post_id;
+        eventually("failed", async || state(&core).await.is_some_and(|s| s.0 == UploadState::Failed)).await;
+        assert_eq!(core.retry_post(PostRequest { post_id }).await.unwrap().state, UploadState::Waiting);
+        eventually("sent", async || is_sent(&core).await).await;
+    }
+    assert_eq!((posts(&phone), drafts(&phone)), (130, 0));
+}
+
+/// The picture of a post goes just before its row. A stop between the two must not bring the post back, show it
+/// as failed, or leave its text on the phone.
+#[tokio::test]
+async fn a_post_that_was_settled_before_a_stop_is_forgotten() {
+    let (phone, core) = Phone::signed_in().await;
+    phone.server.cut().await;
+    let settled = publish(&phone, &core, Some("settled words")).await.post_id;
+    let waiting = publish(&phone, &core, None).await.post_id;
+    eventually("tried", async || {
+        let posts = core.pending_posts().await.unwrap();
+        posts.len() == 2 && posts.iter().all(|p| p.state == UploadState::Waiting)
+    })
+    .await;
+    core.account().unwrap().storage.close().await;
+    drop(core);
+    let files = common::all_files(phone.dir.path());
+    let file = files.iter().find(|p| p.ends_with(format!("drafts/{settled}.jpg"))).unwrap();
+    std::fs::remove_file(file).unwrap();
+    let core = phone.start().await;
+    let left: Vec<_> = core.pending_posts().await.unwrap().into_iter().map(|p| p.post_id).collect();
+    assert_eq!((left, drafts(&phone)), (vec![waiting], 1));
+    phone.server.connect().await;
+    later(&phone, &core).await;
+    eventually("sent", async || is_sent(&core).await).await;
+    assert_eq!((posts(&phone), drafts(&phone)), (1, 0));
+
+    // The other way round: a picture whose row is gone.
+    let left_behind = file.parent().unwrap().join(format!("{settled}.jpg"));
+    drop(core);
+    std::fs::write(&left_behind, common::JPEG).unwrap();
+    let _core = phone.start().await;
+    assert_eq!(drafts(&phone), 0);
+}
+
 #[tokio::test]
 async fn quick_taps_create_one_post() {
     let (phone, core) = Phone::signed_in().await;
@@ -112,11 +164,16 @@ async fn a_post_waits_for_the_connection_and_survives_a_restart() {
     let (phone, core) = Phone::signed_in().await;
     phone.server.cut().await;
     let post = publish(&phone, &core, Some("offline")).await;
+    // It waits before the first try too. Only a next time shows that the try is over. Otherwise the app would go
+    // on sending beside the one that is started below, which a real stop does not allow.
+    let account = core.account().unwrap();
     eventually("tried", async || {
-        phone.server.with(|_| true) && state(&core).await.unwrap().0 == UploadState::Waiting
+        let next = sqlx::query_scalar("SELECT next_attempt_ms FROM pending_uploads");
+        let next: Option<i64> = next.fetch_one(account.storage.reader()).await.unwrap();
+        next.is_some() && state(&core).await.unwrap().0 == UploadState::Waiting
     })
     .await;
-    drop(core);
+    drop((core, account));
     let core = phone.start().await;
     assert_eq!(core.pending_posts().await.unwrap()[0].post_id, post.post_id);
     assert_eq!(core.picture(&format!("/draft/{}", post.post_id)).await.unwrap(), common::JPEG);
@@ -265,6 +322,21 @@ async fn cancelling_a_post_the_server_may_have_deletes_it_there_first() {
     later(&phone, &core).await;
     core.cancel_post(request).await.unwrap();
     assert_eq!((posts(&phone), is_sent(&core).await), (0, true));
+}
+
+/// Stopped and released again while its picture is still on the way, as when deleting all content is refused.
+#[tokio::test]
+async fn a_post_that_waits_again_during_its_transfer_is_not_lost() {
+    let (phone, core) = Phone::signed_in().await;
+    phone.server.fault("PUT /files", Fault::Slow(200));
+    publish(&phone, &core, Some("kept")).await;
+    eventually("transfer", async || phone.server.seen("PUT /files").len() == 1).await;
+    sqlx::query("UPDATE pending_uploads SET state = 'WAITING'")
+        .execute(core.account().unwrap().storage.writer())
+        .await
+        .unwrap();
+    eventually("sent", async || is_sent(&core).await).await;
+    assert_eq!((posts(&phone), drafts(&phone)), (1, 0));
 }
 
 #[tokio::test]

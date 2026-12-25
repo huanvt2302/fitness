@@ -20,6 +20,7 @@ import {
   type,
 } from '../../test/app';
 import type { MyProfile, OwnProfile } from '../../lib/ipc';
+import { notice } from '../../lib/notice.svelte';
 
 afterEach(closeApp);
 
@@ -44,6 +45,15 @@ test('language and theme change at once, also before signing in', async () => {
     { language: 'VI', theme: 'SYSTEM' },
     { language: 'VI', theme: 'DARK' },
   ]);
+});
+
+test('no message stays in the old language', async () => {
+  await openSettings();
+  notice.show('Picture saved.');
+  expect(await screen.findByText('Picture saved.')).toBeInTheDocument();
+  await fireEvent.click(page().getByRole('radio', { name: 'Tiếng Việt' }));
+  await title('Cài đặt');
+  await waitFor(() => expect(screen.queryByText('Picture saved.')).toBeNull());
 });
 
 test('a choice that could not be saved goes back', async () => {
@@ -114,11 +124,16 @@ test('the limits of removing access are named in both languages without a connec
   await open('SIGNED_IN', { profile_me: () => fail('OFFLINE') });
   await tab('Profile');
   await tap('Settings');
-  for (const text of ['screenshots', 'copies that someone saved', /60 seconds/]) {
+  for (const text of [
+    'screenshots',
+    'copies that someone saved',
+    /60 seconds/,
+    /without a connection.*7 days/,
+  ]) {
     expect(await page().findByText(text)).toBeInTheDocument();
   }
   await fireEvent.click(page().getByRole('radio', { name: 'Tiếng Việt' }));
-  for (const text of ['ảnh chụp màn hình', 'bản sao người khác đã lưu', /60 giây/]) {
+  for (const text of ['ảnh chụp màn hình', 'bản sao người khác đã lưu', /60 giây/, /không có mạng.*7 ngày/]) {
     expect(await page().findByText(text)).toBeInTheDocument();
   }
 });
@@ -143,6 +158,11 @@ test.each([
   ['a refusal', () => fail('UNAUTHENTICATED', ['account', 'notDeleted']), /Nothing was deleted/],
   ['an unfinished run', () => fail('CONFLICT', ['run', 'unfinished']), /A run is not finished/],
   ['offline', () => fail('OFFLINE'), /You are offline/],
+  [
+    'a lost answer',
+    () => fail('OFFLINE', ['account', 'maybeDeleted']),
+    /may have been accepted.*asks again by itself/,
+  ],
 ])('the account stays after %s', async (_, handler, text) => {
   await openSettings({ account_delete: handler });
   await tap('Delete my account');
@@ -161,6 +181,15 @@ test('deleting content keeps the account', async () => {
   await title('Settings');
   expect(await screen.findByText('Your content is deleted.')).toBeInTheDocument();
   expect(app.asked('account_delete_content')).toHaveLength(1);
+});
+
+test('a lost answer about content asks the person to try again', async () => {
+  await openSettings({ account_delete_content: () => fail('OFFLINE', ['content', 'maybeDeleted']) });
+  await tap('Delete my content');
+  await tap('Delete content');
+  await answer('Delete content');
+  expect(await page().findByRole('alert')).toHaveTextContent(/may be deleted already.*Try again/);
+  await title('Delete my content');
 });
 
 test('content that is deleted after the person left the screen closes nothing else', async () => {
@@ -255,6 +284,21 @@ test('a new profile picture says who can see it, and a failed save keeps the old
   await answer('Remove picture');
   await waitFor(() => expect(app.asked('profile_set_avatar')).toHaveLength(3));
   expect(app.asked('profile_set_avatar').at(-1)).toEqual({ draftId: null });
+});
+
+test.each([
+  ['tooLarge', 'This picture is too large'],
+  ['notUploaded', 'The picture did not arrive'],
+])('a refused profile picture is explained: %s', async (reason, text) => {
+  await open('SIGNED_IN', {
+    media_pick: () => ({ draftId: 'd1', width: 10, height: 10 }),
+    profile_set_avatar: () => fail('VALIDATION', ['file', reason]),
+  });
+  await tab('Profile');
+  await tap('Edit profile');
+  await tap('Choose a photo');
+  await tap('Save picture');
+  expect(await page().findByRole('alert')).toHaveTextContent(text);
 });
 
 test('of quick choices the last one is saved, also when an earlier one is still on its way', async () => {

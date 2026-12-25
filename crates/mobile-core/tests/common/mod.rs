@@ -25,6 +25,10 @@ impl TestClock {
         self.mono.fetch_add(seconds * 1000, SeqCst);
         self.wall.fetch_add(seconds as i64 * 1000, SeqCst);
     }
+    /// Someone changes the time of the phone. The other clock goes on.
+    pub fn set_back(&self, seconds: u64) {
+        self.wall.fetch_sub(seconds as i64 * 1000, SeqCst);
+    }
     pub fn reboot(&self) {
         self.mono.store(5_000, SeqCst);
     }

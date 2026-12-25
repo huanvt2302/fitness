@@ -102,6 +102,12 @@ test('a wrong profile shows each error at its field and keeps the values', async
   ]);
 });
 
+test('a username that is in use asks for a correction, not for a refresh', async () => {
+  await open('NEEDS_PROFILE', { profile_create: () => fail('CONFLICT', ['username', 'taken']) });
+  await tap('Create profile');
+  expect(await page().findByRole('alert')).toHaveTextContent('Check the highlighted information.');
+});
+
 test('the terms can be read before they are accepted, and the form is kept', async () => {
   await open('NEEDS_PROFILE', { profile_create: () => profile });
   await type('Username', 'an.example');

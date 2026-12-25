@@ -27,9 +27,15 @@ const en = {
     'That was another Google account. Nothing was deleted. Choose the account you use here.',
   'field.signIn.notConfigured': 'Sign-in is not set up in this version of the app.',
   'field.account.notDeleted': 'The server refused the deletion. Nothing was deleted. Try again.',
+  'field.account.maybeDeleted':
+    'The server did not answer. Your request to delete the account may have been accepted. The app asks again by itself when there is a connection. Until then, your records stay on this phone.',
+  'field.content.maybeDeleted':
+    'The server did not answer. Your content may be deleted already, or not yet. Try again when you have a connection.',
   'field.account.deleting': 'This account is being deleted.',
   'field.run.unfinished': 'A run is not finished. Finish or discard it in the Activity tab first.',
   'field.file.notAnImage': 'This file cannot be used as a picture. Choose another one.',
+  'field.file.tooLarge': 'This picture is too large. Choose a smaller one.',
+  'field.file.notUploaded': 'The picture did not arrive at the server. Try again.',
   'field.mediaIds.notReady': 'The picture could not be used. Choose it again.',
 };
 
@@ -61,10 +67,16 @@ const vi: Record<keyof typeof en, string> = {
     'Đó là một tài khoản Google khác. Chưa có gì bị xóa. Hãy chọn tài khoản bạn dùng ở đây.',
   'field.signIn.notConfigured': 'Phiên bản ứng dụng này chưa được thiết lập để đăng nhập.',
   'field.account.notDeleted': 'Máy chủ từ chối yêu cầu xóa. Chưa có gì bị xóa. Hãy thử lại.',
+  'field.account.maybeDeleted':
+    'Máy chủ chưa trả lời. Có thể yêu cầu xóa tài khoản đã được chấp nhận. Ứng dụng sẽ tự gửi lại yêu cầu khi có mạng. Trong lúc chờ, dữ liệu của bạn vẫn còn trên điện thoại này.',
+  'field.content.maybeDeleted':
+    'Máy chủ chưa trả lời. Nội dung của bạn có thể đã bị xóa hoặc chưa. Hãy thử lại khi có mạng.',
   'field.account.deleting': 'Tài khoản này đang được xóa.',
   'field.run.unfinished':
     'Có một buổi chạy chưa kết thúc. Hãy kết thúc hoặc bỏ buổi chạy trong mục Tập luyện trước.',
   'field.file.notAnImage': 'Không dùng được tệp này làm ảnh. Hãy chọn ảnh khác.',
+  'field.file.tooLarge': 'Ảnh này quá lớn. Hãy chọn ảnh nhỏ hơn.',
+  'field.file.notUploaded': 'Ảnh chưa đến được máy chủ. Hãy thử lại.',
   'field.mediaIds.notReady': 'Không dùng được ảnh này. Hãy chọn lại ảnh.',
 };
 

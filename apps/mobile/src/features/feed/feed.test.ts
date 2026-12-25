@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/svelte';
+import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { afterEach, expect, test, vi } from 'vitest';
 
 import type { Comment, Feed, PendingPost, Post } from '../../lib/ipc';
@@ -20,6 +20,7 @@ import {
   title,
   type,
 } from '../../test/app';
+import Picture from './Picture.svelte';
 
 afterEach(closeApp);
 
@@ -28,6 +29,12 @@ const feed = (items: Post[], nextCursor: string | null = null, savedAtMs: number
   nextCursor,
   savedAtMs,
 });
+const picture = { width: 800, height: 600, alt: 'A hill' };
+/** How many timers wait. Svelte's own ones, which last no time, end first. */
+const waiting = async () => {
+  await vi.advanceTimersByTimeAsync(0);
+  return vi.getTimerCount();
+};
 const menu = 'Actions for the post by Binh Example';
 const mine = post('mine', { author: an, visibility: 'CLOSE_FRIENDS' });
 
@@ -49,11 +56,59 @@ test('a post shows its picture with size and name, and its audience only to the 
 });
 
 test('a picture that cannot be loaded leaves a text and can be tried again', async () => {
-  await open('SIGNED_IN', { feed_list: () => feed([post('p1')]) });
-  await fireEvent.error(await page().findByAltText('Picture by Binh Example'));
-  expect(page().getByText('The picture is not available.')).toBeInTheDocument();
-  await tap('Try again');
-  expect(page().getByAltText('Picture by Binh Example')).toBeInTheDocument();
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  try {
+    render(Picture, { ...picture, src: 'http://media.localhost/post/p1/m1' });
+    const seen = new Set<HTMLElement>();
+    for (const pause of [1000, 2000, 4000]) {
+      const image = screen.getByAltText('A hill');
+      seen.add(image);
+      await fireEvent.error(image);
+      await vi.advanceTimersByTimeAsync(pause - 1);
+      expect(screen.getByAltText('A hill')).toBe(image);
+      await vi.advanceTimersByTimeAsync(1);
+      // A new element, because a browser does not load an unchanged address again.
+      expect(seen).not.toContain(screen.getByAltText('A hill'));
+      // Rust refuses an address with a query.
+      expect(screen.getByAltText('A hill')).toHaveAttribute('src', 'http://media.localhost/post/p1/m1');
+      expect(screen.queryByText('The picture is not available.')).toBeNull();
+    }
+    await fireEvent.error(screen.getByAltText('A hill'));
+    expect(screen.getByText('The picture is not available.')).toBeInTheDocument();
+    expect(await waiting()).toBe(0);
+    await fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await fireEvent.error(screen.getByAltText('A hill'));
+    expect(screen.getByAltText('A hill')).toBeInTheDocument();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test('a picture with another address starts again, and one that is gone asks no more', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  try {
+    const view = render(Picture, { ...picture, src: 'http://media.localhost/post/p1/m1' });
+    const load = () => screen.getByAltText('A hill');
+    for (const pause of [1000, 2000, 4000]) {
+      await fireEvent.error(load());
+      await vi.advanceTimersByTimeAsync(pause);
+    }
+    await fireEvent.error(load());
+    await view.rerender({ src: 'http://media.localhost/post/p2/m2' });
+    expect(load()).toHaveAttribute('src', 'http://media.localhost/post/p2/m2');
+    await fireEvent.error(load());
+    expect(await waiting()).toBe(1);
+    await view.rerender({ src: 'http://media.localhost/post/p3/m3' });
+    expect(await waiting()).toBe(0);
+    const third = load();
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(load()).toBe(third);
+    await fireEvent.error(load());
+    view.unmount();
+    expect(await waiting()).toBe(0);
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 test('further pages are added once, and an old position starts again', async () => {
@@ -528,6 +583,14 @@ test('a failed post shows the reason and can be sent again or deleted', async ()
   await answer('Do not send');
   await waitFor(() => expect(page().queryByText('Could not be sent')).toBeNull());
   expect(app.asked('post_cancel')).toEqual([{ postId: 'd1' }]);
+});
+
+test.each([
+  ['field.file.tooLarge', /This picture is too large/],
+  ['field.file.notUploaded', /The picture did not arrive/],
+])('a refused picture of a post is explained: %s', async (errorKey, text) => {
+  await open('SIGNED_IN', { post_pending: () => [{ ...pending, state: 'FAILED', errorKey }] });
+  expect(await page().findByText(text)).toBeInTheDocument();
 });
 
 test('a waiting post is read again when Rust says that it changed, and never by itself', async () => {

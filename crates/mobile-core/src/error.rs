@@ -40,9 +40,9 @@ pub enum CoreError {
     /// `maybe_sent` is false only when the request certainly did not reach the server.
     #[error("no connection")]
     Offline { maybe_sent: bool },
-    /// The request to delete the account may have been accepted. The app asks again by itself.
-    #[error("the deletion is unanswered")]
-    DeletionUnanswered,
+    /// The request to delete the `account` or its `content` may have been accepted.
+    #[error("the deletion of the {0} is unanswered")]
+    DeletionUnanswered(&'static str),
     #[error("too many requests")]
     RateLimited { wait: Option<Duration> },
     /// An answer in the API's own error format.
@@ -105,7 +105,7 @@ impl From<&CoreError> for IpcError {
             }
             CoreError::Unauthenticated => ErrorCode::Unauthenticated.into(),
             CoreError::Offline { .. } => ErrorCode::Offline.into(),
-            CoreError::DeletionUnanswered => with_field(ErrorCode::Offline, "account", "maybeDeleted"),
+            CoreError::DeletionUnanswered(what) => with_field(ErrorCode::Offline, what, "maybeDeleted"),
             CoreError::RateLimited { .. } => ErrorCode::RateLimited.into(),
             CoreError::Refused { code, fields, .. } => Self { fields: fields.clone(), ..Self::from(*code) },
             CoreError::Health(HealthError::Failed) | CoreError::Corrupt(_) | CoreError::Unexpected(_) => {

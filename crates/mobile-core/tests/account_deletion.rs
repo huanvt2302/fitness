@@ -193,7 +193,7 @@ async fn deleting_content_also_drops_waiting_posts() {
 
     // Unknown result: the post is held until the person decides.
     phone.server.fault("DELETE /me/content", Fault::After);
-    assert_eq!(ipc(core.delete_content().await.unwrap_err()).0, ErrorCode::Offline);
+    assert_eq!(ipc(core.delete_content().await.unwrap_err()), content_maybe_deleted());
     let held = core.pending_posts().await.unwrap();
     assert!(held.iter().all(|post| post.state == UploadState::Failed));
 
@@ -206,6 +206,34 @@ async fn deleting_content_also_drops_waiting_posts() {
     assert_eq!(ipc(core.feed(PageRequest::default()).await.unwrap_err()).0, ErrorCode::Offline);
     assert_eq!(state(&core).await, SessionState::SignedIn);
     assert_eq!(phone.server.with(|s| s.posts.len()), 0);
+}
+
+fn content_maybe_deleted() -> (ErrorCode, String) {
+    (ErrorCode::Offline, "content/maybeDeleted".into())
+}
+
+#[tokio::test]
+async fn an_unclear_answer_about_the_content_is_said_and_holds_waiting_posts() {
+    for fault in
+        [Fault::After, Fault::Before(502), Fault::Before(500), Fault::Problem(500, "INTERNAL", "", "")]
+    {
+        let (phone, core) = Phone::signed_in().await;
+        waiting_post(&phone, &core).await;
+        phone.server.fault("DELETE /me/content", fault);
+        assert_eq!(ipc(core.delete_content().await.unwrap_err()), content_maybe_deleted(), "{fault:?}");
+        phone.clock.advance(3000);
+        core.resume().await;
+        a_moment().await;
+        assert_eq!(core.pending_posts().await.unwrap()[0].state, UploadState::Failed, "{fault:?}");
+        assert!(phone.server.seen("POST /posts").is_empty());
+        assert_eq!(state(&core).await, SessionState::SignedIn);
+    }
+    // A clear answer, or a request that was never sent, says that nothing was deleted.
+    let (phone, core) = Phone::signed_in().await;
+    phone.server.fault("DELETE /me/content", Fault::Busy(9));
+    assert_eq!(ipc(core.delete_content().await.unwrap_err()), (ErrorCode::RateLimited, String::new()));
+    phone.server.cut().await;
+    assert_eq!(ipc(core.delete_content().await.unwrap_err()), (ErrorCode::Offline, String::new()));
 }
 
 /// The person asked for the deletion, and the server's answer was lost.

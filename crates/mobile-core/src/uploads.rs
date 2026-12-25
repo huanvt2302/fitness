@@ -2,7 +2,7 @@
 //!
 //! `attempts` counts requests that may have created the post. While it is zero, the server cannot know it.
 
-use std::{path::Path, sync::Arc, time::Duration};
+use std::{sync::Arc, time::Duration};
 
 use fitness_contracts::{
     DraftRequest, ErrorCode, FieldError, IpcError, PendingPost, Post, PostRequest, PostVisibility,
@@ -103,8 +103,10 @@ fn is_broken_rule(key: &str) -> bool {
 
 enum Sent {
     Published,
-    /// The post was deleted on the server, or cancelled here.
+    /// The post was deleted on the server, or its picture is gone here.
     Gone,
+    /// It was stopped here before the server could know it. Whoever did that decides about its row.
+    Stopped,
 }
 
 impl MobileCore {
@@ -122,22 +124,38 @@ impl MobileCore {
         if !account.draft_file(id).exists() {
             return Err(CoreError::NotFound);
         }
-        // Two quick taps can both come here. The second insert changes nothing.
-        sqlx::query(
+        // Two quick taps can both come here. The second insert changes nothing. The new row is read in the same
+        // step, because it can be on its way, or sent and gone, a moment later.
+        let new: Option<Row> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
             "INSERT INTO pending_uploads (post_id, media_id, local_file, caption, visibility, state, created_at_ms)
-             VALUES (?1, ?2, ?3, ?4, ?5, 'WAITING', ?6) ON CONFLICT (post_id) DO NOTHING",
-        )
+             VALUES (?1, ?2, ?3, ?4, ?5, 'WAITING', ?6) ON CONFLICT (post_id) DO NOTHING RETURNING {COLUMNS}"
+        )))
         .bind(id.to_string())
         .bind(Uuid::now_v7().to_string())
         .bind(draft_name(id))
         .bind(caption)
         .bind(visibility_text(request.visibility.unwrap_or(PostVisibility::OnlyMe)))
         .bind(self.0.clock.wall_ms())
-        .execute(account.storage.writer())
+        .fetch_optional(account.storage.writer())
         .await?;
         self.posts_changed();
         self.0.wake.notify_one();
-        self.row(&account, id).await?.ok_or(CoreError::NotFound)?.view()
+        self.view_post(&account, id, new).await
+    }
+
+    /// The post as it was just written, or else as it is now.
+    async fn view_post(
+        &self,
+        account: &Account,
+        id: Uuid,
+        written: Option<Row>,
+    ) -> Result<PendingPost, CoreError> {
+        let row = if written.is_some() { written } else { self.row(account, id).await? };
+        match row {
+            Some(row) => row.view(),
+            // It is noted as published before its row goes.
+            None => locked(&account.published).get(&id).cloned().ok_or(CoreError::NotFound),
+        }
     }
 
     /// Unsent posts, newest first. A post that leaves this list was published or cancelled.
@@ -155,7 +173,7 @@ impl MobileCore {
         let account = self.signed_in().await?;
         let id = request.post_id;
         let Some(row) = self.row(&account, id).await? else {
-            return locked(&account.published).get(&id).cloned().ok_or(CoreError::NotFound);
+            return self.view_post(&account, id, None).await;
         };
         if row.is_too_old(self.0.clock.wall_ms()) {
             return Err(CoreError::NotFound);
@@ -164,17 +182,17 @@ impl MobileCore {
             // The server refused this picture for good. A new ID lets it check the picture again.
             self.new_media_id(&account, id).await?;
         }
-        sqlx::query(
+        let waiting: Option<Row> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
             "UPDATE pending_uploads SET state = 'WAITING', next_attempt_ms = NULL, last_error_key = NULL
-             WHERE post_id = ?1 AND state <> 'UPLOADING'",
-        )
+             WHERE post_id = ?1 AND state <> 'UPLOADING' RETURNING {COLUMNS}"
+        )))
         .bind(id.to_string())
-        .execute(account.storage.writer())
+        .fetch_optional(account.storage.writer())
         .await?;
         locked(&account.failures).remove(&id);
         self.posts_changed();
         self.0.wake.notify_one();
-        self.row(&account, id).await?.ok_or(CoreError::NotFound)?.view()
+        self.view_post(&account, id, waiting).await
     }
 
     /// Deletes an unsent post. If the server may have it already, it is deleted there first, which needs a
@@ -318,6 +336,7 @@ impl MobileCore {
                     self.delete_row(account, id).await?;
                 }
             }
+            Ok(Sent::Stopped) => {}
             Err(error) if is_final(&error) => {
                 tracing::warn!(%error, "a post was refused");
                 self.fail(account, id, &error_key(&error)).await?;
@@ -329,7 +348,8 @@ impl MobileCore {
     }
 
     async fn send(&self, account: &Arc<Account>, id: Uuid, row: &Row) -> Result<Sent, CoreError> {
-        let bytes = files::read(&account.draft_file(id))?.ok_or(CoreError::NotFound)?;
+        // The picture goes only when a post is settled. Its row should have followed.
+        let Some(bytes) = files::read(&account.draft_file(id))? else { return Ok(Sent::Gone) };
         let mut media_id = Uuid::parse_str(&row.media_id).map_err(|_| CoreError::Corrupt("media id"))?;
         let mut second = false;
         loop {
@@ -338,7 +358,7 @@ impl MobileCore {
                 result = self.upload_media(account, media_id, bytes.clone()) => result,
                 _ = interrupted.changed() => {
                     // Another post was cancelled, or this one. The next step finds out.
-                    if self.is_held(account, id).await? { return Ok(Sent::Gone) }
+                    if self.is_held(account, id).await? { return Ok(Sent::Stopped) }
                     continue;
                 }
             };
@@ -373,7 +393,7 @@ impl MobileCore {
         .execute(account.storage.writer())
         .await?;
         if counted.rows_affected() == 0 {
-            return Ok(Sent::Gone);
+            return Ok(Sent::Stopped);
         }
         let body = CreatePostBody {
             id,
@@ -459,15 +479,17 @@ impl MobileCore {
         Ok(id)
     }
 
+    /// Deletes a settled post with its picture. Nobody sees the one without the other. After a stop in between,
+    /// the next start deletes what is left.
     async fn delete_row(&self, account: &Account, id: Uuid) -> Result<(), CoreError> {
+        let mut tx = account.storage.writer().begin().await?;
         sqlx::query("DELETE FROM pending_uploads WHERE post_id = ?1")
             .bind(id.to_string())
-            .execute(account.storage.writer())
+            .execute(&mut *tx)
             .await?;
+        self.log("delete a used picture", files::remove(&account.draft_file(id)));
+        tx.commit().await?;
         locked(&account.failures).remove(&id);
-        // A file without a row is deleted at the next start in any case.
-        let file: &Path = &account.draft_file(id);
-        self.log("delete a used picture", files::remove(file));
         Ok(())
     }
 }

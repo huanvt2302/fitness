@@ -11,6 +11,8 @@ export async function change(
   work: () => Promise<Relationship>,
 ): Promise<Relationship | undefined> {
   let result: Relationship | undefined;
+  // "You are now friends" must not stay after a block.
+  notice.clear();
   await action.run(async () => {
     result = await work();
   });

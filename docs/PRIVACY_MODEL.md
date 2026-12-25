@@ -11,8 +11,8 @@ Status: Phase 1 follows its [shared design](../specs/phase-1-design.md); later p
 | Route points | Sensitive | Yes | Never | No. An endpoint-hidden route picture may be offered with F12 |
 | Workouts, sets, notes, goals, plans | Personal | Yes | Never | Only as a summary |
 | Activity summary | Sensitive | Draft | After consent | Yes, with the post's audience |
-| Photos and captions | Personal | Draft, unsent post and saved copy | Yes, without location or other metadata | Yes, with the post's audience |
-| Profile and relationships | Personal | Cache | Yes | Profile basics only |
+| Photos and captions | Personal | Draft, unsent post and saved copy. Copies of others for 7 days at most without the server | Yes, without location or other metadata | Yes, with the post's audience |
+| Profile and relationships | Personal | Cache. Pictures of others for 7 days at most without the server | Yes | Profile basics only |
 | Google account details: email address, name, picture address | Personal | Not kept | Only in the self-run sign-in service, as Google's identity token gives them. The API does not store them. FitnessCircle uses neither the name nor the picture address, but access tokens contain them | No |
 | Sign-ins: IP address and device information of each session | Personal | Not kept | Only in the self-run sign-in service, until the session or the account is deleted | No |
 | Birth date | Personal | Checked at sign-up, not kept | Never. Only a confirmation of adulthood | No |
@@ -82,8 +82,12 @@ Reports about abuse may be kept after account deletion for safety, without the r
 
 Removing a friend, blocking, narrowing an audience or deleting a post stops later views. It cannot recall screenshots, saved copies, or a picture link issued in the previous 60 seconds. The app says so in its settings. Without a connection, the phone still shows the feed page and pictures that it loaded before, because it cannot ask whether access has ended.
 
+This ends after 7 days. Other people's posts, post pictures and profile pictures are then deleted from the phone, counted from the last time the server confirmed access to them. The person's own posts and pictures stay. Setting the clock of the phone back does not extend the time: the running time of the phone counts too, and after a step back of more than 5 minutes all copies of others are deleted at once. The rule is C16 of the [shared design](../specs/phase-1-design.md#changes-made-while-building).
+
 ## Known limits
 
+- Copies of others are deleted by the app itself. If the app is not opened, expired copies stay in its private folder, where nobody can see them in the app, until it runs again.
+- The time a phone is switched off is known only from its clock. If the clock is then set to about the time when the phone was switched off, that time is not counted.
 - A person who signs in and does not finish the profile stays in the sign-in service until they delete the account from the new-profile screen.
 - An account deleted on one phone leaves the fitness records on every other phone where it was used. That phone signs out at its next request, and the records can no longer be opened there: signing in again with the same Google account makes a new account with a new, empty file. Removing the app or clearing its storage removes them. The records on the phone where the account was deleted are deleted with it.
 - After a backup of the server is restored, blocks, removed friends, narrowed audiences, reactions taken back and profile texts that the operator removed since that backup are lost. The list of deletions does not hold them, because it would have to name who blocked whom. See [PRODUCTION_SERVER.md](PRODUCTION_SERVER.md#restore-a-backup).

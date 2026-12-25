@@ -90,7 +90,9 @@ impl Fake {
         tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
         let front = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let port = front.local_addr().unwrap().port();
-        let url = format!("http://localhost:{port}");
+        // Not `localhost`: that also means ::1, where nobody listens. The system can then give the client the
+        // very port it wants to reach, and the client talks to itself.
+        let url = format!("http://127.0.0.1:{port}");
         {
             let mut state = state.lock().unwrap();
             state.expires_in = 3600;
@@ -105,6 +107,9 @@ impl Fake {
         if let Some(task) = task {
             task.abort();
             let _ = task.await;
+            // Lets the clients notice that their open connections have ended. Otherwise the next request can
+            // still use one of them, even after `connect`.
+            tokio::time::sleep(std::time::Duration::from_millis(20)).await;
         }
     }
 

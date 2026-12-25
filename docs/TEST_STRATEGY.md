@@ -12,6 +12,7 @@ Status: in use. The tables say what exists and what is missing, checked on 2026-
 | API | Every route, access matrix, limits, uploads, jobs, deletion log, content of request logs. Real PostgreSQL and MinIO in Docker | A real backup and restore | `services/api/tests` | CI |
 | Contracts | Generated TypeScript types match. Unknown fields are refused, and answers hold no health or route field | OpenAPI is not generated | `export-types --check`, `matrix.rs`, `posts.rs` | CI |
 | Frontend | Screens, forms, states, translations, contrast, with real components and an invented core in jsdom | Layout, 320 dp, 200% text, TalkBack | Vitest, `svelte-check` | CI |
+| Android app | Back after the app was left and opened again | Everything else of the activity | Instrumented test in `gen/android/app`, on an emulator without a signed-in account | By hand |
 | Android plugin | Keystore, pictures, picker and camera, Google sheet with an invented answer, alarms, health reader, recording service | Android versions other than the emulator's for the Phase 1 parts | Instrumented tests in `plugins/android-platform` | By hand on an emulator. CI runs only Android Lint |
 | Real sign-in service | Sign-in, renewal, sign-out, erasing a user, with a stand-in for Google | Google itself | `real_sign_in.rs`, `real_sign_in_service.rs`; ignored by default, need `services/dev/up.sh` | By hand |
 | Physical | Nothing yet | GPS, battery, watch sync, manufacturer behavior | Written protocol | Phases 3, 4 and 5 |
@@ -36,7 +37,7 @@ Required by 002 (NFR-001, SC-006), 003 (NFR-004), 004 (NFR-001), 005 (NFR-002) a
 
 ## End-to-end scenarios
 
-None of them has a recorded result yet. The levels above cover their parts separately.
+The scenarios of Phase 1 were run by hand on an emulator with a stand-in for Google. Results are in `specs/002-authentication/validation.md` to `specs/006-privacy-settings/validation.md`.
 
 | # | Scenario | From phase |
 |---|---|---|

@@ -21,6 +21,7 @@ use crate::{
     Account, Clock, CoreError,
     accounts::{self, Step},
     api::{Call, Http},
+    copies,
     session::Slot,
 };
 
@@ -240,11 +241,24 @@ impl MobileCore {
             while let Some(inner) = weak.upgrade() {
                 let core = Self(inner);
                 core.repeat_deletion().await;
+                core.delete_expired_copies().await;
                 let wait = core.send_due_posts().await;
                 drop(core);
-                let _ = tokio::time::timeout(wait.unwrap_or(IDLE), wake.notified()).await;
+                let wait = wait.map_or(IDLE, |wait| wait.min(IDLE));
+                let _ = tokio::time::timeout(wait, wake.notified()).await;
             }
         });
+    }
+
+    async fn delete_expired_copies(&self) {
+        let Ok(account) = self.signed_in().await else { return };
+        match copies::delete_expired(&account, &*self.0.clock).await {
+            // Signed out meanwhile, which deletes all copies.
+            Err(CoreError::Unauthenticated) => {}
+            result => {
+                self.log("delete old copies", result);
+            }
+        }
     }
 
     /// The open account, for Android services and for commands about a run. It can be open while nobody is

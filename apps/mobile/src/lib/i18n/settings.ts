@@ -29,6 +29,8 @@ const en = {
   'settings.limits.1': 'screenshots',
   'settings.limits.2': 'copies that someone saved',
   'settings.limits.3': 'a picture link issued in the previous 60 seconds',
+  'settings.limits.offline':
+    'A phone without a connection can still show, for up to 7 days, what it loaded before access was removed.',
   'settings.appearance': 'Language and theme',
   'settings.language': 'Language',
   'settings.language.SYSTEM': 'Same as the phone',
@@ -96,6 +98,8 @@ const vi: Record<keyof typeof en, string> = {
   'settings.limits.1': 'ảnh chụp màn hình',
   'settings.limits.2': 'bản sao người khác đã lưu',
   'settings.limits.3': 'đường dẫn ảnh được cấp trong 60 giây trước đó',
+  'settings.limits.offline':
+    'Điện thoại không có mạng vẫn có thể hiện những gì đã tải trước khi bạn thu hồi quyền xem, trong tối đa 7 ngày.',
   'settings.appearance': 'Ngôn ngữ và giao diện',
   'settings.language': 'Ngôn ngữ',
   'settings.language.SYSTEM': 'Theo điện thoại',

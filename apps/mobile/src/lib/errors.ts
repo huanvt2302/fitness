@@ -17,5 +17,6 @@ export function hasField(error: IpcError, field: string, reason: string): boolea
 /** The text for the whole error. `shown` names the fields that show their own text. */
 export function describe(error: IpcError, shown: readonly string[] = []): string {
   const others = error.fields.filter((item) => !shown.includes(item.field));
+  if (error.fields.length > 0 && others.length === 0) return t('error.validation');
   return translateKey(others.map(specific).find(isMessageKey) ?? error.messageKey);
 }

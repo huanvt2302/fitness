@@ -1,5 +1,5 @@
 //! Pictures for the interface. The server is asked at every view. A saved copy replaces only the download, or
-//! the answer while the phone is offline.
+//! the answer while the phone is offline. For pictures of others this ends after 7 days, see `copies.rs`.
 
 use std::{path::Path, sync::Arc, time::SystemTime};
 
@@ -9,7 +9,8 @@ use uuid::Uuid;
 use crate::{
     Account, CoreError, MobileCore,
     api::{Call, MAX_PICTURE},
-    core::View,
+    copies,
+    core::{View, locked},
     files, jpeg,
 };
 
@@ -54,25 +55,35 @@ impl MobileCore {
     /// The JPEG for a path such as `/post/{postId}/{mediaId}`. Every error means 404 to the interface.
     pub async fn picture(&self, path: &str) -> Result<Vec<u8>, CoreError> {
         let account = self.signed_in().await?;
-        let (call, name) = match Address::parse(path).ok_or(CoreError::NotFound)? {
+        let (call, name, own) = match Address::parse(path).ok_or(CoreError::NotFound)? {
             Address::Draft(id) => {
                 return files::read(&account.draft_file(id))?.ok_or(CoreError::NotFound);
             }
             Address::Post { post, media } => (
                 Call::get(format!("/posts/{post}/media/{media}")),
                 format!("{}{media}.jpg", post_prefix(post)),
+                locked(&account.own_posts).contains(&post),
             ),
-            Address::Avatar { user, version } => {
-                (Call::get(format!("/users/{user}/avatar")), format!("{}{version}.jpg", avatar_prefix(user)))
-            }
+            Address::Avatar { user, version } => (
+                Call::get(format!("/users/{user}/avatar")),
+                format!("{}{version}.jpg", avatar_prefix(user)),
+                user == account.id,
+            ),
         };
-        let saved = account.pictures().join(name);
+        let saved = account.pictures().join(&name);
         match self.call::<MediaLink>(&account, call).await {
             Ok(link) => match files::read(&saved)? {
-                Some(bytes) => Ok(bytes),
-                None => self.download(&account, &link, &saved).await,
+                Some(bytes) => {
+                    let kept = copies::confirm_picture(&account, &*self.0.clock, &name, own, || Ok(()));
+                    self.log("save the time of a picture", kept.await);
+                    Ok(bytes)
+                }
+                None => self.download(&account, &link, &name, own).await,
             },
-            Err(error) if error.is_offline() => files::read(&saved)?.ok_or(error),
+            Err(error) if error.is_offline() => {
+                copies::delete_expired(&account, &*self.0.clock).await?;
+                files::read(&saved)?.ok_or(error)
+            }
             Err(error) => {
                 // Otherwise the copy could appear again while the phone is offline.
                 if error.status() == Some(404) {
@@ -87,7 +98,8 @@ impl MobileCore {
         &self,
         account: &Arc<Account>,
         link: &MediaLink,
-        saved: &Path,
+        name: &str,
+        own: bool,
     ) -> Result<Vec<u8>, CoreError> {
         let bytes = self.http()?.get_file(&link.url).await?;
         if jpeg::plain_size(&bytes).is_none() {
@@ -95,9 +107,12 @@ impl MobileCore {
         }
         // The person may have signed out during the download.
         if self.view() == View::In(account.id) {
-            let kept = make_room(&account.pictures(), bytes.len() as u64, MAX_SAVED)
-                .and_then(|()| files::write_whole(saved, &bytes));
-            self.log("save a picture", kept);
+            let folder = account.pictures();
+            let kept = copies::confirm_picture(account, &*self.0.clock, name, own, || {
+                make_room(&folder, bytes.len() as u64, MAX_SAVED)?;
+                files::write_whole(&folder.join(name), &bytes)
+            });
+            self.log("save a picture", kept.await);
         }
         Ok(bytes)
     }
