@@ -1,6 +1,7 @@
 //! Types shared by the interface, the mobile core and the API.
 //! `cargo run -p fitness-contracts --bin export-types` generates the TypeScript version.
 
+pub mod rest;
 pub mod typescript;
 
 use fitness_domain::{ActivityType, DataSource, ValidationError};
