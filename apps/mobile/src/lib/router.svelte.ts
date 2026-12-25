@@ -1,6 +1,6 @@
 import { tick } from 'svelte';
 
-import type { Exercise, PeopleFilter, PlannedWorkout, ReportTarget } from './ipc';
+import type { Exercise, OccurrenceRef, PeopleFilter, PlannedWorkout, ReportTarget } from './ipc';
 
 export type TabName = 'feed' | 'friends' | 'activity' | 'profile';
 /** One type for each name, so that a check of the name tells which other values there are. */
@@ -20,7 +20,8 @@ export type FitnessRoute =
       name:
         'session' | 'activities' | 'timer-start' | 'routines' | 'plan' | 'reminders' | 'progress' | 'goals';
     }
-  | { name: 'run' | 'health' }
+  | { name: 'run'; occurrence?: OccurrenceRef }
+  | { name: 'runs' | 'run-battery' | 'health' }
   | { name: 'activity-view' | 'exercise'; id: string }
   | { name: 'activity-edit'; id: string | null; planned?: PlannedWorkout }
   | { name: 'routine-edit'; id: string | null }

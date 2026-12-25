@@ -3,10 +3,12 @@
 
 pub mod fitness;
 pub mod rest;
+pub mod running;
 pub mod social;
 pub mod typescript;
 
 pub use fitness::*;
+pub use running::*;
 pub use social::*;
 
 use fitness_domain::{ActivityType, DataSource, ValidationError};
@@ -393,39 +395,33 @@ pub struct ActiveRun {
     pub state: RunState,
     pub started_at_ms: i64,
     pub active_ms: i64,
-    /// `null` until there is a usable signal.
+    /// `null` until there was a usable position.
     pub distance_m: Option<f64>,
+    /// Average over the time with a signal.
     pub pace_s_per_km: Option<u32>,
+    /// Over about the last 30 seconds. `null` while standing, paused or without a signal.
+    pub current_pace_s_per_km: Option<u32>,
     pub has_signal: bool,
+    /// Nothing was recorded. Not part of `active_ms`.
     pub gap_ms: i64,
+    /// Part of `active_ms` without a usable position.
+    pub no_signal_ms: i64,
+    pub last_split: Option<RunSplit>,
     pub saved_points: u32,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct RunStartRequest {
     pub utc_offset_minutes: i32,
+    /// The planned workout that this run is.
+    pub occurrence: Option<OccurrenceRef>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct RunRequest {
     pub session_id: Uuid,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
-pub enum RecoveryChoice {
-    Resume,
-    Save,
-    Discard,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct RunRecoverRequest {
-    pub session_id: Uuid,
-    pub choice: RecoveryChoice,
 }
 
 #[cfg(test)]

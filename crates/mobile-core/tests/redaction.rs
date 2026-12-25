@@ -10,7 +10,8 @@ use common::{Phone, eventually, fake::Fault};
 use fitness_contracts::{
     CreateCommentRequest, CreateProfileRequest, InviteCodeRequest, IpcError, PublishRequest, SearchRequest,
 };
-use fitness_mobile_core::redact::Sensitive;
+use fitness_domain::fitness::recorder::Sample;
+use fitness_mobile_core::{Clock, redact::Sensitive, runs::RunCommand};
 
 #[derive(Clone, Default)]
 struct Buffer(Arc<Mutex<Vec<u8>>>);
@@ -67,6 +68,22 @@ async fn the_log_of_a_whole_visit_holds_nothing_personal() {
     errors.push(core.accept_invite(InviteCodeRequest { code: "ABCDEFGHJK".into() }).await.unwrap_err());
     phone.server.fault("PUT /files", Fault::Before(403));
     phone.server.fault("POST /posts", Fault::Problem(413, "VALIDATION", "", ""));
+    let runs = &core.account().unwrap().runs;
+    let run = runs.start(420, None).await.unwrap().session_id;
+    for n in 0..5 {
+        phone.clock.advance(1);
+        let sample = Sample {
+            mono_ms: phone.clock.mono_ms(),
+            wall_ms: phone.clock.wall_ms(),
+            latitude: 1.234_567 + f64::from(n) / 100_000.0,
+            longitude: -7.654_321,
+            accuracy_m: Some(5.0),
+            altitude_m: None,
+        };
+        runs.append(run, &[sample]).await.unwrap();
+    }
+    errors.push(runs.append(uuid::Uuid::nil(), &[]).await.unwrap_err());
+    runs.command(run, RunCommand::Finish).await.unwrap();
     let draft_id = phone.draft(&core).await.draft_id;
     let post = PublishRequest { draft_id, caption: Some("secret caption".into()), visibility: None };
     core.publish(post).await.unwrap();
@@ -102,6 +119,8 @@ async fn the_log_of_a_whole_visit_holds_nothing_personal() {
         "ABCDEFGHJK",
         "signature",
         "example.test",
+        "1.234",
+        "7.654",
         &nonce,
     ] {
         let line = text.lines().find(|line| line.contains(secret));

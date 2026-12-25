@@ -34,7 +34,7 @@ async fn main() {
     println!("open and migrate: {:?}", start.elapsed());
 
     let runs = RunService::new(storage.clone(), Arc::new(FixedClock)).await.unwrap();
-    let id = runs.start(0).await.unwrap().session_id;
+    let id = runs.start(0, None).await.unwrap().session_id;
     let mut batches = Vec::new();
     let start = Instant::now();
     for batch in 0..POINTS / BATCH {

@@ -70,6 +70,15 @@ const en = {
   'field.healthConnect.noStore':
     'The store could not be opened. Search for Health Connect in your app store.',
   'field.otherId.notSame': 'These workouts do not overlap enough.',
+  'field.location.denied':
+    'The app may not use the location, so it cannot record a run. You can still add a run by hand.',
+  'field.location.blocked':
+    'Allow the location in the app settings: Permissions, Location, "While using the app", with precise location.',
+  'field.location.approximate':
+    'A run needs the precise location. The approximate one can be wrong by kilometres.',
+  'field.location.off': 'Location is switched off on this phone. Switch it on, then start again.',
+  'field.gps.missing': 'This phone has no GPS, so it cannot record a run.',
+  'field.run.tooLong': 'This run has reached 24 hours. Save or discard it.',
 };
 
 const vi: Record<keyof typeof en, string> = {
@@ -143,6 +152,14 @@ const vi: Record<keyof typeof en, string> = {
   'field.healthConnect.unavailable': 'Health Connect chưa sẵn sàng trên điện thoại này.',
   'field.healthConnect.noStore': 'Không mở được cửa hàng. Hãy tìm Health Connect trong cửa hàng ứng dụng.',
   'field.otherId.notSame': 'Hai buổi tập này không trùng nhau đủ nhiều.',
+  'field.location.denied':
+    'Ứng dụng chưa được dùng vị trí nên không ghi được. Bạn vẫn có thể tự nhập buổi chạy.',
+  'field.location.blocked':
+    'Hãy cho phép trong cài đặt ứng dụng: Quyền, Vị trí, "Khi dùng ứng dụng", và bật vị trí chính xác.',
+  'field.location.approximate': 'Cần vị trí chính xác để ghi. Vị trí gần đúng có thể lệch vài km.',
+  'field.location.off': 'Điện thoại đang tắt vị trí. Hãy bật lên rồi bắt đầu lại.',
+  'field.gps.missing': 'Điện thoại này không có GPS nên không ghi được buổi chạy.',
+  'field.run.tooLong': 'Buổi chạy đã đủ 24 giờ. Hãy lưu hoặc bỏ.',
 };
 
 export const fields = { en, vi };

@@ -38,7 +38,7 @@ names! {
     MuscleGroup { Chest, Back, Legs, Shoulders, Arms, Core, FullBody }
     OccurrenceStatus { Planned, InProgress, Done, Skipped, Rest, Past }
     OccurrenceAction { Skip, Move, Done, Restore }
-    PhonePage { Notifications, App }
+    PhonePage { Notifications, App, Location }
     PeriodKind { Week, Month }
     ActivityRecordKind { LongestRun, FastestRun, LongestWorkout }
     GoalKind { WeeklyWorkouts, WeeklyMinutes, WeeklyRunDistance }

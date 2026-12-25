@@ -82,12 +82,17 @@ pub fn run() {
             health_commands::health_steps,
             health_commands::activity_origin,
             health_commands::overlap_resolve,
+            run_commands::run_check,
             run_commands::run_current,
             run_commands::run_start,
             run_commands::run_pause,
             run_commands::run_resume,
             run_commands::run_finish,
-            run_commands::run_recover,
+            run_commands::run_discard,
+            run_commands::run_list,
+            run_commands::run_get,
+            run_commands::run_route,
+            run_commands::run_delete_route,
             run_commands::run_watch,
             watch::app_watch,
             social_commands::auth_sign_in_google,
@@ -140,8 +145,13 @@ pub fn run() {
             // The phone may have a connection again.
             #[cfg(target_os = "android")]
             RunEvent::WindowEvent { event: tauri::WindowEvent::Resumed, .. } => {
+                app.state::<watch::Watchers>().visible.send_replace(true);
                 let core = app.state::<fitness_mobile_core::MobileCore>().inner().clone();
                 tauri::async_runtime::spawn(async move { core.resume().await });
+            }
+            #[cfg(target_os = "android")]
+            RunEvent::WindowEvent { event: tauri::WindowEvent::Suspended, .. } => {
+                app.state::<watch::Watchers>().visible.send_replace(false);
             }
             #[cfg(target_os = "android")]
             RunEvent::ActivityRequested { activity_id, .. } => reopen_window(app, activity_id),

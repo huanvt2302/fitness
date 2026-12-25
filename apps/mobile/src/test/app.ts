@@ -5,6 +5,7 @@ import { expect } from 'vitest';
 import App from '../App.svelte';
 import { useLanguage } from '../lib/i18n';
 import type {
+  ActiveRun,
   AppEvent,
   Commands,
   ErrorCode,
@@ -166,8 +167,9 @@ const empty = { items: [], nextCursor: null };
 export async function open(state: SessionState, handlers: Handlers = {}) {
   const calls: Call[] = [];
   let watcher: Watcher | undefined;
+  let runWatcher: { onmessage: (run: ActiveRun | null) => void } | undefined;
   const all: Handlers = {
-    app_status: () => ({ appVersion: '9.8.7', schemaVersion: 5, session: state }),
+    app_status: () => ({ appVersion: '9.8.7', schemaVersion: 6, session: state }),
     settings_update: (value) => value,
     profile_me: () => own(),
     feed_list: () => ({ ...empty, savedAtMs: null }),
@@ -200,6 +202,7 @@ export async function open(state: SessionState, handlers: Handlers = {}) {
       backgroundRestricted: false,
       nextAtMs: null,
     }),
+    run_check: () => ({ problem: null, asksPermission: false, warnings: [], maker: 'OTHER' }),
     health_status: () => healthStatus({ availability: 'UNAVAILABLE' }),
     activity_origin: () => ({ imported: null, same: [] }),
     health_steps: () => [],
@@ -208,6 +211,7 @@ export async function open(state: SessionState, handlers: Handlers = {}) {
   mockIPC(async (name, args) => {
     const request = (args as { request?: unknown }).request;
     if (name === 'app_watch') watcher = (args as { channel: Watcher }).channel;
+    if (name === 'run_watch') runWatcher = (args as { channel: typeof runWatcher }).channel;
     calls.push({ name, request });
     const handler = all[name as Name] as ((request: unknown) => unknown) | undefined;
     return handler ? handler(request) : null;
@@ -218,6 +222,10 @@ export async function open(state: SessionState, handlers: Handlers = {}) {
     calls,
     asked: (name: Name) => calls.filter((call) => call.name === name).map((call) => call.request),
     replace: (more: Handlers) => Object.assign(all, more),
+    tellRun: (now: ActiveRun | null) => {
+      if (!runWatcher) throw new Error('nothing watches the run');
+      runWatcher.onmessage(now);
+    },
     /** What Rust sends by itself. */
     tell: (event: AppEvent) => {
       if (!watcher) throw new Error('nothing watches');
@@ -232,7 +240,7 @@ export async function closeApp() {
   session.status = undefined;
   me.reset();
   posts.reset();
-  run.current = null;
+  run.tell(null);
   notice.clear();
   // Without a core, the settings follow the phone again.
   await settings.start();

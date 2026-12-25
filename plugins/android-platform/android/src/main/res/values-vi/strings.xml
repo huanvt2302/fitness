@@ -4,7 +4,12 @@
     <string name="recording_title">Đang ghi buổi chạy</string>
     <string name="recording_paused">Đã tạm dừng</string>
     <string name="recording_waiting">Đang chờ GPS</string>
-    <string name="recording_progress">%1$s · %2$s km</string>
+    <string name="recording_distance">%1$s km</string>
+    <string name="recording_distance_pace">%1$s km · %2$s /km</string>
+    <string name="recording_distance_waiting">%1$s km · Đang chờ GPS</string>
+    <string name="recording_time_distance">%1$s · %2$s km</string>
+    <string name="recording_not_saving">Buổi chạy chưa lưu được. Hãy giải phóng bộ nhớ.</string>
+    <string name="recording_finish">Kết thúc</string>
     <string name="recording_pause">Tạm dừng</string>
     <string name="recording_resume">Tiếp tục</string>
     <string name="recording_interrupted_title">Buổi chạy bị gián đoạn</string>

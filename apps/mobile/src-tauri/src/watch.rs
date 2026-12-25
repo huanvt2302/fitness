@@ -5,7 +5,7 @@ use std::sync::{Mutex, PoisonError};
 use fitness_contracts::AppEvent;
 use fitness_mobile_core::{Changes, MobileCore};
 use tauri::{Manager, State, WebviewWindow, async_runtime::JoinHandle, ipc::Channel};
-use tokio::sync::watch::Receiver;
+use tokio::sync::watch::{Receiver, Sender};
 
 /// The task that sends to the current page.
 #[derive(Default)]
@@ -23,10 +23,17 @@ impl Watcher {
 }
 
 /// One for each channel.
-#[derive(Default)]
 pub struct Watchers {
     pub run: Watcher,
     pub app: Watcher,
+    /// Whether the person can see the app.
+    pub visible: Sender<bool>,
+}
+
+impl Default for Watchers {
+    fn default() -> Self {
+        Self { run: Watcher::default(), app: Watcher::default(), visible: Sender::new(true) }
+    }
 }
 
 /// Sends a reason that nobody has shown yet, then a hint after each change, until the page is replaced.

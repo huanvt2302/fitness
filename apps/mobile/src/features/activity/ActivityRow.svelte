@@ -21,8 +21,9 @@
         {formatStart(activity.startedAtMs, activity.utcOffsetMinutes)}
       </span>
       <span class="block text-sm text-muted">
-        {t(`activity.${activity.activityType}`)} · {clock(activity.activeMs)}{#if activity.distanceM !== null}
-          · {kilometres(activity.distanceM)}{/if}
+        {t(`activity.${activity.activityType}`)} · {clock(
+          activity.activeMs,
+        )}{#if activity.distanceM !== null}&nbsp;· {kilometres(activity.distanceM)}{/if}
       </span>
       {#if activity.sourceApp}<span class="block text-sm text-muted">{activity.sourceApp}</span>{/if}
       {#if activity.supersededBy}

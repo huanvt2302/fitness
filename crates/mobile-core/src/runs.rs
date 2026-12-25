@@ -5,20 +5,25 @@ use std::sync::{
     atomic::{AtomicBool, Ordering::SeqCst},
 };
 
-use fitness_contracts::{ActiveRun, RecoveryChoice, RunState};
+use fitness_contracts::{ActiveRun, OccurrenceRef, RunSplit, RunState};
 use fitness_domain::{
     activity::local_date,
-    fitness::recorder::{RecorderLimits, RecorderState, RunRecorder, Sample, SampleOutcome},
+    fitness::recorder::{RecorderLimits, RecorderState, RunRecorder, Sample, SampleOutcome, Split},
 };
 use sqlx::SqliteConnection;
 use tokio::sync::{Mutex, watch};
 use uuid::Uuid;
 
 use crate::{
-    Clock, CoreError, Storage,
+    Clock, CoreError, Now, Storage,
     overlap::resolve,
+    plans::link,
+    text::invalid,
     workouts::{ACTIVITY_OPEN, or_open},
 };
+
+/// A forgotten run would empty the battery.
+const MAX_RUN_ACTIVE_MS: u64 = 24 * 60 * 60 * 1000;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RunCommand {
@@ -83,7 +88,25 @@ impl RunService {
         self.sealed.store(false, SeqCst);
     }
 
-    pub async fn start(&self, utc_offset_minutes: i32) -> Result<ActiveRun, CoreError> {
+    /// Fails when a run, timer or gym workout is open. `start` checks it again.
+    pub async fn check_free(&self) -> Result<(), CoreError> {
+        let open: bool = sqlx::query_scalar(
+            "SELECT EXISTS (SELECT 1 FROM activity_sessions WHERE status IN ('RECORDING','PAUSED','INTERRUPTED'))",
+        )
+        .fetch_one(self.storage.reader())
+        .await?;
+        if open { Err(ACTIVITY_OPEN) } else { Ok(()) }
+    }
+
+    /// `plan` is the planned workout that this run is, with the time zone to look it up.
+    pub async fn start(
+        &self,
+        utc_offset_minutes: i32,
+        plan: Option<(&Now, OccurrenceRef)>,
+    ) -> Result<ActiveRun, CoreError> {
+        if !(-18 * 60..=18 * 60).contains(&utc_offset_minutes) {
+            return invalid("utcOffsetMinutes", "outOfRange");
+        }
         let mut slot = self.open.lock().await;
         if slot.is_some() {
             return Err(ACTIVITY_OPEN);
@@ -98,15 +121,22 @@ impl RunService {
             next_seq: 0,
         };
         let mut tx = self.storage.writer().begin().await?;
+        let (title, occurrence) = match plan {
+            Some((now, occurrence)) => (Some(link(&mut tx, now, &occurrence).await?), Some(occurrence)),
+            None => (None, None),
+        };
         sqlx::query(
             "INSERT INTO activity_sessions (id, activity_type, source, status, started_at_ms,
-               utc_offset_minutes, local_date, created_at_ms, updated_at_ms)
-             VALUES (?1, 'RUNNING', 'GPS', 'RECORDING', ?2, ?3, ?4, ?2, ?2)",
+               utc_offset_minutes, local_date, title, schedule_id, occurrence_date, created_at_ms, updated_at_ms)
+             VALUES (?1, 'RUNNING', 'GPS', 'RECORDING', ?2, ?3, ?4, ?5, ?6, ?7, ?2, ?2)",
         )
         .bind(open.id.to_string())
         .bind(wall)
         .bind(utc_offset_minutes)
         .bind(local_date(wall, utc_offset_minutes))
+        .bind(title)
+        .bind(occurrence.as_ref().map(|o| o.schedule_id.to_string()))
+        .bind(occurrence.as_ref().map(|o| &o.original_date))
         .execute(&mut *tx)
         .await
         .map_err(or_open)?;
@@ -147,8 +177,14 @@ impl RunService {
             }
         }
         // An empty batch still proves that recording is alive.
-        next.recorder.heartbeat(self.clock.mono_ms(), self.clock.wall_ms());
-        self.save(&mut tx, &next).await?;
+        let (mono, wall) = (self.clock.mono_ms(), self.clock.wall_ms());
+        next.recorder.heartbeat(mono, wall);
+        if next.recorder.state() == RecorderState::Recording
+            && next.recorder.active_ms(mono) >= MAX_RUN_ACTIVE_MS
+        {
+            next.recorder.pause(mono, wall)?;
+        }
+        self.save(&mut tx, &mut next).await?;
         tx.commit().await?;
         Ok(self.publish(&mut slot, next))
     }
@@ -159,12 +195,15 @@ impl RunService {
         let (mono, wall) = (self.clock.mono_ms(), self.clock.wall_ms());
         match command {
             RunCommand::Pause => next.recorder.pause(mono, wall)?,
+            RunCommand::Resume if next.recorder.active_ms(mono) >= MAX_RUN_ACTIVE_MS => {
+                return Err(CoreError::ConflictIn("run", "tooLong"));
+            }
             RunCommand::Resume => next.recorder.resume(mono, wall)?,
             RunCommand::Finish => next.recorder.finish(mono, wall)?,
             RunCommand::Discard => next.recorder.discard()?,
         }
         let mut tx = self.storage.writer().begin().await?;
-        self.save(&mut tx, &next).await?;
+        self.save(&mut tx, &mut next).await?;
         if command == RunCommand::Discard {
             // A discarded route has no reason to stay on the phone.
             sqlx::query("DELETE FROM activity_sessions WHERE id = ?1")
@@ -173,20 +212,16 @@ impl RunService {
                 .await?;
         }
         tx.commit().await?;
+        if command == RunCommand::Discard {
+            self.storage.empty_journal().await;
+        }
         Ok(self.publish(&mut slot, next))
     }
 
-    pub async fn recover(&self, id: Uuid, choice: RecoveryChoice) -> Result<ActiveRun, CoreError> {
-        let interrupted = self.current().await.is_some_and(|run| run.state == RunState::Interrupted);
-        if !interrupted {
-            return Err(CoreError::Conflict("the run is not interrupted"));
-        }
-        let command = match choice {
-            RecoveryChoice::Resume => RunCommand::Resume,
-            RecoveryChoice::Save => RunCommand::Finish,
-            RecoveryChoice::Discard => RunCommand::Discard,
-        };
-        self.command(id, command).await
+    /// Nobody saved anything for a while, although the run is recording.
+    pub async fn needs_service(&self) -> bool {
+        let mono = self.clock.mono_ms();
+        self.open.lock().await.as_ref().is_some_and(|open| open.recorder.is_silent(mono))
     }
 
     async fn load_unfinished(&self) -> Result<(), CoreError> {
@@ -207,7 +242,7 @@ impl RunService {
         if open.recorder.state() != RecorderState::Interrupted {
             open.recorder.interrupt()?;
             let mut tx = self.storage.writer().begin().await?;
-            self.save(&mut tx, &open).await?;
+            self.save(&mut tx, &mut open).await?;
             tx.commit().await?;
         }
         let mut slot = self.open.lock().await;
@@ -215,7 +250,8 @@ impl RunService {
         Ok(())
     }
 
-    async fn save(&self, connection: &mut SqliteConnection, open: &Open) -> Result<(), CoreError> {
+    async fn save(&self, connection: &mut SqliteConnection, open: &mut Open) -> Result<(), CoreError> {
+        let splits = open.recorder.take_splits();
         let recorder = &open.recorder;
         let ended = (recorder.state() == RecorderState::Completed)
             .then(|| recorder.last_wall_ms().max(recorder.started_wall_ms()));
@@ -234,7 +270,7 @@ impl RunService {
         .await?;
         sqlx::query(
             "UPDATE running_sessions SET recorder_state = ?2, current_segment = ?3, accepted_points = ?4,
-               rejected_points = ?5, gap_ms = ?6, updated_at_ms = ?7 WHERE session_id = ?1",
+               rejected_points = ?5, gap_ms = ?6, updated_at_ms = ?7, no_signal_ms = ?8 WHERE session_id = ?1",
         )
         .bind(open.id.to_string())
         .bind(encode(recorder)?)
@@ -243,8 +279,20 @@ impl RunService {
         .bind(recorder.rejected())
         .bind(to_i64(recorder.gap_ms()))
         .bind(now)
+        .bind(to_i64(recorder.no_signal_ms()))
         .execute(&mut *connection)
         .await?;
+        for split in splits {
+            sqlx::query("INSERT INTO run_splits VALUES (?1, ?2, ?3, ?4, ?5, ?6)")
+                .bind(open.id.to_string())
+                .bind(split.position)
+                .bind(split.distance_m)
+                .bind(to_i64(split.active_ms))
+                .bind(split.pace_s_per_km)
+                .bind(split.has_gap)
+                .execute(&mut *connection)
+                .await?;
+        }
         if ended.is_some() { resolve(connection, open.id).await } else { Ok(()) }
     }
 
@@ -267,8 +315,11 @@ impl RunService {
             active_ms: to_i64(recorder.active_ms(mono)),
             distance_m: recorder.distance_m(),
             pace_s_per_km: recorder.pace_s_per_km(mono),
+            current_pace_s_per_km: recorder.current_pace_s_per_km(mono),
             has_signal: recorder.has_recent_signal(mono),
             gap_ms: to_i64(recorder.gap_ms()),
+            no_signal_ms: to_i64(recorder.no_signal_ms()),
+            last_split: recorder.last_split().map(split),
             saved_points: recorder.accepted(),
         }
     }
@@ -279,6 +330,16 @@ impl RunService {
         *slot = (!finished).then_some(open);
         self.progress.send_replace(Some(view.clone()));
         view
+    }
+}
+
+fn split(split: Split) -> RunSplit {
+    RunSplit {
+        position: split.position,
+        distance_m: split.distance_m,
+        active_ms: to_i64(split.active_ms),
+        pace_s_per_km: split.pace_s_per_km,
+        has_gap: split.has_gap,
     }
 }
 

@@ -103,6 +103,8 @@ pub enum PermissionResult {
     Denied,
     /// Android will not show the question again. Only system settings can change it.
     Blocked,
+    /// Only for the location: a position that can be wrong by kilometres.
+    Approximate,
 }
 
 #[derive(Deserialize)]
@@ -191,6 +193,11 @@ impl<R: Runtime> AndroidPlatform<R> {
         self.call("notificationPermission", Nothing {}).await.map(|v: Value<_>| v.value)
     }
 
+    /// What this phone allows now. Asks the person nothing.
+    pub async fn recording_check<T: DeserializeOwned>(&self) -> Result<T, PlatformError> {
+        self.call("recordingCheck", Nothing {}).await
+    }
+
     /// Call only after a tap, while the app is visible.
     pub async fn recording_start(&self, session_id: &str) -> Result<(), PlatformError> {
         self.call("recordingStart", serde_json::json!({ "sessionId": session_id })).await
@@ -215,7 +222,7 @@ impl<R: Runtime> AndroidPlatform<R> {
         self.call("reminderState", Nothing {}).await
     }
 
-    /// Opens a page of the phone's settings about this app: `NOTIFICATIONS` or `APP`.
+    /// Opens a page of the phone's settings about this app: `NOTIFICATIONS`, `APP`, or `LOCATION` for the whole phone.
     pub async fn phone_page_open(&self, page: &str) -> Result<(), PlatformError> {
         self.call("phonePageOpen", serde_json::json!({ "page": page })).await
     }

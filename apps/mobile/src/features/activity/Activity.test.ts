@@ -1,22 +1,9 @@
 import { afterEach, expect, test } from 'vitest';
 
-import type { ActiveRun } from '../../lib/ipc';
-import { answer, button, closeApp, dialog, fail, open, openLink, page, tab, tap } from '../../test/app';
+import { closeApp, fail, open, page, tab, tap } from '../../test/app';
 import { activity } from '../../test/fitness';
 
 afterEach(closeApp);
-
-const run: ActiveRun = {
-  sessionId: 'a',
-  state: 'RECORDING',
-  startedAtMs: 0,
-  activeMs: 65_000,
-  distanceM: null,
-  paceSPerKm: null,
-  hasSignal: false,
-  gapMs: 0,
-  savedPoints: 0,
-};
 
 test('without records, every part of the tab says so', async () => {
   await open('SIGNED_IN');
@@ -75,31 +62,4 @@ test('the week shows totals and goals', async () => {
   expect(await page().findByText('2 workouts')).toBeInTheDocument();
   expect(page().getByText('Time: 1:05:00')).toBeInTheDocument();
   expect(page().getByText('2 of 3 workouts')).toBeInTheDocument();
-});
-
-test('a run shows a missing distance as not available, not zero', async () => {
-  await open('SIGNED_IN', { run_start: () => run });
-  await openLink('Run with GPS (trial)');
-  await tap('Start run');
-  expect(await page().findByText('1:05')).toBeInTheDocument();
-  expect(page().getByText('Not available')).toBeInTheDocument();
-  expect(page().getByText('Waiting for GPS')).toBeInTheDocument();
-});
-
-test('an interrupted run offers three choices, and asks before it is discarded', async () => {
-  const app = await open('SIGNED_IN', {
-    run_start: () => ({ ...run, state: 'INTERRUPTED', distanceM: 1500 }),
-    run_recover: () => ({ ...run, state: 'COMPLETED' }),
-  });
-  await openLink('Run with GPS (trial)');
-  await tap('Start run');
-  expect(await page().findByText('1.50 km')).toBeInTheDocument();
-  expect(await button('Continue run')).toBeInTheDocument();
-  await tap('Discard run');
-  await dialog();
-  await answer('Cancel');
-  expect(app.asked('run_recover')).toHaveLength(0);
-  await tap('Save what was recorded');
-  expect(await page().findByRole('button', { name: 'Start run' })).toBeInTheDocument();
-  expect(app.asked('run_recover')).toEqual([{ sessionId: 'a', choice: 'SAVE' }]);
 });

@@ -204,7 +204,13 @@ class ReminderAnswerReceiver : BroadcastReceiver() {
 /** Restart, app update, and time or time-zone changes make the old list wrong. */
 class RescheduleReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        inBackground { Alarms.rebuild(context) }
+        inBackground {
+            Alarms.rebuild(context)
+            // Both ended the recording of an open run.
+            if (intent.action == Intent.ACTION_BOOT_COMPLETED || intent.action == Intent.ACTION_MY_PACKAGE_REPLACED) {
+                RecordingService.showInterrupted(context)
+            }
+        }
     }
 }
 

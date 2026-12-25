@@ -1,6 +1,4 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
-
   import { Action } from '../../lib/action.svelte';
   import Button from '../../lib/components/Button.svelte';
   import Empty from '../../lib/components/Empty.svelte';
@@ -22,7 +20,6 @@
   import { openSession, startGym } from './open';
   import OpenNow from './OpenNow.svelte';
 
-  const watching = new Action();
   const starting = new Action();
   const open = new Source(openSession);
   const plan = new Source(async () => {
@@ -46,12 +43,10 @@
       await startGym(null);
       await router.push({ name: 'session' });
     });
-
-  onMount(() => void watching.read(run.watch));
 </script>
 
 <Screen title={t('activity.title')} back={false}>
-  <ErrorBox error={watching.error} />
+  <ErrorBox error={run.watching.error} retry={run.watch} busy={run.watching.busy} />
   <ErrorBox error={open.error} retry={open.reload} busy={open.busy} />
   {#if isOpen}<OpenNow run={run.open} open={open.value ?? null} />{/if}
 
@@ -82,6 +77,7 @@
       <p>{t('activity.finishFirst')}</p>
     {:else}
       <Button kind="primary" icon="STRONG" busy={starting.busy} onclick={gym}>{t('activity.gym')}</Button>
+      <Button icon="activity" onclick={() => void router.push({ name: 'run' })}>{t('run.start')}</Button>
       <Button icon="wait" onclick={() => void router.push({ name: 'timer-start' })}>
         {t('activity.timer')}
       </Button>
@@ -129,7 +125,7 @@
         { label: t('progress.title'), icon: 'chart', route: { name: 'progress' } },
         { label: t('goals.title'), icon: 'target', route: { name: 'goals' } },
         { label: t('reminders.title'), icon: 'bell', route: { name: 'reminders' } },
-        { label: t('run.title'), icon: 'activity', route: { name: 'run' } },
+        { label: t('run.history'), icon: 'activity', route: { name: 'runs' } },
         { label: t('health.title'), icon: 'HEART', route: { name: 'health' } },
       ]}
     />

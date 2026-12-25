@@ -74,7 +74,7 @@ async fn nothing_is_sent_without_a_fresh_confirmation() {
     assert_eq!(phone.server.with(|s| s.ended.clone()), ["access-2", "access-3"]);
     // An unfinished run stops it before Google is asked.
     phone.google_gives(Ok(Some(1)));
-    core.account().unwrap().runs.start(420).await.unwrap();
+    core.account().unwrap().runs.start(420, None).await.unwrap();
     let asked = phone.google.nonces.lock().unwrap().len();
     assert_eq!(ipc(core.delete_account().await.unwrap_err()), (ErrorCode::Conflict, "run/unfinished".into()));
     assert_eq!(phone.google.nonces.lock().unwrap().len(), asked);
@@ -102,7 +102,7 @@ async fn a_refusal_deletes_nothing() {
     assert_eq!(error, (ErrorCode::Unauthenticated, "account/notDeleted".into()));
     assert!(!phone.has_task() && !files_of(&phone, 1).is_empty());
     // The account stays usable.
-    core.account().unwrap().runs.start(420).await.unwrap();
+    core.account().unwrap().runs.start(420, None).await.unwrap();
 }
 
 #[tokio::test]

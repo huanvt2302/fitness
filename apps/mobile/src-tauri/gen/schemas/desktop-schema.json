@@ -651,16 +651,46 @@
           "markdownDescription": "Enables the routine_save command without any pre-configured scope."
         },
         {
+          "description": "Enables the run_check command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-run-check",
+          "markdownDescription": "Enables the run_check command without any pre-configured scope."
+        },
+        {
           "description": "Enables the run_current command without any pre-configured scope.",
           "type": "string",
           "const": "allow-run-current",
           "markdownDescription": "Enables the run_current command without any pre-configured scope."
         },
         {
+          "description": "Enables the run_delete_route command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-run-delete-route",
+          "markdownDescription": "Enables the run_delete_route command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the run_discard command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-run-discard",
+          "markdownDescription": "Enables the run_discard command without any pre-configured scope."
+        },
+        {
           "description": "Enables the run_finish command without any pre-configured scope.",
           "type": "string",
           "const": "allow-run-finish",
           "markdownDescription": "Enables the run_finish command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the run_get command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-run-get",
+          "markdownDescription": "Enables the run_get command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the run_list command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-run-list",
+          "markdownDescription": "Enables the run_list command without any pre-configured scope."
         },
         {
           "description": "Enables the run_pause command without any pre-configured scope.",
@@ -679,6 +709,12 @@
           "type": "string",
           "const": "allow-run-resume",
           "markdownDescription": "Enables the run_resume command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the run_route command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-run-route",
+          "markdownDescription": "Enables the run_route command without any pre-configured scope."
         },
         {
           "description": "Enables the run_start command without any pre-configured scope.",
@@ -1233,16 +1269,46 @@
           "markdownDescription": "Denies the routine_save command without any pre-configured scope."
         },
         {
+          "description": "Denies the run_check command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-run-check",
+          "markdownDescription": "Denies the run_check command without any pre-configured scope."
+        },
+        {
           "description": "Denies the run_current command without any pre-configured scope.",
           "type": "string",
           "const": "deny-run-current",
           "markdownDescription": "Denies the run_current command without any pre-configured scope."
         },
         {
+          "description": "Denies the run_delete_route command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-run-delete-route",
+          "markdownDescription": "Denies the run_delete_route command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the run_discard command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-run-discard",
+          "markdownDescription": "Denies the run_discard command without any pre-configured scope."
+        },
+        {
           "description": "Denies the run_finish command without any pre-configured scope.",
           "type": "string",
           "const": "deny-run-finish",
           "markdownDescription": "Denies the run_finish command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the run_get command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-run-get",
+          "markdownDescription": "Denies the run_get command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the run_list command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-run-list",
+          "markdownDescription": "Denies the run_list command without any pre-configured scope."
         },
         {
           "description": "Denies the run_pause command without any pre-configured scope.",
@@ -1261,6 +1327,12 @@
           "type": "string",
           "const": "deny-run-resume",
           "markdownDescription": "Denies the run_resume command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the run_route command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-run-route",
+          "markdownDescription": "Denies the run_route command without any pre-configured scope."
         },
         {
           "description": "Denies the run_start command without any pre-configured scope.",

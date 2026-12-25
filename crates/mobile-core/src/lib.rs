@@ -20,6 +20,7 @@ mod privacy;
 pub mod progress;
 pub mod redact;
 pub mod reminders;
+pub mod running;
 pub mod runs;
 mod session;
 mod settings;

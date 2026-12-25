@@ -40,6 +40,7 @@ pub async fn command(core: &MobileCore, session: &str, command: &str) -> Reply {
     let command = match command {
         "PAUSE" => RunCommand::Pause,
         "RESUME" => RunCommand::Resume,
+        "FINISH" => RunCommand::Finish,
         _ => return Err(invalid("command")),
     };
     to_value(open_account(core)?.runs.command(id(session)?, command).await?)
@@ -151,7 +152,7 @@ mod tests {
         let core = core(dir.path(), Some(Uuid::from_u128(7)));
         assert_eq!(code(&answer(append(&core, "x", "not json"))), "VALIDATION");
         assert_eq!(code(&answer(append(&core, "x", "[]"))), "VALIDATION");
-        assert_eq!(code(&answer(command(&core, "x", "FINISH"))), "VALIDATION");
+        assert_eq!(code(&answer(command(&core, "x", "DISCARD"))), "VALIDATION");
         assert_eq!(code(&answer(rebuild_reminders(&core, "Nowhere"))), "VALIDATION");
         assert_eq!(code(&answer(show_reminder(&core, "UTC", "x"))), "VALIDATION");
         assert_eq!(code(&answer(answer_reminder(&core, "UTC", "1", "OPEN"))), "VALIDATION");
@@ -180,12 +181,14 @@ mod tests {
         let account = core.account().unwrap();
         assert_eq!(answer(current(&core)), r#"{"ok":{"run":null}}"#);
 
-        let run = tauri::async_runtime::block_on(account.runs.start(420)).unwrap();
+        let run = tauri::async_runtime::block_on(account.runs.start(420, None)).unwrap();
         let id = run.session_id.to_string();
         let read = |reply: String| serde_json::from_str::<Value>(&reply).unwrap();
         assert_eq!(read(answer(current(&core)))["ok"]["run"]["sessionId"], id);
         assert_eq!(read(answer(append(&core, &id, "[]")))["ok"]["state"], "RECORDING");
         assert_eq!(read(answer(command(&core, &id, "PAUSE")))["ok"]["state"], "PAUSED");
+        assert_eq!(read(answer(command(&core, &id, "FINISH")))["ok"]["state"], "COMPLETED");
+        assert_eq!(code(&answer(command(&core, &id, "FINISH"))), "NOT_FOUND");
 
         let now = now("Asia/Ho_Chi_Minh").unwrap();
         let today = now.zone.to_datetime(jiff::Timestamp::now()).date();

@@ -168,6 +168,7 @@ pub async fn phone_page_open(app: AppHandle, request: PhonePageRequest) -> Reply
     let page = match request.page {
         PhonePage::Notifications => "NOTIFICATIONS",
         PhonePage::App => "APP",
+        PhonePage::Location => "LOCATION",
     };
     let opened: Result<(), PlatformError> = app.android_platform().phone_page_open(page).await;
     opened.map_err(platform_failed)

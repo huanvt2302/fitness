@@ -13,6 +13,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.os.RemoteException
 import android.provider.Settings
 import androidx.activity.ComponentActivity
@@ -21,6 +22,7 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.credentials.CredentialManager
 import androidx.health.connect.client.PermissionController
@@ -152,7 +154,11 @@ class PlatformPlugin(private val activity: Activity) : Plugin(activity) {
         permission(invoke, Manifest.permission.ACCESS_FINE_LOCATION, "location", "locationResult")
 
     @PermissionCallback
-    fun locationResult(invoke: Invoke) = permissionResult(invoke, Manifest.permission.ACCESS_FINE_LOCATION)
+    fun locationResult(invoke: Invoke) {
+        val name = Manifest.permission.ACCESS_FINE_LOCATION
+        val approximate = !isGranted(name) && isGranted(Manifest.permission.ACCESS_COARSE_LOCATION)
+        if (approximate) resolve(invoke, value("APPROXIMATE")) else permissionResult(invoke, name)
+    }
 
     @Command
     fun notificationPermission(invoke: Invoke) {
@@ -184,13 +190,39 @@ class PlatformPlugin(private val activity: Activity) : Plugin(activity) {
     // Recording
 
     @Command
+    fun recordingCheck(invoke: Invoke) = answer(invoke) {
+        val hasGps = hasGps()
+        val location = context.getSystemService(LocationManager::class.java)
+        val newer = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
+        JSONObject()
+            .put("hasGps", hasGps)
+            .put("precise", isGranted(Manifest.permission.ACCESS_FINE_LOCATION))
+            .put("approximate", isGranted(Manifest.permission.ACCESS_COARSE_LOCATION))
+            .put("locationOn", hasGps && location.isProviderEnabled(LocationManager.GPS_PROVIDER))
+            .put("notificationsOn", NotificationManagerCompat.from(context).areNotificationsEnabled())
+            .put(
+                "locationPowerSaveMode",
+                if (newer) context.getSystemService(PowerManager::class.java).locationPowerSaveMode else 0,
+            )
+            .put("backgroundRestricted", isRestricted())
+            .put("manufacturer", Build.MANUFACTURER.orEmpty())
+    }
+
+    private fun hasGps(): Boolean {
+        val providers = context.getSystemService(LocationManager::class.java)?.allProviders.orEmpty()
+        return LocationManager.GPS_PROVIDER in providers
+    }
+
+    private fun isRestricted() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P &&
+        context.getSystemService(ActivityManager::class.java).isBackgroundRestricted
+
+    @Command
     fun recordingStart(invoke: Invoke) {
         if (!isGranted(Manifest.permission.ACCESS_FINE_LOCATION)) {
             return invoke.reject("permission", "PERMISSION_DENIED")
         }
         // Asking a missing receiver for positions would end the app.
-        val providers = context.getSystemService(LocationManager::class.java)?.allProviders.orEmpty()
-        if (LocationManager.GPS_PROVIDER !in providers) return invoke.reject("gps", "UNAVAILABLE")
+        if (!hasGps()) return invoke.reject("gps", "UNAVAILABLE")
         try {
             RecordingService.start(context, invoke.getArgs().getString("sessionId"))
             invoke.resolve()
@@ -218,19 +250,24 @@ class PlatformPlugin(private val activity: Activity) : Plugin(activity) {
 
     @Command
     fun reminderState(invoke: Invoke) = answer(invoke) {
-        val restricted = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P &&
-            context.getSystemService(ActivityManager::class.java).isBackgroundRestricted
-        JSONObject().put("allowed", Alarms.areAllowed(context)).put("backgroundRestricted", restricted)
+        JSONObject().put("allowed", Alarms.areAllowed(context)).put("backgroundRestricted", isRestricted())
     }
 
     @Command
     fun phonePageOpen(invoke: Invoke) = answer(invoke) {
-        val intent = if (invoke.getArgs().getString("page") == "NOTIFICATIONS") {
-            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-        } else {
-            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
+        val intent = when (invoke.getArgs().getString("page")) {
+            "NOTIFICATIONS" -> Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+            "LOCATION" -> Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)
+            else -> Intent(
+                Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null),
+            )
         }
-        context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        try {
+            context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (_: ActivityNotFoundException) {
+            context.startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
         null
     }
 

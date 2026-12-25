@@ -3,7 +3,6 @@
   import Activities from './activity/Activities.svelte';
   import ActivityEdit from './activity/ActivityEdit.svelte';
   import ActivityView from './activity/ActivityView.svelte';
-  import RunScreen from './activity/RunScreen.svelte';
   import Session from './activity/Session.svelte';
   import TimerStart from './activity/TimerStart.svelte';
   import Exercises from './gym/Exercises.svelte';
@@ -17,6 +16,9 @@
   import Reminders from './plan/Reminders.svelte';
   import Goals from './progress/Goals.svelte';
   import Progress from './progress/Progress.svelte';
+  import BatteryHelp from './run/BatteryHelp.svelte';
+  import Runs from './run/Runs.svelte';
+  import RunScreen from './run/RunScreen.svelte';
 
   let { route }: { route: FitnessRoute } = $props();
 </script>
@@ -36,6 +38,8 @@
 {:else if route.name === 'reminders'}<Reminders />
 {:else if route.name === 'progress'}<Progress />
 {:else if route.name === 'goals'}<Goals />
-{:else if route.name === 'run'}<RunScreen />
+{:else if route.name === 'run'}<RunScreen occurrence={route.occurrence} />
+{:else if route.name === 'runs'}<Runs />
+{:else if route.name === 'run-battery'}<BatteryHelp />
 {:else}<HealthScreen />
 {/if}

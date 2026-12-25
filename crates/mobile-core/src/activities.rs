@@ -44,6 +44,14 @@ pub(crate) async fn detail(
             .await?;
     let is_gym = activity.source == SourceKind::Gym;
     let gym = if is_gym { Some(gym::workout(connection, now, id).await?) } else { None };
+    // As while the run was recorded: the time without a signal says nothing about the pace.
+    let no_signal: i64 =
+        sqlx::query_scalar("SELECT no_signal_ms FROM running_sessions WHERE session_id = ?1")
+            .bind(id.to_string())
+            .fetch_optional(&mut *connection)
+            .await?
+            .unwrap_or(0);
+    let measured = activity.active_ms.saturating_sub(no_signal).max(0).unsigned_abs();
     let has_pace = matches!(
         ActivityType::from(activity.activity_type),
         ActivityType::Running | ActivityType::Walking | ActivityType::Cycling
@@ -52,7 +60,7 @@ pub(crate) async fn detail(
     Ok(ActivityDetail {
         edit: scope(activity.source),
         can_delete: true,
-        pace_s_per_km: distance.and_then(|m| average_pace_s_per_km(activity.active_ms.unsigned_abs(), m)),
+        pace_s_per_km: distance.and_then(|m| average_pace_s_per_km(measured, m)),
         occurrence: occurrence(plan.as_deref(), original)?,
         gym,
         activity,

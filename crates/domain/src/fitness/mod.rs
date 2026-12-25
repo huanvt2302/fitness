@@ -1,4 +1,6 @@
+pub mod readiness;
 pub mod recorder;
+pub mod route;
 
 /// Mean Earth radius used by the haversine formula.
 const EARTH_RADIUS_M: f64 = 6_371_008.8;

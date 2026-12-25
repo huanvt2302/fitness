@@ -113,7 +113,7 @@ async fn the_move_is_safe_at_every_stop() {
 async fn android_services_find_the_account_without_a_window() {
     let (phone, core) = Phone::signed_in().await;
     core.account().unwrap().storage.create_activity(activity(), NOW).await.unwrap();
-    let run = core.account().unwrap().runs.start(420).await.unwrap();
+    let run = core.account().unwrap().runs.start(420, None).await.unwrap();
     drop(core);
     phone.server.cut().await;
     let service = phone.open().await;
@@ -158,7 +158,7 @@ async fn signing_out_deletes_everything_but_the_records() {
 async fn signing_out_is_refused_during_a_run() {
     let (phone, core) = Phone::signed_in().await;
     let account = core.account().unwrap();
-    let run = account.runs.start(420).await.unwrap();
+    let run = account.runs.start(420, None).await.unwrap();
     let error = IpcError::from(core.sign_out().await.unwrap_err());
     assert_eq!((error.code, error.fields[0].field.as_str()), (ErrorCode::Conflict, "run"));
     assert_eq!(error.fields[0].reason, "unfinished");
@@ -167,7 +167,7 @@ async fn signing_out_is_refused_during_a_run() {
     account.runs.command(run.session_id, RunCommand::Discard).await.unwrap();
     core.sign_out().await.unwrap();
     // A command that still holds the old account cannot start a run in it.
-    assert!(account.runs.start(420).await.is_err());
+    assert!(account.runs.start(420, None).await.is_err());
 }
 
 #[tokio::test]

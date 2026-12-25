@@ -20,6 +20,7 @@
   import Profile from './features/profile/Profile.svelte';
   import AppearanceScreen from './features/settings/AppearanceScreen.svelte';
   import DeleteData from './features/settings/DeleteData.svelte';
+  import RunBar from './features/run/RunBar.svelte';
   import Settings from './features/settings/Settings.svelte';
   import ClockStrip from './lib/components/ClockStrip.svelte';
   import NoticeBar from './lib/components/NoticeBar.svelte';
@@ -27,15 +28,25 @@
   import TabBar from './lib/components/TabBar.svelte';
   import { health } from './lib/health.svelte';
   import type { SessionState } from './lib/ipc';
-  import { router } from './lib/router.svelte';
+  import { router, type FitnessRoute } from './lib/router.svelte';
+  import { run } from './lib/run.svelte';
 
   let { state }: { state: SessionState } = $props();
 
-  onMount(() => void health.automatic());
+  onMount(() => {
+    run.watch();
+    void health.automatic();
+  });
 
   const TABS = ['feed', 'friends', 'activity', 'profile'];
+  /** A run belongs to the open account, not to the session, so it can be finished after signing out. */
+  const RUNNING = ['run', 'run-battery'];
   const question = $derived(router.current.dialog?.question);
   const tabs = $derived(state === 'SIGNED_IN' && TABS.includes(router.screen.route.name));
+  /** The Activity tab shows the run itself. */
+  const bar = $derived(
+    state === 'SIGNED_IN' ? tabs && router.screen.route.name !== 'activity' : router.stack.length === 1,
+  );
 </script>
 
 <div class="flex min-h-dvh flex-col" style:padding-top="env(safe-area-inset-top)">
@@ -50,6 +61,7 @@
     >
       {#if route.name === 'terms'}<Terms />
       {:else if route.name === 'appearance'}<AppearanceScreen />
+      {:else if RUNNING.includes(route.name)}<FitnessScreen route={route as FitnessRoute} />
       {:else if state === 'SIGNED_OUT'}<Welcome />
       {:else if state === 'NEEDS_PROFILE' && route.name !== 'delete'}<NewProfile />
       {:else if route.name === 'feed'}<Feed />
@@ -73,6 +85,7 @@
   {/each}
   <div class="sticky bottom-0 z-10" inert={question !== undefined}>
     <NoticeBar />
+    {#if bar}<RunBar />{/if}
     {#if tabs}<TabBar />{/if}
   </div>
 </div>

@@ -56,11 +56,20 @@ pub fn bindings() -> String {
         HealthPermissionRequest,
         SyncResult,
         RunState,
+        RunSplit,
         ActiveRun,
+        RunProblem,
+        RunWarning,
+        PhoneMaker,
+        RunCheck,
+        RunSummary,
+        RunDetail,
+        RunRouteRequest,
+        RouteState,
+        RunRoute,
+        RouteShape,
         RunStartRequest,
         RunRequest,
-        RecoveryChoice,
-        RunRecoverRequest,
         PostVisibility,
         CreateProfileRequest,
         MyProfile,
@@ -227,7 +236,12 @@ pub fn bindings() -> String {
         "run_pause": RunRequest => ActiveRun,
         "run_resume": RunRequest => ActiveRun,
         "run_finish": RunRequest => ActiveRun,
-        "run_recover": RunRecoverRequest => ActiveRun,
+        "run_check": () => RunCheck,
+        "run_discard": RunRequest => ActiveRun,
+        "run_list": PageRequest => Page<RunSummary>,
+        "run_get": RunRequest => RunDetail,
+        "run_route": RunRouteRequest => RunRoute,
+        "run_delete_route": RunRequest => RunDetail,
         "auth_sign_in_google": () => Option<SessionState>,
         "auth_sign_out": () => (),
         "profile_create": CreateProfileRequest => MyProfile,
@@ -283,5 +297,8 @@ mod tests {
         assert!(text.contains("app_status: { request: null; response: AppStatus }"));
         assert!(text.contains("startedAtMs: number"));
         assert!(!text.contains("bigint"));
+        // The interface never receives a position on the earth.
+        let lower = text.to_lowercase();
+        assert!(["latitude", "longitude"].iter().all(|word| !lower.contains(word)));
     }
 }

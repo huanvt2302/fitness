@@ -4,7 +4,12 @@
     <string name="recording_title">Recording your run</string>
     <string name="recording_paused">Run paused</string>
     <string name="recording_waiting">Waiting for GPS</string>
-    <string name="recording_progress">%1$s · %2$s km</string>
+    <string name="recording_distance">%1$s km</string>
+    <string name="recording_distance_pace">%1$s km · %2$s /km</string>
+    <string name="recording_distance_waiting">%1$s km · Waiting for GPS</string>
+    <string name="recording_time_distance">%1$s · %2$s km</string>
+    <string name="recording_not_saving">Your run is not being saved. Free some storage.</string>
+    <string name="recording_finish">Finish</string>
     <string name="recording_pause">Pause</string>
     <string name="recording_resume">Resume</string>
     <string name="recording_interrupted_title">Your run was interrupted</string>

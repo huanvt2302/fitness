@@ -9,6 +9,7 @@ import { health } from './health';
 import { plan } from './plan';
 import { posts } from './posts';
 import { progress } from './progress';
+import { run } from './run';
 import { settings } from './settings';
 
 export const parts = {
@@ -23,6 +24,7 @@ export const parts = {
   plan,
   progress,
   health,
+  run,
 };
 
 const en = {
@@ -37,6 +39,7 @@ const en = {
   ...plan.en,
   ...progress.en,
   ...health.en,
+  ...run.en,
 };
 
 export type MessageKey = keyof typeof en;
@@ -53,6 +56,7 @@ const vi: Record<MessageKey, string> = {
   ...plan.vi,
   ...progress.vi,
   ...health.vi,
+  ...run.vi,
 };
 
 export const messages = { en, vi };
@@ -110,4 +114,9 @@ export function formatStart(ms: number, utcOffsetMinutes: number): string {
 
 export function formatNumber(value: number, digits = 0): string {
   return new Intl.NumberFormat(locale, { maximumFractionDigits: digits }).format(value);
+}
+
+export function formatFixed(value: number, digits: number): string {
+  const options = { minimumFractionDigits: digits, maximumFractionDigits: digits };
+  return new Intl.NumberFormat(locale, options).format(value);
 }

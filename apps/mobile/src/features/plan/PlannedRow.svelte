@@ -6,6 +6,7 @@
   import { t } from '../../lib/i18n';
   import { call, type OccurrenceAction, type PlannedWorkout } from '../../lib/ipc';
   import { router, type Choice } from '../../lib/router.svelte';
+  import { run } from '../../lib/run.svelte';
   import { startGym, startTimer } from '../activity/open';
 
   /** `blocked`: something else is open, so nothing can be started. */
@@ -19,6 +20,7 @@
   const start = () =>
     action.run(async () => {
       const { activityType, routineId, occurrence } = workout;
+      if (activityType === 'RUNNING') return router.push({ name: 'run', occurrence });
       if (activityType === 'GYM') await startGym(routineId, occurrence);
       else await startTimer(activityType, title, occurrence);
       await router.push({ name: 'session' });
@@ -56,8 +58,10 @@
   <div>
     <p class="font-semibold">{title}</p>
     <p class="text-muted">
-      {workout.localTime} · {t(`activity.${workout.activityType}`)}{#if workout.plannedMinutes}
-        · {t('plan.minutes', { count: workout.plannedMinutes })}{/if}
+      {workout.localTime} · {t(`activity.${workout.activityType}`)}{#if workout.plannedMinutes}&nbsp;· {t(
+          'plan.minutes',
+          { count: workout.plannedMinutes },
+        )}{/if}
     </p>
     <p class="text-sm">
       {t(`occurrence.${status}`)}{#if workout.isMoved}, {t('plan.moved')}{/if}
@@ -68,7 +72,7 @@
     {#if workout.sessionId}
       {const id = $derived(workout.sessionId)}
       {#if status === 'IN_PROGRESS'}
-        <Button kind="primary" onclick={() => void router.push({ name: 'session' })}>
+        <Button kind="primary" onclick={() => void router.push({ name: run.open ? 'run' : 'session' })}>
           {t('plan.continue')}
         </Button>
       {:else}

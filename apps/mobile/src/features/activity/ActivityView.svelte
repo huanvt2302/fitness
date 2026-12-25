@@ -11,6 +11,7 @@
   import { clock, kilometres, pace } from '../../lib/values';
   import GymSets from '../gym/GymSets.svelte';
   import ActivityOrigin from '../health/ActivityOrigin.svelte';
+  import RunDetail from '../run/RunDetail.svelte';
   import { nameOf } from './open';
 
   let { id }: { id: string } = $props();
@@ -76,6 +77,7 @@
           {editingSets ? t('gym.set.edit.end') : t('gym.set.edit')}
         </Button>
       {/if}
+      {#if activity.source === 'GPS'}<RunDetail {id} />{/if}
       <ActivityOrigin {activity} changed={fitness.changed} />
       <Button onclick={() => void router.push({ name: 'activity-edit', id })}>{t('activity.edit')}</Button>
       {#if detail.canDelete}

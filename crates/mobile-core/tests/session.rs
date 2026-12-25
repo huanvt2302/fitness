@@ -47,7 +47,7 @@ async fn a_person_signs_in_and_stays_signed_in_offline() {
     for _ in 0..3 {
         let core = phone.start().await;
         let status = core.app_status("1").await.unwrap();
-        assert_eq!((status.session, status.schema_version), (SessionState::SignedIn, Some(5)));
+        assert_eq!((status.session, status.schema_version), (SessionState::SignedIn, Some(6)));
         let profile = core.my_profile().await.unwrap();
         assert_eq!((profile.profile.username.as_str(), profile.saved_at_ms), ("an", Some(common::NOW)));
     }
@@ -257,7 +257,7 @@ async fn an_account_in_deletion_signs_out() {
 async fn a_run_outlives_its_session_and_keeps_others_out() {
     let (phone, core) = Phone::signed_in().await;
     let account = core.account().unwrap();
-    let run = account.runs.start(420).await.unwrap();
+    let run = account.runs.start(420, None).await.unwrap();
     phone.clock.advance(3600);
     phone.server.with(|s| s.refresh.clear());
     assert!(core.my_profile().await.is_err());
@@ -280,14 +280,14 @@ async fn a_run_outlives_its_session_and_keeps_others_out() {
 async fn the_same_person_can_return_during_a_run() {
     let (phone, core) = Phone::signed_in().await;
     let account = core.account().unwrap();
-    let run = account.runs.start(420).await.unwrap();
+    let run = account.runs.start(420, None).await.unwrap();
     phone.clock.advance(3600);
     phone.server.with(|s| s.refresh.clear());
     assert!(core.my_profile().await.is_err());
     assert_eq!(core.sign_in_google().await.unwrap(), Some(SessionState::SignedIn));
     account.runs.command(run.session_id, RunCommand::Finish).await.unwrap();
     // Still open, and a new run can start.
-    core.account().unwrap().runs.start(420).await.unwrap();
+    core.account().unwrap().runs.start(420, None).await.unwrap();
     phone.draft(&core).await;
 }
 

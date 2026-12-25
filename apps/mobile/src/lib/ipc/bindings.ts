@@ -98,15 +98,72 @@ export type OverlapRequest = { activityId: string, otherId: string, choice: Over
 export type HealthPermissionRequest = { types: Array<HealthDataType>, };
 export type SyncResult = { added: number, updated: number, removed: number, unchanged: number, skipped: number, };
 export type RunState = "RECORDING" | "PAUSED" | "INTERRUPTED" | "COMPLETED" | "DISCARDED";
+export type RunSplit = { 
+/**
+ * 1 for the first kilometre.
+ */
+position: number, 
+/**
+ * 1000, or less for the last one.
+ */
+distanceM: number, activeMs: number, paceSPerKm: number | null, 
+/**
+ * GPS or recording was missing for a while.
+ */
+hasGap: boolean, };
 export type ActiveRun = { sessionId: string, state: RunState, startedAtMs: number, activeMs: number, 
 /**
- * `null` until there is a usable signal.
+ * `null` until there was a usable position.
  */
-distanceM: number | null, paceSPerKm: number | null, hasSignal: boolean, gapMs: number, savedPoints: number, };
-export type RunStartRequest = { utcOffsetMinutes: number, };
+distanceM: number | null, 
+/**
+ * Average over the time with a signal.
+ */
+paceSPerKm: number | null, 
+/**
+ * Over about the last 30 seconds. `null` while standing, paused or without a signal.
+ */
+currentPaceSPerKm: number | null, hasSignal: boolean, 
+/**
+ * Nothing was recorded. Not part of `active_ms`.
+ */
+gapMs: number, 
+/**
+ * Part of `active_ms` without a usable position.
+ */
+noSignalMs: number, lastSplit: RunSplit | null, savedPoints: number, };
+export type RunProblem = "NO_GPS" | "LOCATION_OFF";
+export type RunWarning = "SCREEN_OFF_STOPS_GPS" | "BACKGROUND_RESTRICTED" | "NOTIFICATIONS_OFF";
+export type PhoneMaker = "SAMSUNG" | "XIAOMI" | "OPPO" | "VIVO" | "HUAWEI" | "OTHER";
+export type RunCheck = { problem: RunProblem | null, 
+/**
+ * Starting will show Android's question about the precise location.
+ */
+asksPermission: boolean, warnings: Array<RunWarning>, maker: PhoneMaker, };
+export type RunSummary = { sessionId: string, title: string | null, startedAtMs: number, endedAtMs: number, utcOffsetMinutes: number, activeMs: number, distanceM: number | null, paceSPerKm: number | null, 
+/**
+ * False when another record of the same activity is counted instead.
+ */
+counted: boolean, };
+export type RunDetail = { gapMs: number, noSignalMs: number, splits: Array<RunSplit>, routeDeleted: boolean, };
+export type RunRouteRequest = { sessionId: string, whole: boolean, };
+export type RouteState = "AVAILABLE" | "ENDS_ONLY" | "TOO_SHORT" | "DELETED";
+export type RunRoute = { state: RouteState, shape: RouteShape | null, };
+export type RouteShape = { 
+/**
+ * One line for each part without a gap. Never connect two lines.
+ */
+lines: Array<Array<[number, number]>>, 
+/**
+ * Only for the whole route.
+ */
+start: [number, number] | null, end: [number, number] | null, };
+export type RunStartRequest = { utcOffsetMinutes: number, 
+/**
+ * The planned workout that this run is.
+ */
+occurrence: OccurrenceRef | null, };
 export type RunRequest = { sessionId: string, };
-export type RecoveryChoice = "RESUME" | "SAVE" | "DISCARD";
-export type RunRecoverRequest = { sessionId: string, choice: RecoveryChoice, };
 export type PostVisibility = "ONLY_ME" | "CLOSE_FRIENDS" | "FRIENDS";
 export type CreateProfileRequest = { username: string, displayName: string, 
 /**
@@ -217,7 +274,7 @@ export type EditScope = "ALL" | "GYM" | "WORDS" | "NOTES";
 export type MuscleGroup = "CHEST" | "BACK" | "LEGS" | "SHOULDERS" | "ARMS" | "CORE" | "FULL_BODY";
 export type OccurrenceStatus = "PLANNED" | "IN_PROGRESS" | "DONE" | "SKIPPED" | "REST" | "PAST";
 export type OccurrenceAction = "SKIP" | "MOVE" | "DONE" | "RESTORE";
-export type PhonePage = "NOTIFICATIONS" | "APP";
+export type PhonePage = "NOTIFICATIONS" | "APP" | "LOCATION";
 export type PeriodKind = "WEEK" | "MONTH";
 export type ActivityRecordKind = "LONGEST_RUN" | "FASTEST_RUN" | "LONGEST_WORKOUT";
 export type GoalKind = "WEEKLY_WORKOUTS" | "WEEKLY_MINUTES" | "WEEKLY_RUN_DISTANCE";
@@ -331,7 +388,12 @@ export type Commands = {
   run_pause: { request: RunRequest; response: ActiveRun };
   run_resume: { request: RunRequest; response: ActiveRun };
   run_finish: { request: RunRequest; response: ActiveRun };
-  run_recover: { request: RunRecoverRequest; response: ActiveRun };
+  run_check: { request: null; response: RunCheck };
+  run_discard: { request: RunRequest; response: ActiveRun };
+  run_list: { request: PageRequest; response: Page<RunSummary> };
+  run_get: { request: RunRequest; response: RunDetail };
+  run_route: { request: RunRouteRequest; response: RunRoute };
+  run_delete_route: { request: RunRequest; response: RunDetail };
   auth_sign_in_google: { request: null; response: SessionState | null };
   auth_sign_out: { request: null; response: null };
   profile_create: { request: CreateProfileRequest; response: MyProfile };
