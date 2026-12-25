@@ -161,6 +161,7 @@ Seven test groups pass against PostgreSQL 18 and an S3-compatible store.
 - Nine kinds of viewer (author, friend, close friend, pending, declined, stranger, blocked, blocker, former close friend) were tested with four visibility settings. A refusal is identical to the answer for a photo that does not exist.
 - Links stop working after their time, when changed, and without a signature. Expired, altered, unsigned, wrong-audience, wrong-issuer and wrong-key tokens are refused.
 - Stored photos contain no EXIF data. The original is deleted. Files that are not JPEG or WebP, damaged files, and files with another size or type than declared are refused.
+  - Note of 2026-12-25: this changed in Phase 1. The server accepts only JPEG (C9 of the [shared design](../phase-1-design.md#changes-made-while-building)). A damaged file is refused when it cannot be decoded. A JPEG that was cut off but can still be decoded is accepted.
 - A link that was already given out works until its 60 seconds end, even if access is removed meanwhile.
 - **Different from the plan**: the tests use PostgreSQL and a MinIO image instead of the local Supabase stack, and sign their own tokens, because the owner chose their own server (D5). The MinIO project is archived, so this image is for tests only. Real sign-in and the chosen photo storage must be tested in Phase 1.
 - Storage needs a rule that deletes everything under `uploads/` after one day, for uploads that are never completed.

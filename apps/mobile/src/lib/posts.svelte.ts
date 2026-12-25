@@ -1,6 +1,6 @@
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 
-import { isUnclear } from './errors';
+import { isOutdated, isUnclear } from './errors';
 import { call, commandError, type PendingPost, type Post } from './ipc';
 
 /** What every open screen knows about posts, so that a change on one screen shows on the others. */
@@ -46,11 +46,13 @@ class Posts {
     return post;
   }
 
-  /** Shows the answer to a change at once. */
+  /** Shows the answer to a change at once. After an outdated one, the caller reads the post again. */
   async change(id: string, command: Promise<Post>): Promise<Post> {
     const asked = this.ask();
     const post = await command.catch((error: unknown) => {
-      if (isUnclear(commandError(error))) this.#doubt(id);
+      const detail = commandError(error);
+      if (isUnclear(detail) || isOutdated(detail)) this.#doubt(id);
+      if (isUnclear(detail)) void this.load(id).catch(() => undefined);
       throw error;
     });
     const crossed = asked < (this.#known.get(post.id) ?? 0);
@@ -65,7 +67,6 @@ class Posts {
   #doubt(id: string) {
     this.#known.set(id, this.ask());
     this.#unsure.add(id);
-    void this.load(id).catch(() => undefined);
   }
 
   get(id: string): Post | undefined {

@@ -1,4 +1,9 @@
-use std::{io::Cursor, sync::Arc, time::Duration};
+use std::{
+    collections::HashMap,
+    io::Cursor,
+    sync::{Arc, Mutex, PoisonError},
+    time::Duration,
+};
 
 use axum::{
     Json, Router,
@@ -36,30 +41,78 @@ pub const LINK_VALID: Duration = Duration::from_secs(60);
 /// Long after the row of a stored picture has been written, or has failed to be written.
 const CHECK_STORED_AFTER: Duration = Duration::from_secs(60 * 60);
 
-/// Pictures that are processed at the same time. The server has 512 MB, and three of the largest took 300 MB. This
-/// needs the memory setting in the Dockerfile.
+/// Pictures that are processed at the same time. The server has 512 MB. The whole container took at most 374 MB,
+/// with square pictures of 2449 by 2449. This needs the memory setting in the Dockerfile.
 const TURNS: usize = 3;
 /// Requests that may wait for a turn. The phone waits 30 seconds for an answer.
 const WAITING: usize = 30;
+/// Pictures of one person that wait or are processed, so that nobody takes all places. The phone sends posts one
+/// after another, and at most a profile picture besides.
+const PER_PERSON: usize = 4;
 
 pub struct Turns {
     working: Arc<Semaphore>,
     waiting: Semaphore,
+    /// Only people who have a picture here.
+    people: Arc<Mutex<HashMap<Uuid, usize>>>,
 }
 
 /// Lasts until it is dropped.
-pub(crate) type Turn = OwnedSemaphorePermit;
+pub(crate) struct Turn {
+    _working: OwnedSemaphorePermit,
+    _place: Place,
+}
+
+/// One of the places of a person, until it is dropped.
+struct Place {
+    people: Arc<Mutex<HashMap<Uuid, usize>>>,
+    person: Uuid,
+}
+
+impl Drop for Place {
+    fn drop(&mut self) {
+        let mut people = self.people.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(count) = people.get_mut(&self.person) {
+            *count -= 1;
+            if *count == 0 {
+                people.remove(&self.person);
+            }
+        }
+    }
+}
 
 impl Default for Turns {
     fn default() -> Self {
-        Self { working: Arc::new(Semaphore::new(TURNS)), waiting: Semaphore::new(WAITING) }
+        Self {
+            working: Arc::new(Semaphore::new(TURNS)),
+            waiting: Semaphore::new(WAITING),
+            people: Arc::default(),
+        }
     }
 }
 
 impl Turns {
-    async fn next(&self) -> Result<Turn, ApiError> {
-        let _place = self.waiting.try_acquire().map_err(|_| ApiError::Busy)?;
-        self.working.clone().acquire_owned().await.map_err(|_| ApiError::Unavailable)
+    async fn next(&self, person: Uuid) -> Result<Turn, ApiError> {
+        let place = self.place(person).ok_or_else(|| {
+            tracing::warn!("one person has too many pictures waiting, so another was sent away");
+            ApiError::Busy
+        })?;
+        let _waiting = self.waiting.try_acquire().map_err(|_| {
+            tracing::warn!("too many pictures are waiting, so another was sent away");
+            ApiError::Busy
+        })?;
+        let working = self.working.clone().acquire_owned().await.map_err(|_| ApiError::Unavailable)?;
+        Ok(Turn { _working: working, _place: place })
+    }
+
+    fn place(&self, person: Uuid) -> Option<Place> {
+        let mut people = self.people.lock().unwrap_or_else(PoisonError::into_inner);
+        let count = people.entry(person).or_default();
+        if *count == PER_PERSON {
+            return None;
+        }
+        *count += 1;
+        Some(Place { people: self.people.clone(), person })
     }
 }
 
@@ -217,7 +270,13 @@ pub(crate) async fn process<T: Send + 'static>(
     work: fn(&[u8]) -> T,
 ) -> Result<Option<(T, Turn)>, ApiError> {
     let stopped = |_| ApiError::Storage("picture processing stopped".to_owned());
-    let turn = app.turns.next().await?;
+    let owner: Option<Uuid> = sqlx::query_scalar("SELECT owner_id FROM post_media WHERE object_key = $1")
+        .bind(key)
+        .fetch_optional(&app.db)
+        .await?;
+    // The picture was finished, used or deleted in the meantime.
+    let Some(owner) = owner else { return Ok(None) };
+    let turn = app.turns.next(owner).await?;
     let Some(bytes) = store.get(key, MAX_BYTES as usize).await? else { return Ok(None) };
     let result = tokio::task::spawn_blocking(move || {
         // The work goes on when the caller has gone, so the turn goes with it and not with the request.

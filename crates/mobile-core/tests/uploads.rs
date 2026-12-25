@@ -202,6 +202,27 @@ async fn the_wait_that_the_server_asks_for_is_kept() {
     eventually("sent", async || is_sent(&core).await).await;
 }
 
+/// Too many pictures wait on the server (C6). This is no final answer, unlike other codes with the same status.
+#[tokio::test]
+async fn a_busy_server_at_either_step_of_the_upload_only_delays_the_post() {
+    // Picture IDs start with a zero, so the second one is the check after the upload.
+    for step in ["POST /media/uploads", "POST /media/0"] {
+        let (phone, core) = Phone::signed_in().await;
+        phone.server.fault(step, Fault::Problem(503, "RATE_LIMITED", "", ""));
+        publish(&phone, &core, Some("kept")).await;
+        eventually("tried", async || {
+            phone.server.with(|s| s.faults.is_empty())
+                && matches!(state(&core).await, Some((UploadState::Waiting, None)))
+        })
+        .await;
+        assert_eq!(posts(&phone), 0, "{step}");
+        later(&phone, &core).await;
+        eventually("sent", async || is_sent(&core).await).await;
+        assert_eq!((posts(&phone), drafts(&phone)), (1, 0), "{step}");
+        assert_eq!(phone.server.with(|s| s.posts[0]["caption"].clone()), "kept");
+    }
+}
+
 #[tokio::test]
 async fn a_picture_that_the_server_forgot_is_uploaded_once_more() {
     let (phone, core) = Phone::signed_in().await;

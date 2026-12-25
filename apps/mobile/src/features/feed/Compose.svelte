@@ -29,8 +29,7 @@
 
   onMount(async () => {
     await me.load().catch(() => undefined);
-    // A default that the server did not confirm can be wider than the real one.
-    visibility = (me.unsure ? undefined : me.profile?.defaultVisibility) ?? 'ONLY_ME';
+    visibility = me.startAudience;
   });
 
   function choose(from: 'media_pick' | 'media_capture') {

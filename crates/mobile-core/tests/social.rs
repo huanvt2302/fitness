@@ -76,6 +76,7 @@ async fn a_taken_name_and_a_lost_answer() {
 async fn profile_changes_are_never_queued() {
     let (phone, core) = Phone::signed_in().await;
     let change = UpdateProfileRequest {
+        revision: 1,
         bio: Some("  ".into()),
         display_name: Some(" New ".into()),
         ..Default::default()
@@ -197,9 +198,11 @@ async fn changed_and_hidden_posts_change_the_saved_page() {
     phone.server.reply(&format!("PUT /posts/{id}/reaction"), 200, new.clone());
     phone.server.reply(&format!("DELETE /posts/{id}/reaction"), 200, new);
     phone.server.reply(&format!("PUT /posts/{id}/hidden"), 204, Value::Null);
-    let change = UpdatePostRequest { post_id: POST, caption: Some(" ".into()), visibility: None };
+    let change =
+        UpdatePostRequest { post_id: POST, revision: 4, caption: Some(" ".into()), visibility: None };
     core.update_post(change).await.unwrap();
-    assert_eq!(phone.server.seen("PATCH /posts")[0].body, json!({ "caption": "", "visibility": null }));
+    let sent = json!({ "revision": 4, "caption": "", "visibility": null });
+    assert_eq!(phone.server.seen("PATCH /posts")[0].body, sent);
     core.set_reaction(SetReactionRequest { post_id: POST, kind: Some(ReactionKind::Fire) }).await.unwrap();
     core.set_reaction(SetReactionRequest { post_id: POST, kind: None }).await.unwrap();
     phone.server.cut().await;
@@ -261,4 +264,103 @@ async fn a_comment_that_is_gone_already_counts_as_deleted() {
     assert!(core.delete_comment(CommentRequest { comment_id: id }).await.is_err());
     phone.server.fault("DELETE /comments", Fault::Before(404));
     assert!(core.delete_comment(CommentRequest { comment_id: id }).await.is_err());
+}
+
+fn audience(revision: i32, default_visibility: PostVisibility) -> UpdateProfileRequest {
+    UpdateProfileRequest { revision, default_visibility: Some(default_visibility), ..Default::default() }
+}
+
+const OUTDATED: &str = "revision/outdated";
+
+#[tokio::test]
+async fn a_repeated_profile_change_succeeds_only_when_the_server_has_exactly_that() {
+    let (phone, core) = Phone::signed_in().await;
+    phone.server.fault("PATCH /me", Fault::After);
+    let narrow = audience(1, PostVisibility::CloseFriends);
+    assert_eq!(ipc(core.update_profile(narrow.clone()).await.unwrap_err()).0, ErrorCode::Offline);
+    let done = core.update_profile(narrow.clone()).await.unwrap();
+    assert_eq!((done.default_visibility, done.revision), (PostVisibility::CloseFriends, 2));
+
+    // Another phone changes it. The older choice is refused, and is never sent again with the new revision.
+    core.update_profile(audience(2, PostVisibility::OnlyMe)).await.unwrap();
+    let before = phone.server.seen("PATCH /me").len();
+    let refused = ipc(core.update_profile(narrow).await.unwrap_err());
+    assert_eq!(refused, (ErrorCode::Conflict, OUTDATED.into()));
+    let sent = phone.server.seen("PATCH /me");
+    assert_eq!((sent.len(), &sent[before].body["revision"]), (before + 1, &json!(1)));
+    // Of several values, each one must be there.
+    let both = UpdateProfileRequest { bio: Some("about".into()), ..audience(1, PostVisibility::OnlyMe) };
+    assert_eq!(ipc(core.update_profile(both).await.unwrap_err()).1, OUTDATED);
+    // The current state was read, so the copy on the phone has it.
+    phone.server.cut().await;
+    let copy = core.my_profile().await.unwrap();
+    assert_eq!((copy.profile.default_visibility, copy.profile.revision), (PostVisibility::OnlyMe, 3));
+    assert!(copy.saved_at_ms.is_some());
+}
+
+#[tokio::test]
+async fn every_value_of_a_repeated_profile_change_is_compared() {
+    let (phone, core) = Phone::signed_in().await;
+    let all = UpdateProfileRequest {
+        revision: 1,
+        display_name: Some(" New ".into()),
+        bio: Some(" ".into()),
+        preferred_activities: Some(vec![ActivityKind::Gym]),
+        searchable: Some(false),
+        default_visibility: Some(PostVisibility::Friends),
+    };
+    core.update_profile(all.clone()).await.unwrap();
+    // The texts are compared as they were sent, not as they were typed.
+    assert_eq!(core.update_profile(all.clone()).await.unwrap().revision, 2);
+    for (field, other) in [
+        ("displayName", json!("Other")),
+        ("bio", json!("other")),
+        ("preferredActivities", json!([])),
+        ("searchable", json!(true)),
+        ("defaultVisibility", json!("ONLY_ME")),
+    ] {
+        let old = phone
+            .server
+            .with(|s| std::mem::replace(&mut s.profiles.get_mut(&user(1)).unwrap()[field], other));
+        assert_eq!(ipc(core.update_profile(all.clone()).await.unwrap_err()).1, OUTDATED, "{field}");
+        phone.server.with(|s| s.profiles.get_mut(&user(1)).unwrap()[field] = old);
+    }
+}
+
+#[tokio::test]
+async fn a_repeated_post_change_succeeds_only_when_the_server_has_exactly_that() {
+    let (phone, core) = Phone::signed_in().await;
+    let id = POST.to_string();
+    let mut own = post(&id, user(1), &user(3).to_string(), "old");
+    own["visibility"] = "FRIENDS".into();
+    own["revision"] = 1.into();
+    phone.server.with(|s| s.posts.push(own));
+    let change = |revision, caption: Option<&str>, visibility| {
+        core.update_post(UpdatePostRequest {
+            post_id: POST,
+            revision,
+            caption: caption.map(Into::into),
+            visibility,
+        })
+    };
+    phone.server.fault("PATCH /posts", Fault::After);
+    assert_eq!(ipc(change(1, Some(" new "), None).await.unwrap_err()).0, ErrorCode::Offline);
+    let done = change(1, Some(" new "), None).await.unwrap();
+    assert_eq!((done.caption.as_deref(), done.revision), (Some("new"), Some(2)));
+
+    // Another phone narrows the post. An older request for a wider audience is refused.
+    change(2, None, Some(PostVisibility::OnlyMe)).await.unwrap();
+    for caption in [None, Some("new")] {
+        let refused = ipc(change(2, caption, Some(PostVisibility::Friends)).await.unwrap_err());
+        assert_eq!(refused, (ErrorCode::Conflict, OUTDATED.into()));
+    }
+    assert_eq!(ipc(change(1, Some("else"), None).await.unwrap_err()).1, OUTDATED);
+    assert_eq!(phone.server.with(|s| s.posts[0]["visibility"].clone()), "ONLY_ME");
+    assert!(phone.server.seen("PATCH /posts").iter().all(|s| s.body["revision"] != 3));
+
+    // Without the current state nobody knows whether an earlier request did it.
+    phone.server.fault("GET /posts", Fault::Before(502));
+    assert_eq!(ipc(change(1, Some("new"), None).await.unwrap_err()).0, ErrorCode::Offline);
+    phone.server.with(|s| s.posts.clear());
+    assert_eq!(ipc(change(1, Some("new"), None).await.unwrap_err()).0, ErrorCode::NotFound);
 }

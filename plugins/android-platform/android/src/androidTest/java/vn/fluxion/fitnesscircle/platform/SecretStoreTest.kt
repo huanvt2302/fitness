@@ -5,9 +5,11 @@ import android.security.keystore.KeyProperties
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
+import java.io.IOException
 import java.security.GeneralSecurityException
 import java.security.Key
 import java.security.UnrecoverableKeyException
+import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -26,14 +28,30 @@ class SecretStoreTest {
 
     @After
     fun clean() {
+        blocker.deleteRecursively()
         SecretStore(context).delete("test")
+        SecretStore(context).delete("other")
         // Some tests damage the key.
-        SecretStore.keystore().deleteEntry(SecretStore.ALIAS)
+        keys().forEach(SecretStore.keystore()::deleteEntry)
+    }
+
+    private fun keys() = SecretStore.keystore().aliases().toList().filter { it.startsWith("fitnesscircle.secrets.") }
+
+    /** A folder where Android wants to create the new file. */
+    private val blocker = File(file.path + ".new")
+
+    private fun <T> withoutWriting(work: () -> T): T {
+        assertTrue(File(blocker, "x").mkdirs())
+        return try {
+            work()
+        } finally {
+            blocker.deleteRecursively()
+        }
     }
 
     /** A key that Android keeps but refuses for this use, like a damaged one. */
-    private fun damageKey() {
-        val spec = KeyGenParameterSpec.Builder(SecretStore.ALIAS, KeyProperties.PURPOSE_SIGN).build()
+    private fun damageKey(alias: String = SecretStore.ALIAS) {
+        val spec = KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_SIGN).build()
         KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_HMAC_SHA256, "AndroidKeyStore")
             .apply { init(spec) }
             .generateKey()
@@ -132,8 +150,79 @@ class SecretStoreTest {
             now += SecretStore.PAUSE_MS
         }
         SecretStore(context).store("test", "second")
-        damageKey()
+        damageKey(keys().single())
         assertThrows(GeneralSecurityException::class.java) { store().load("test") }
+    }
+
+    private val faults = listOf<() -> Key?>({ throw UnrecoverableKeyException("invented") }, { null })
+
+    @Test
+    fun aFaultAndAFailedWriteWhileSavingKeepTheOldSecret() {
+        for (fault in faults) {
+            SecretStore(context).store("test", "synthetic-value")
+            val alias = keys().single()
+            val shaky = store { if (it == alias) fault() else storedKey(it) }
+            assertThrows(IOException::class.java) { withoutWriting { shaky.store("test", "second") } }
+            assertEquals("synthetic-value", SecretStore(context).load("test"))
+
+            // The key that was made for nothing goes with the next secret.
+            SecretStore(context).store("test", "third")
+            assertEquals("third", SecretStore(context).load("test"))
+            assertEquals(1, keys().size)
+        }
+    }
+
+    @Test
+    fun aFaultWhileSavingKeepsTheOtherSecrets() {
+        for (fault in faults) {
+            SecretStore(context).store("test", "synthetic-value")
+            SecretStore(context).store("other", "synthetic-other")
+            val shaky = store { if (it == SecretStore.ALIAS) fault() else storedKey(it) }
+            shaky.store("test", "second")
+            assertEquals("second", SecretStore(context).load("test"))
+            assertEquals("synthetic-other", SecretStore(context).load("other"))
+        }
+    }
+
+    /** The app stopped after it wrote the file with a new key and before it removed the old key. */
+    @Test
+    fun anOldKeyIsRemovedLater() {
+        SecretStore(context).store("test", "synthetic-value")
+        store { if (it == SecretStore.ALIAS) null else storedKey(it) }.store("test", "second")
+        assertFalse(SecretStore.keystore().containsAlias(SecretStore.ALIAS))
+        damageKey()
+        assertEquals("second", SecretStore(context).load("test"))
+        SecretStore(context).store("test", "third")
+        assertFalse(SecretStore.keystore().containsAlias(SecretStore.ALIAS))
+        assertEquals("third", SecretStore(context).load("test"))
+    }
+
+    /** While Android 9 and 10 write, the old secret is in a .bak file and the other file may be incomplete. */
+    @Test
+    fun aStopWhileAndroid9WritesKeepsTheOldSecret() {
+        val backup = File(file.path + ".bak")
+        for (incomplete in listOf(null, byteArrayOf(1, 2, 3))) {
+            SecretStore(context).store("test", "synthetic-value")
+            assertTrue(file.renameTo(backup))
+            incomplete?.let(file::writeBytes)
+            // Saving another secret meanwhile keeps the key.
+            store { if (it == SecretStore.ALIAS) null else storedKey(it) }.store("other", "synthetic-other")
+            assertEquals("synthetic-value", SecretStore(context).load("test"))
+            assertFalse(backup.exists())
+        }
+    }
+
+    /** The first files did not name their key. */
+    @Test
+    fun aFileOfAnEarlierVersionIsRead() {
+        SecretStore(context).store("test", "synthetic-value")
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, storedKey(SecretStore.ALIAS))
+        cipher.updateAAD("test".toByteArray())
+        file.writeBytes(cipher.iv + cipher.doFinal("synthetic-old".toByteArray()))
+        assertEquals("synthetic-old", SecretStore(context).load("test"))
+        SecretStore(context).store("test", "second")
+        assertEquals("second", SecretStore(context).load("test"))
     }
 
     @Test

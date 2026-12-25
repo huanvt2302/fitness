@@ -153,7 +153,7 @@ const ENTRIES: &[Entry] = &[
     each("GET", "/me", nothing, "200 200 200 200 200 200 200 200 200 200 401 404 409"),
     each("POST", "/me", |w, _| json!({ "username": w.name, "displayName": w.name, "adultConfirmed": true, "termsVersion": TERMS_VERSION }),
         "200 200 200 200 200 200 200 200 200 200 401 200 409"),
-    each("PATCH", "/me", |_, _| json!({ "bio": "Another invented bio" }), OWN_200),
+    each("PATCH", "/me", |_, _| json!({ "revision": 1, "bio": "Another invented bio" }), OWN_200),
     each("PUT", "/me/avatar", |w, _| json!({ "mediaId": w.own_picture }), OWN_200),
     each("DELETE", "/me/avatar", nothing, OWN_200),
     each("DELETE", "/me/content", nothing, OWN_204),
@@ -182,7 +182,7 @@ const ENTRIES: &[Entry] = &[
     each("POST", "/posts", |w, _| json!({ "id": NEW, "mediaIds": [w.own_picture] }), OWN_201),
     posts("/feed", "without"),
     post("GET", "/posts/{post}", nothing, "200", "200"),
-    post("PATCH", "/posts/{post}", |_, _| json!({ "caption": "Another invented caption" }), "200", "403"),
+    post("PATCH", "/posts/{post}", |_, _| json!({ "revision": 1, "caption": "Another invented caption" }), "200", "403"),
     post("DELETE", "/posts/{post}", nothing, "204", "403"),
     post("PUT", "/posts/{post}/hidden", nothing, "409", "204"),
     post("DELETE", "/posts/{post}/hidden", nothing, "409", "204"),
@@ -293,7 +293,7 @@ fn relationship(body: &Value) -> &str {
 /// Every field name that the contracts allow in an answer. Anything else, such as health or route data, a
 /// storage key, an email address or the list a person is on, is a leak.
 const FIELDS: &str = "title status code fields field reason \
-    id username displayName bio preferredActivities avatarVersion searchable defaultVisibility \
+    id username displayName bio preferredActivities avatarVersion searchable defaultVisibility revision \
     user relationship kind isCloseFriend items nextCursor expiresAtMs \
     author caption visibility media mediaId width height publishedAtMs reactions count myReaction commentCount \
     body createdAtMs canDelete url expiresInSeconds";
@@ -309,10 +309,13 @@ fn leaks(value: &Value, viewer: Option<Uuid>, found: &mut Vec<String>) {
                 }
                 leaks(inner, viewer, found);
             }
-            if let Some(visibility) = fields.get("visibility") {
+            if fields.contains_key("visibility") {
                 let is_author = viewer.is_some_and(|v| fields["author"]["id"] == json!(v));
-                if visibility.is_null() == is_author {
-                    found.push(format!("visibility is {visibility}, viewer is the author: {is_author}"));
+                for name in ["visibility", "revision"] {
+                    let value = &fields[name];
+                    if value.is_null() == is_author {
+                        found.push(format!("{name} is {value}, viewer is the author: {is_author}"));
+                    }
                 }
             }
         }
@@ -650,10 +653,12 @@ fn the_checks_find_mistakes() {
         leaks(body, Some(viewer), &mut found);
         found.len()
     };
-    let shown = json!({ "items": [{ "author": { "id": author }, "visibility": "CLOSE_FRIENDS" }] });
-    let hidden = json!({ "items": [{ "author": { "id": author }, "visibility": null }] });
-    assert_eq!([count(&shown, author), count(&shown, reader)], [0, 1]);
-    assert_eq!([count(&hidden, author), count(&hidden, reader)], [1, 0]);
+    let post = |visibility: Value, revision: Value| json!({ "items": [{ "author": { "id": author }, "visibility": visibility, "revision": revision }] });
+    let shown = post(json!("CLOSE_FRIENDS"), json!(2));
+    let hidden = post(Value::Null, Value::Null);
+    assert_eq!([count(&shown, author), count(&shown, reader)], [0, 2]);
+    assert_eq!([count(&hidden, author), count(&hidden, reader)], [2, 0]);
+    assert_eq!(count(&post(Value::Null, json!(2)), reader), 1);
     assert_eq!(count(&json!({ "user": { "heartRate": 1, "route": [] } }), reader), 2);
 }
 
@@ -1507,8 +1512,14 @@ async fn unusable_codes_look_the_same(db: PgPool) {
 #[sqlx::test(migrations = "./migrations")]
 async fn access_ends_with_the_next_request(db: PgPool) {
     for (who, visibility, method, path, body) in [
-        (Friend, "FRIENDS", "PATCH", "/posts/{post}", json!({ "visibility": "CLOSE_FRIENDS" })),
-        (Close, "FRIENDS", "PATCH", "/posts/{post}", json!({ "visibility": "ONLY_ME" })),
+        (
+            Friend,
+            "FRIENDS",
+            "PATCH",
+            "/posts/{post}",
+            json!({ "revision": 1, "visibility": "CLOSE_FRIENDS" }),
+        ),
+        (Close, "FRIENDS", "PATCH", "/posts/{post}", json!({ "revision": 1, "visibility": "ONLY_ME" })),
         (Close, "CLOSE_FRIENDS", "DELETE", "/close-friends/{viewer}", Value::Null),
         (Close, "CLOSE_FRIENDS", "DELETE", "/friends/{viewer}", Value::Null),
         (Friend, "FRIENDS", "PUT", "/blocks/{viewer}", Value::Null),

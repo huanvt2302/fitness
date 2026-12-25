@@ -62,6 +62,19 @@ fn is_missing(error: &CoreError) -> bool {
     matches!(error, CoreError::Refused { status: 404, code: ErrorCode::NotFound, .. })
 }
 
+/// The change was based on an older state. Either something else changed it, or an earlier try of the same request
+/// arrived and only its answer was lost. The current state tells which, and nothing is ever sent again here with a
+/// newer revision, because only the person can decide that.
+fn is_outdated(error: &CoreError) -> bool {
+    matches!(error, CoreError::Refused { status: 409, fields, .. }
+        if fields.iter().any(|f| f.field == "revision" && f.reason == "outdated"))
+}
+
+/// Whether nothing was asked for, or exactly this.
+fn is_met<T: PartialEq>(asked: Option<&T>, now: &T) -> bool {
+    asked.is_none_or(|asked| asked == now)
+}
+
 // Profile
 
 impl MobileCore {
@@ -109,7 +122,17 @@ impl MobileCore {
         let bio = request.bio.as_deref().map(social::bio).transpose()?.map(Option::unwrap_or_default);
         let body = UpdateProfileRequest { display_name, bio, ..request };
         let result = self.call(&account, Call::new(Method::PATCH, "/me").body(&body)?).await;
-        self.keep_profile(&account, result).await
+        if !matches!(&result, Err(error) if is_outdated(error)) {
+            return self.keep_profile(&account, result).await;
+        }
+        let now = self.call(&account, Call::get("/me")).await;
+        let now = self.keep_profile(&account, now).await?;
+        let done = is_met(body.display_name.as_ref(), &now.display_name)
+            && is_met(body.bio.as_ref(), now.bio.as_ref().unwrap_or(&String::new()))
+            && is_met(body.preferred_activities.as_ref(), &now.preferred_activities)
+            && is_met(body.searchable.as_ref(), &now.searchable)
+            && is_met(body.default_visibility.as_ref(), &now.default_visibility);
+        if done { Ok(now) } else { result }
     }
 
     pub async fn set_avatar(&self, request: SetAvatarRequest) -> Result<MyProfile, CoreError> {
@@ -301,11 +324,19 @@ impl MobileCore {
     pub async fn update_post(&self, request: UpdatePostRequest) -> Result<Post, CoreError> {
         let caption = request.caption.as_deref().map(social::caption).transpose()?;
         let body = UpdatePostBody {
+            revision: request.revision,
             caption: caption.map(Option::unwrap_or_default),
             visibility: request.visibility,
         };
         let call = Call::new(Method::PATCH, post_path(request.post_id)).body(&body)?;
-        self.ask_about_post(request.post_id, call).await
+        let result = self.ask_about_post(request.post_id, call).await;
+        if !matches!(&result, Err(error) if is_outdated(error)) {
+            return result;
+        }
+        let now = self.post(PostRequest { post_id: request.post_id }).await?;
+        let done = is_met(body.caption.as_ref(), now.caption.as_ref().unwrap_or(&String::new()))
+            && body.visibility.is_none_or(|asked| now.visibility == Some(asked));
+        if done { Ok(now) } else { result }
     }
 
     /// A post that is gone already counts as deleted.

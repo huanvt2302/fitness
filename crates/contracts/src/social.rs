@@ -66,6 +66,8 @@ dto!(
         avatar_version: Option<String>,
         searchable: bool,
         default_visibility: PostVisibility,
+        /// Rises with every `UpdateProfileRequest`, not with a new picture.
+        revision: i32,
     }
 );
 dto!(
@@ -79,6 +81,8 @@ request!(
     /// `null` or a missing field keeps the current value. An empty `bio` removes it.
     #[derive(Default)]
     UpdateProfileRequest {
+        /// The one of the profile that the person saw. Refused with `revision`/`outdated` when it has changed.
+        revision: i32,
         #[serde(default)]
         display_name: Option<String>,
         #[serde(default)]
@@ -140,6 +144,8 @@ dto!(
         caption: Option<String>,
         /// Only the author receives this. Others must not learn who is on the close-friends list.
         visibility: Option<PostVisibility>,
+        /// Rises with every change by the author. Only the author receives it, because it tells of changes.
+        revision: Option<i32>,
         media: Vec<PostMedia>,
         published_at_ms: i64,
         reactions: Vec<ReactionCount>,
@@ -158,6 +164,8 @@ request!(
     /// `null` or a missing field keeps the current value. An empty caption removes it.
     UpdatePostRequest {
         post_id: Uuid,
+        /// The one of the post that the person saw. Refused with `revision`/`outdated` when it has changed.
+        revision: i32,
         #[serde(default)]
         caption: Option<String>,
         #[serde(default)]

@@ -54,6 +54,7 @@ Fields that carry a meaning beyond a form:
 | `OFFLINE` | `content`/`maybeDeleted` | The answer to "delete content" is unknown. Unsent posts stay held until the person sends or cancels them, and nothing is asked again by itself |
 | `CONFLICT` | `run`/`unfinished` | Finish or discard the run first |
 | `CONFLICT` | `account`/`deleting` | This account is being deleted |
+| `CONFLICT` | `revision`/`outdated` | The post or profile has changed since the person saw it, and is not as they asked. Nothing was saved. Read it again and ask the person |
 | `CONFLICT` | `username`/`taken` | The username is in use |
 | `CONFLICT` | `code`/`limit` | Too many open invite codes |
 | `VALIDATION` | `acceptsTerms`/`required` | The terms were not accepted |
@@ -71,7 +72,7 @@ A post that was refused has a translation key in `PendingPost.errorKey`. For a b
 | `auth_sign_out` | none | none | 1 |
 | `profile_create` | username, display name, birth date, terms accepted | `MyProfile` | 1 |
 | `profile_me` | none | `OwnProfile`, with `savedAtMs` for a saved copy | 1 |
-| `profile_update`, `profile_set_avatar` | changes; draft ID or `null` | `MyProfile` | 1 |
+| `profile_update`, `profile_set_avatar` | revision and changes; draft ID or `null` | `MyProfile` | 1 |
 | `profile_get` | user ID | `UserProfile` | 1 |
 | `friends_search` | query | `Person[]` | 1 |
 | `friends_list` | filter, cursor | `Page<Person>` | 1 |
@@ -88,7 +89,7 @@ A post that was refused has a translation key in `PendingPost.errorKey`. For a b
 | `post_publish` | draft ID, caption, visibility | `PendingPost` | 1 |
 | `post_pending` | none | `PendingPost[]` | 1 |
 | `post_retry`, `post_cancel` | post ID | `PendingPost`; none | 1 |
-| `post_update` | post ID, changes | `Post` | 1 |
+| `post_update` | post ID, revision, changes | `Post` | 1 |
 | `post_delete`, `post_set_hidden` | post ID; on or off | none | 1 |
 | `comment_list` | post ID, cursor | `Page<Comment>` | 1 |
 | `comment_create`, `comment_delete` | post ID and body; comment ID | `Comment`; none | 1 |
@@ -108,6 +109,8 @@ A post that was refused has a translation key in `PendingPost.errorKey`. For a b
 | `run_current` | none | `ActiveRun` or `null` | 4 |
 | `run_start`, `run_pause`, `run_resume`, `run_finish`, `run_recover` | session ID, recovery choice | `ActiveRun` | 4 |
 | `data_export`, `data_delete_local` | scope, confirmation | `ExportFile` or none | 5 |
+
+`MyProfile` and one's own `Post` carry a `revision`. `profile_update` and `post_update` send back the one that the person saw. When it is outdated, Rust reads the current state and answers with success only if everything is as asked already, because then an earlier answer was lost. It never sends the change again with a newer revision (C18 of the [shared design](../specs/phase-1-design.md#changes-made-while-building)).
 
 No command takes or returns a password, an emailed code or a token.
 

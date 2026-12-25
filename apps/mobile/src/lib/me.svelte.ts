@@ -1,7 +1,7 @@
-import { isUnclear } from './errors';
-import { call, commandError, type MyProfile, type UpdateProfileRequest } from './ipc';
+import { isOutdated, isUnclear } from './errors';
+import { call, commandError, type MyProfile, type PostVisibility, type UpdateProfileRequest } from './ipc';
 
-const UNCHANGED: UpdateProfileRequest = {
+const UNCHANGED: Omit<UpdateProfileRequest, 'revision'> = {
   displayName: null,
   bio: null,
   preferredActivities: null,
@@ -20,6 +20,27 @@ class Me {
   #known = 0;
   /** Changes when another person can be signed in. */
   #person = 0;
+  /** Privacy choices that have not ended. */
+  #choosing = 0;
+
+  /**
+   * Where a new post starts. Only a default that the server confirmed counts, and only while no choice is on its
+   * way. Otherwise the real one can be narrower.
+   */
+  get startAudience(): PostVisibility {
+    const sure = !this.unsure && this.savedAtMs === null && this.#choosing === 0;
+    return (sure && this.profile?.defaultVisibility) || 'ONLY_ME';
+  }
+
+  /** `work` saves privacy choices, also after the person has left their screen. */
+  async choosing<T>(work: () => Promise<T>): Promise<T> {
+    this.#choosing++;
+    try {
+      return await work();
+    } finally {
+      this.#choosing--;
+    }
+  }
 
   /** An answer can arrive late. It never replaces what was asked or changed after its question. */
   async load() {
@@ -38,8 +59,9 @@ class Me {
     }
   }
 
-  update = (changes: Partial<UpdateProfileRequest>) =>
-    this.#change(call('profile_update', { ...UNCHANGED, ...changes }));
+  /** `revision`: the one of the profile that the person saw when they decided. */
+  update = (changes: Partial<UpdateProfileRequest>, revision: number) =>
+    this.#change(call('profile_update', { ...UNCHANGED, ...changes, revision }));
 
   /** `null` removes the picture. */
   setAvatar = (draftId: string | null) => this.#change(call('profile_set_avatar', { draftId }));
@@ -59,18 +81,20 @@ class Me {
     this.unsure = false;
   }
 
-  async #change(command: Promise<MyProfile>) {
+  async #change(command: Promise<MyProfile>): Promise<MyProfile> {
     const asked = ++this.#clock;
     const person = this.#person;
     try {
       const profile = await command;
-      if (person !== this.#person) return;
+      if (person !== this.#person) return profile;
       const crossed = asked < this.#known;
       this.set(profile);
       // What was learned in the meantime can be newer than the answer.
       if (crossed) await this.#readAgain();
+      return profile;
     } catch (error) {
-      if (person === this.#person && isUnclear(commandError(error))) await this.#readAgain();
+      const detail = commandError(error);
+      if (person === this.#person && (isUnclear(detail) || isOutdated(detail))) await this.#readAgain();
       throw error;
     }
   }

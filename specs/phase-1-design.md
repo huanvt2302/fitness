@@ -31,7 +31,7 @@ Base `/api/v1`. Every route needs a token. Routes other than `POST /me` also nee
 | Route | Request to response | Rule |
 |---|---|---|
 | `POST /me` | `CreateProfileBody` to `MyProfile` | 409 with field `username`/`taken`; repeating the same request returns the profile |
-| `GET /me`, `PATCH /me` | `UpdateProfileRequest` to `MyProfile` | Self. `GET` is 404 when there is no profile yet |
+| `GET /me`, `PATCH /me` | `UpdateProfileRequest` to `MyProfile` | Self. `GET` is 404 when there is no profile yet. `PATCH` needs the current revision (C18) |
 | `PUT /me/avatar`, `DELETE /me/avatar` | `MediaIdBody` to `MyProfile` | Own, READY, unattached media. Makes a square 512 px picture, deletes the old one |
 | `GET /users?query=` | `Vec<Person>`, 20 at most | Beginning of a username. Leaves out self, blocked pairs and unsearchable people |
 | `GET /users/{id}` | `UserProfile` | Details only for friends and self |
@@ -50,7 +50,7 @@ Base `/api/v1`. Every route needs a token. Routes other than `POST /me` also nee
 | `DELETE /media/{id}` | 204 | Owner, unattached |
 | `POST /posts` | `CreatePostBody` to `Post` | One picture. Own, READY, unattached. Default `ONLY_ME`. Same ID and author returns the first post |
 | `GET /feed?cursor=` | `Page<Post>` | Own and permitted posts, hidden ones left out, newest first by (`published_at`, `id`) |
-| `GET`, `PATCH`, `DELETE /posts/{id}` | `UpdatePostBody` to `Post` | View: `can_view_post`. Change: author. Someone who may view but not change gets 403 |
+| `GET`, `PATCH`, `DELETE /posts/{id}` | `UpdatePostBody` to `Post` | View: `can_view_post`. Change: author, with the current revision (C18). Someone who may view but not change gets 403 |
 | `PUT`, `DELETE /posts/{id}/hidden` | 204 | `can_view_post`. Own posts cannot be hidden: 409 |
 | `GET /posts/{id}/media/{mediaId}` | exists | |
 | `PUT`, `DELETE /posts/{id}/reaction` | `ReactionBody` to `Post` | `can_view_post`. One per person |
@@ -101,7 +101,7 @@ Production allows Google only: email sign-up is off and no other issuer is accep
 
 ## Screens
 
-Signed out: welcome with one "Continue with Google" button, and new profile. Signed in, four tabs: Feed, Friends, Activity (the Phase 0 test screens), Profile. Others: compose, post with comments, a person, settings, blocked people, close friends. The compose screen always shows the audience in words, starts from the person's default audience (`ONLY_ME` unless they changed it), and publishing is never offered after a workout. Android's back gesture returns to the previous screen.
+Signed out: welcome with one "Continue with Google" button, and new profile. Signed in, four tabs: Feed, Friends, Activity (the Phase 0 test screens), Profile. Others: compose, post with comments, a person, settings, blocked people, close friends. The compose screen always shows the audience in words, starts from the person's default audience (`ONLY_ME` unless they changed it and the server confirms it, C18), and publishing is never offered after a workout. Android's back gesture returns to the previous screen.
 
 Privacy settings state plainly that removing access cannot recall screenshots, saved copies or a link issued in the previous 60 seconds.
 
@@ -142,6 +142,11 @@ Privacy settings state plainly that removing access cannot recall screenshots, s
   - A picture whose confirmation or owner is not known counts as another person's. Pictures saved by an earlier version of the app are therefore deleted once.
   - A saved page that held only posts of others is deleted as a whole, so the feed answers `OFFLINE` and not an empty page.
 - C17. A sent or cancelled post and its picture leave the phone together: the picture is deleted just before its row is committed. After a stop in between, the next start deletes a row without a picture, or a picture without a row (R27). A post that was stopped during its transfer and released again is sent, not dropped.
+- C18. Posts and profiles have a `revision`, a number that rises with every `PATCH /posts/{id}` and `PATCH /me`, also when no value changes. Each of these requests names the revision that the person's screen was based on. One statement checks and raises it, so a request that was slow on its way cannot undo a newer choice.
+  - An outdated request gives 409 with field `revision`/`outdated`. The phone then reads the current state. Everything as asked counts as success, because then an earlier try arrived and only its answer was lost. Otherwise the phone shows what is saved now, keeps the typed text and asks again. It never sends a request again with a newer revision by itself.
+  - The interface sends an audience only when the person chose it on this screen. If a post has changed, a chosen audience that differs from the current one has to be chosen again.
+  - A new post starts with "Only me" unless the server has just confirmed the default audience and no privacy choice is still being saved.
+  - Only the author receives the revision of a post, because it tells that something was changed. A new profile picture, a reaction and a comment do not raise a revision. Clearing a profile after a report does.
 
 ## Rules settled by the specification review
 

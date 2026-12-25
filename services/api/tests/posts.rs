@@ -176,7 +176,7 @@ async fn every_route_follows_the_same_rule_for_every_viewer(db: PgPool) {
                 ("DELETE", path("/hidden"), None, not_own(DONE)),
                 ("POST", "/reports".into(), Some(report("POST", post)), not_own(DONE)),
                 ("POST", "/reports".into(), Some(report("COMMENT", said)), not_own(DONE)),
-                ("PATCH", path(""), Some(json!({ "caption": "Changed" })), only_author(OK)),
+                ("PATCH", path(""), Some(json!({ "revision": 1, "caption": "Changed" })), only_author(OK)),
             ];
             for (method, path, body, expected) in steps {
                 let (status, answer) = call(&app, *viewer, method, &path, body.clone()).await;
@@ -350,7 +350,10 @@ async fn the_id_of_a_deleted_or_removed_post_cannot_be_used_again(db: PgPool) {
     run(&db, "UPDATE posts SET deleted_at = NULL, removed_by_moderation_at = now() WHERE id = $1", &[post])
         .await;
     assert_eq!(call(&app, author, "POST", "/posts", Some(new_post(post, media))).await.0, HIDDEN);
-    assert_eq!(call(&app, author, "PATCH", &format!("/posts/{post}"), Some(json!({}))).await.0, HIDDEN);
+    assert_eq!(
+        call(&app, author, "PATCH", &format!("/posts/{post}"), Some(json!({ "revision": 1 }))).await.0,
+        HIDDEN
+    );
     assert_eq!(call(&app, author, "DELETE", &format!("/posts/{post}"), None).await.0, HIDDEN);
     assert!(feed(&app, author).await.is_empty());
 }
@@ -361,7 +364,14 @@ async fn changes_apply_at_the_next_request(db: PgPool) {
     let (author, friend) = friends(&db, "author", "friend").await;
     let post = old_post(&db, author, "FRIENDS", 1).await;
     let path = format!("/posts/{post}");
-    let change = |body: Value| call(&app, author, "PATCH", &path, Some(body));
+    // Every change is based on the current state.
+    let change = |mut body: Value| {
+        let (app, path) = (&app, &path);
+        async move {
+            body["revision"] = call(app, author, "GET", path, None).await.1["revision"].clone();
+            call(app, author, "PATCH", path, Some(body)).await
+        }
+    };
 
     // Only the author learns the audience.
     assert_eq!(call(&app, author, "GET", &path, None).await.1["visibility"], "FRIENDS");
@@ -371,7 +381,8 @@ async fn changes_apply_at_the_next_request(db: PgPool) {
 
     let (status, changed) = change(json!({ "caption": " New\ntext " })).await;
     assert_eq!((status, &changed["caption"]), (OK, &json!("New\ntext")));
-    let (_, same) = change(json!({ "caption": null, "visibility": null })).await;
+    let (_, mut same) = change(json!({ "caption": null, "visibility": null })).await;
+    same["revision"] = changed["revision"].clone();
     assert_eq!(same, changed);
     assert_eq!(change(json!({ "caption": "x".repeat(1001) })).await.0, INVALID);
     assert_eq!(change(json!({ "mediaIds": [] })).await.0, MALFORMED);
@@ -871,6 +882,9 @@ async fn the_operator_removes_a_comment_and_clears_a_profile(db: PgPool) {
     );
     let left = "SELECT count(*) FROM profiles WHERE bio IS NOT NULL OR avatar_object_key IS NOT NULL";
     assert_eq!(count(&db, left).await, 0);
+    // An older change that is still on its way does not bring the removed text back.
+    let late = Some(json!({ "revision": 1, "bio": "Bad bio" }));
+    assert_eq!(call(&app, author, "PATCH", "/me", late).await.0, CONFLICT);
     let job = "SELECT count(*) FROM jobs WHERE kind = 'DELETE_OBJECT' AND payload->>'key' = 'avatars/x'";
     assert_eq!(count(&db, job).await, 1);
 
@@ -958,4 +972,65 @@ async fn too_many_posts_comments_and_reports_are_refused(db: PgPool) {
     }
     assert_eq!(call(&app, friend, "GET", &comments, None).await.0, OK);
     assert_eq!(call(&app, author, "POST", &comments, Some(json!({}))).await.0, MALFORMED);
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn a_change_counts_only_for_the_state_it_was_based_on(db: PgPool) {
+    let app = app(&db);
+    let (author, friend) = friends(&db, "author", "friend").await;
+    let post = old_post(&db, author, "ONLY_ME", 1).await;
+    let path = format!("/posts/{post}");
+    let change = |body: Value| call(&app, author, "PATCH", &path, Some(body));
+    let outdated = json!([{ "field": "revision", "reason": "outdated" }]);
+    let (_, before) = call(&app, author, "GET", &path, None).await;
+    assert_eq!(before["revision"], 1);
+
+    // A wider choice is still on its way while the person narrows it, and then arrives.
+    let (status, newer) = change(json!({ "revision": 1, "visibility": "ONLY_ME" })).await;
+    assert_eq!((status, &newer["revision"]), (OK, &json!(2)), "also when no value changes");
+    let (status, problem) = change(json!({ "revision": 1, "visibility": "FRIENDS" })).await;
+    assert_eq!((status, &problem["code"], &problem["fields"]), (CONFLICT, &json!("CONFLICT"), &outdated));
+    // The same request again, and one from the future.
+    assert_eq!(change(json!({ "revision": 1, "visibility": "ONLY_ME" })).await.0, CONFLICT);
+    assert_eq!(change(json!({ "revision": 3, "visibility": "FRIENDS" })).await.0, CONFLICT);
+    assert_eq!(call(&app, author, "GET", &path, None).await.1, newer);
+    assert_eq!(call(&app, friend, "GET", &path, None).await.0, HIDDEN);
+    // The revision is required, also when nothing else is sent.
+    for body in [json!({ "visibility": "FRIENDS" }), json!({ "revision": null }), json!({ "revision": "2" })]
+    {
+        assert_eq!(change(body).await.0, MALFORMED);
+    }
+
+    // Only the author learns it, because it tells that something was changed. Others learn nothing from asking.
+    assert_eq!(change(json!({ "revision": 2, "visibility": "FRIENDS" })).await.1["revision"], 3);
+    assert_eq!(call(&app, friend, "GET", &path, None).await.1["revision"], Value::Null);
+    for revision in [1, 3] {
+        let body = Some(json!({ "revision": revision, "caption": "x" }));
+        assert_eq!(call(&app, friend, "PATCH", &path, body).await.0, StatusCode::FORBIDDEN);
+    }
+    // Reactions do not make an edit outdated.
+    call(&app, friend, "PUT", &format!("{path}/reaction"), Some(json!({ "kind": "CHEER" }))).await;
+    assert_eq!(change(json!({ "revision": 3, "caption": "x" })).await.0, OK);
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn of_many_changes_at_the_same_time_one_counts(db: PgPool) {
+    let app = app(&db);
+    let author = person(&db, "author").await;
+    let post = old_post(&db, author, "ONLY_ME", 1).await;
+    for path in [format!("/posts/{post}"), "/me".to_owned()] {
+        let field = if path == "/me" { "bio" } else { "caption" };
+        let tries = (0..8).map(|n| {
+            let (app, path) = (app.clone(), path.clone());
+            let body = json!({ "revision": 1, field: format!("words {n}") });
+            tokio::spawn(async move { call(&app, author, "PATCH", &path, Some(body)).await })
+        });
+        let mut done = Vec::new();
+        for answer in tries.collect::<Vec<_>>() {
+            let (status, body) = answer.await.unwrap();
+            if status == OK { done.push(body) } else { assert_eq!(status, CONFLICT) }
+        }
+        assert_eq!(done.len(), 1, "{path}");
+        assert_eq!(call(&app, author, "GET", &path, None).await.1[field], done[0][field]);
+    }
 }

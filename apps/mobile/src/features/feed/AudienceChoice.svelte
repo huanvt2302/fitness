@@ -7,9 +7,16 @@
     value: PostVisibility | undefined;
     label?: string;
     hint?: string;
+    error?: string | undefined;
     onchange?: (value: PostVisibility) => void;
   };
-  let { value = $bindable(), label = t('audience.title'), hint = '', onchange = () => {} }: Props = $props();
+  let {
+    value = $bindable(),
+    label = t('audience.title'),
+    hint = '',
+    error,
+    onchange = () => {},
+  }: Props = $props();
 
   const audiences: PostVisibility[] = ['ONLY_ME', 'FRIENDS', 'CLOSE_FRIENDS'];
   const options = $derived(
@@ -17,4 +24,4 @@
   );
 </script>
 
-<Choices {label} {options} {hint} {onchange} bind:value />
+<Choices {label} {options} {hint} {error} {onchange} bind:value />

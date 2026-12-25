@@ -41,6 +41,9 @@ pub enum ApiError {
     Storage(String),
 }
 
+/// The change was based on an older state than the current one.
+pub const OUTDATED: ApiError = ApiError::ConflictIn("revision", "outdated");
+
 impl From<fitness_domain::ValidationError> for ApiError {
     fn from(error: fitness_domain::ValidationError) -> Self {
         Self::Invalid(error.field, error.reason)

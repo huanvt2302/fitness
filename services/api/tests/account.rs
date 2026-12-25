@@ -172,7 +172,7 @@ async fn a_profile_is_created_once(db: PgPool) {
     assert_eq!(status, OK, "{profile}");
     assert_eq!(
         profile,
-        json!({ "id": an, "username": "an.nguyen", "displayName": "Người thử", "bio": null,
+        json!({ "id": an, "revision": 1, "username": "an.nguyen", "displayName": "Người thử", "bio": null,
             "preferredActivities": [], "avatarVersion": null, "searchable": true, "defaultVisibility": "ONLY_ME" })
     );
     // The lost answer is given again. Other values do not change the profile.
@@ -230,24 +230,30 @@ async fn two_people_cannot_get_the_same_name(db: PgPool) {
 async fn a_profile_can_be_changed(db: PgPool) {
     let app = app(&db);
     let me = person(&db, "viewer").await;
-    let body = json!({ "displayName": " New ", "bio": "about", "preferredActivities": ["GYM", "RUNNING", "GYM"],
+    let body = json!({ "revision": 1, "displayName": " New ", "bio": "about", "preferredActivities": ["GYM", "RUNNING", "GYM"],
         "searchable": false, "defaultVisibility": "CLOSE_FRIENDS" });
     let (status, changed) = call(&app, me, "PATCH", "/me", Some(body)).await;
     assert_eq!(status, OK);
     assert_eq!(
         changed,
-        json!({ "id": me, "username": "viewer", "displayName": "New", "bio": "about", "avatarVersion": null,
+        json!({ "id": me, "revision": 2, "username": "viewer", "displayName": "New", "bio": "about", "avatarVersion": null,
             "preferredActivities": ["GYM", "RUNNING"], "searchable": false, "defaultVisibility": "CLOSE_FRIENDS" })
     );
-    assert_eq!(call(&app, me, "PATCH", "/me", Some(json!({ "bio": null }))).await.1, changed);
-    let (_, cleared) =
-        call(&app, me, "PATCH", "/me", Some(json!({ "bio": " ", "preferredActivities": [] }))).await;
+    let (_, mut same) = call(&app, me, "PATCH", "/me", Some(json!({ "revision": 2, "bio": null }))).await;
+    assert_eq!(same["revision"].take(), 3);
+    same["revision"] = json!(2);
+    assert_eq!(same, changed);
+    let clear = json!({ "revision": 3, "bio": " ", "preferredActivities": [] });
+    let (_, cleared) = call(&app, me, "PATCH", "/me", Some(clear)).await;
     assert_eq!((&cleared["bio"], &cleared["preferredActivities"]), (&Value::Null, &json!([])));
     for (body, status) in [
-        (json!({ "displayName": "" }), StatusCode::UNPROCESSABLE_ENTITY),
-        (json!({ "bio": "a".repeat(301), "searchable": true }), StatusCode::UNPROCESSABLE_ENTITY),
-        (json!({ "defaultVisibility": "EVERYONE" }), StatusCode::BAD_REQUEST),
-        (json!({ "username": "other" }), StatusCode::BAD_REQUEST),
+        (json!({ "revision": 4, "displayName": "" }), StatusCode::UNPROCESSABLE_ENTITY),
+        (
+            json!({ "revision": 4, "bio": "a".repeat(301), "searchable": true }),
+            StatusCode::UNPROCESSABLE_ENTITY,
+        ),
+        (json!({ "revision": 4, "defaultVisibility": "EVERYONE" }), StatusCode::BAD_REQUEST),
+        (json!({ "revision": 4, "username": "other" }), StatusCode::BAD_REQUEST),
     ] {
         assert_eq!(call(&app, me, "PATCH", "/me", Some(body)).await.0, status);
     }
@@ -976,4 +982,33 @@ async fn a_repeated_avatar_whose_file_is_gone_gets_the_first_result(db: PgPool) 
     storage.on(Method::GET, used, StatusCode::NOT_FOUND);
     let (status, profile) = set().await;
     assert_eq!((status, &profile["avatarVersion"]), (OK, &json!(media)));
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn a_profile_change_counts_only_for_the_state_it_was_based_on(db: PgPool) {
+    let app = app(&db);
+    let me = person(&db, "viewer").await;
+    let change = |body: Value| call(&app, me, "PATCH", "/me", Some(body));
+    assert_eq!(call(&app, me, "GET", "/me", None).await.1["revision"], 1);
+    let (status, newer) = change(json!({ "revision": 1, "defaultVisibility": "ONLY_ME" })).await;
+    assert_eq!((status, &newer["revision"]), (OK, &json!(2)), "also when no value changes");
+    // The older, wider choice arrives late.
+    let (status, problem) = change(json!({ "revision": 1, "defaultVisibility": "FRIENDS" })).await;
+    assert_eq!(status, StatusCode::CONFLICT);
+    assert_eq!(problem["fields"], json!([{ "field": "revision", "reason": "outdated" }]));
+    assert_eq!(change(json!({ "defaultVisibility": "FRIENDS" })).await.0, StatusCode::BAD_REQUEST);
+    assert_eq!(call(&app, me, "GET", "/me", None).await.1, newer);
+
+    // A new picture is not part of what these requests change, so it makes none of them outdated.
+    let (status, without) = call(&app, me, "DELETE", "/me/avatar", None).await;
+    assert_eq!((status, &without["revision"]), (OK, &json!(2)));
+    sqlx::query(
+        "UPDATE profiles SET avatar_object_key = 'avatars/x.jpg', avatar_version = 'x' WHERE id = $1",
+    )
+    .bind(me)
+    .execute(&db)
+    .await
+    .unwrap();
+    assert_eq!(call(&app, me, "DELETE", "/me/avatar", None).await.1["revision"], 2);
+    assert_eq!(change(json!({ "revision": 2, "bio": "about" })).await.0, OK);
 }

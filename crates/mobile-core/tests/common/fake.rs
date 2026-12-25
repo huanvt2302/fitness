@@ -159,12 +159,12 @@ async fn relay(front: TcpListener, inner: u16) {
 
 pub fn profile(user: Uuid, name: &str) -> Value {
     json!({ "id": user, "username": name, "displayName": name, "bio": null, "preferredActivities": [],
-        "avatarVersion": null, "searchable": true, "defaultVisibility": "ONLY_ME" })
+        "avatarVersion": null, "searchable": true, "defaultVisibility": "ONLY_ME", "revision": 1 })
 }
 
 pub fn post(id: &str, author: Uuid, media: &str, caption: &str) -> Value {
     json!({ "id": id, "author": { "id": author, "username": "binh", "displayName": "Binh", "avatarVersion": null },
-        "caption": caption, "visibility": null, "media": [{ "mediaId": media, "width": 40, "height": 30 }],
+        "caption": caption, "visibility": null, "revision": null, "media": [{ "mediaId": media, "width": 40, "height": 30 }],
         "publishedAtMs": 1, "reactions": [], "myReaction": null, "commentCount": 0 })
 }
 
@@ -323,10 +323,11 @@ fn api(state: &mut Server, method: &str, path: &str, token: Option<&str>, body: 
         _ if deleting || !state.profiles.contains_key(&user) => problem(401, "UNAUTHENTICATED", "", ""),
         ("PATCH", ["me"]) => {
             let profile = state.profiles.get_mut(&user).unwrap();
-            if let Some(name) = body["displayName"].as_str() {
-                profile["displayName"] = name.into();
-            }
-            (200, profile.clone())
+            change(
+                profile,
+                body,
+                &["displayName", "bio", "preferredActivities", "searchable", "defaultVisibility"],
+            )
         }
         ("PUT", ["me", "avatar"]) => {
             let profile = state.profiles.get_mut(&user).unwrap();
@@ -354,6 +355,10 @@ fn api(state: &mut Server, method: &str, path: &str, token: Option<&str>, body: 
         ("POST", ["posts"]) => create_post(state, user, body),
         ("GET", ["feed"]) => (200, json!({ "items": state.posts, "nextCursor": "more" })),
         ("GET", ["posts", id]) => find(state, id).map_or_else(missing, |p| (200, p)),
+        ("PATCH", ["posts", id]) => {
+            let found = state.posts.iter_mut().find(|p| p["id"] == *id);
+            found.map_or_else(missing, |post| change(post, body, &["caption", "visibility"]))
+        }
         ("DELETE", ["posts", id]) => {
             if find(state, id).is_none() {
                 return missing();
@@ -369,6 +374,18 @@ fn api(state: &mut Server, method: &str, path: &str, token: Option<&str>, body: 
         }
         _ => missing(),
     }
+}
+
+/// Only for the current revision, which rises also when no value changes. An empty text removes it.
+fn change(current: &mut Value, body: &Value, fields: &[&str]) -> Reply {
+    if body["revision"] != current["revision"] {
+        return problem(409, "CONFLICT", "revision", "outdated");
+    }
+    for field in fields.iter().filter(|field| !body[**field].is_null()) {
+        current[*field] = if body[*field] == "" { Value::Null } else { body[*field].clone() };
+    }
+    current["revision"] = (current["revision"].as_i64().unwrap() + 1).into();
+    (200, current.clone())
 }
 
 fn find(state: &Server, id: &str) -> Option<Value> {
@@ -402,6 +419,7 @@ fn create_post(state: &mut Server, user: Uuid, body: &Value) -> Reply {
     }
     let mut new = post(id, user, media, body["caption"].as_str().unwrap_or_default());
     new["visibility"] = body["visibility"].clone();
+    new["revision"] = 1.into();
     state.posts.push(new.clone());
     (201, new)
 }

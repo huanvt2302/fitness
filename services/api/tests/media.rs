@@ -585,6 +585,8 @@ async fn only_jpeg_is_accepted(db: PgPool) {
 /// Pictures that are processed at the same time, and those that may wait for that (C6).
 const TURNS: usize = 3;
 const WAITING: usize = 30;
+/// Those of one person, waiting or being processed.
+const PER_PERSON: usize = 4;
 
 async fn start_completing(app: &Router, who: Uuid) -> tokio::task::JoinHandle<StatusCode> {
     let id = Uuid::new_v4();
@@ -593,16 +595,27 @@ async fn start_completing(app: &Router, who: Uuid) -> tokio::task::JoinHandle<St
     tokio::spawn(async move { call(&app, who, "POST", &format!("/media/{id}/complete")).await })
 }
 
+/// Each of them is from another person.
+async fn start_completing_many(
+    app: &Router,
+    db: &PgPool,
+    count: usize,
+) -> Vec<tokio::task::JoinHandle<StatusCode>> {
+    let mut requests = Vec::new();
+    for _ in 0..count {
+        let who = person(db, &format!("p{}", &Uuid::new_v4().simple().to_string()[..12])).await;
+        requests.push(start_completing(app, who).await);
+    }
+    requests
+}
+
 /// Ten uploads and slow storage must not take the database connections of everyone else (C6).
 #[sqlx::test(migrations = "./migrations")]
 async fn many_pictures_at_once_do_not_stop_the_others(db: PgPool) {
     let storage = FakeStorage::start(&db, picture(40, 20)).await;
     let app = app_with(&db, storage.store());
-    let (author, reader) = (person(&db, "author").await, person(&db, "reader").await);
-    let mut requests = Vec::new();
-    for _ in 0..10 {
-        requests.push(start_completing(&app, author).await);
-    }
+    let reader = person(&db, "reader").await;
+    let requests = start_completing_many(&app, &db, 10).await;
     while storage.downloads() < TURNS {
         tokio::time::sleep(Duration::from_millis(20)).await;
     }
@@ -623,11 +636,7 @@ async fn a_picture_keeps_its_turn_until_it_is_stored(db: PgPool) {
     storage.open();
     storage.hold_uploads();
     let app = app_with(&db, storage.store());
-    let author = person(&db, "author").await;
-    let mut requests = Vec::new();
-    for _ in 0..10 {
-        requests.push(start_completing(&app, author).await);
-    }
+    let requests = start_completing_many(&app, &db, 10).await;
     while storage.downloads() < TURNS {
         tokio::time::sleep(Duration::from_millis(20)).await;
     }
@@ -645,16 +654,11 @@ async fn too_many_waiting_pictures_are_sent_away(db: PgPool) {
     let storage = FakeStorage::start(&db, picture(40, 20)).await;
     let app = app_with(&db, storage.store());
     let author = person(&db, "author").await;
-    let mut requests = Vec::new();
-    for _ in 0..TURNS {
-        requests.push(start_completing(&app, author).await);
-    }
+    let mut requests = start_completing_many(&app, &db, TURNS).await;
     while storage.downloads() < TURNS {
         tokio::time::sleep(Duration::from_millis(20)).await;
     }
-    for _ in 0..WAITING {
-        requests.push(start_completing(&app, author).await);
-    }
+    requests.extend(start_completing_many(&app, &db, WAITING).await);
     tokio::time::sleep(Duration::from_millis(500)).await;
     let id = Uuid::new_v4();
     ask_upload(&app, author, id, 100).await;
@@ -676,6 +680,97 @@ async fn too_many_waiting_pictures_are_sent_away(db: PgPool) {
         assert_eq!(request.await.unwrap(), StatusCode::OK);
     }
     assert_eq!(send(&app, "POST", &path, Some(&token(author)), None).await.0, StatusCode::OK);
+}
+
+/// One person cannot take the places of the others, neither with uploads nor with profile pictures.
+#[sqlx::test(migrations = "./migrations")]
+async fn one_person_takes_only_a_few_places(db: PgPool) {
+    let storage = FakeStorage::start(&db, picture(40, 20)).await;
+    let app = app_with(&db, storage.store());
+    let (author, other) = (person(&db, "author").await, person(&db, "other").await);
+    let ready = Uuid::new_v4();
+    ask_upload(&app, author, ready, 100).await;
+    sqlx::query("UPDATE post_media SET status = 'READY', object_key = 'media/r.jpg', width = 4, height = 2")
+        .execute(&db)
+        .await
+        .unwrap();
+    let mut requests = Vec::new();
+    for _ in 0..PER_PERSON {
+        requests.push(start_completing(&app, author).await);
+    }
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    let id = Uuid::new_v4();
+    ask_upload(&app, author, id, 100).await;
+    let complete = format!("/api/v1/media/{id}/complete");
+    let avatar = json!({ "mediaId": ready });
+    for (method, path, body) in
+        [("POST", complete.as_str(), None), ("PUT", "/api/v1/me/avatar", Some(avatar.clone()))]
+    {
+        let token = token(author);
+        let answer = send(&app, method, path, Some(&token), body);
+        let answer = tokio::time::timeout(Duration::from_secs(5), answer).await;
+        let (status, problem) = answer.expect("it is answered at once");
+        assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE, "{path}");
+        assert_eq!(problem["code"], "RATE_LIMITED", "{path}");
+    }
+
+    // A request that the phone gave up leaves its place, and other people have their own.
+    requests.pop().unwrap().abort();
+    requests.push(start_completing(&app, author).await);
+    requests.push(start_completing(&app, other).await);
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    storage.open();
+    for request in requests {
+        assert_eq!(request.await.unwrap(), StatusCode::OK);
+    }
+    assert_eq!(send(&app, "POST", &complete, Some(&token(author)), None).await.0, StatusCode::OK);
+    let set = send(&app, "PUT", "/api/v1/me/avatar", Some(&token(author)), Some(avatar)).await;
+    assert_eq!(set.0, StatusCode::OK, "{}", set.1);
+}
+
+#[derive(Clone, Default)]
+struct Log(Arc<std::sync::Mutex<Vec<u8>>>);
+
+impl std::io::Write for Log {
+    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+        self.0.lock().unwrap().extend(bytes);
+        Ok(bytes.len())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+/// It is expected, so it is a warning, and it does not say who it was.
+#[sqlx::test(migrations = "./migrations")]
+async fn a_picture_that_is_sent_away_is_logged_as_a_warning(db: PgPool) {
+    let log = Log::default();
+    let writer = log.clone();
+    let subscriber = tracing_subscriber::fmt().with_ansi(false).with_writer(move || writer.clone()).finish();
+    let _guard = tracing::subscriber::set_default(subscriber);
+    let storage = FakeStorage::start(&db, picture(40, 20)).await;
+    let app = app_with(&db, storage.store());
+    let author = person(&db, "author").await;
+    let mut requests = Vec::new();
+    for _ in 0..PER_PERSON {
+        requests.push(start_completing(&app, author).await);
+    }
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    let id = Uuid::new_v4();
+    ask_upload(&app, author, id, 100).await;
+    let status = call(&app, author, "POST", &format!("/media/{id}/complete")).await;
+    assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
+    let text = String::from_utf8(log.0.lock().unwrap().clone()).unwrap();
+    let warnings: Vec<_> = text.lines().filter(|line| line.contains(" WARN ")).collect();
+    assert_eq!(warnings.len(), 1, "{text}");
+    for private in [author, id] {
+        assert!(!text.contains(&private.to_string()), "{text}");
+    }
+    storage.open();
+    for request in requests {
+        assert_eq!(request.await.unwrap(), StatusCode::OK);
+    }
 }
 
 /// Another request finishes or deletes the upload while this one reads the original or stores its picture.

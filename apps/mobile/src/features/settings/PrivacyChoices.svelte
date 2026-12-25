@@ -4,41 +4,57 @@
   import ErrorBox from '../../lib/components/ErrorBox.svelte';
   import SavedNote from '../../lib/components/SavedNote.svelte';
   import Switch from '../../lib/components/Switch.svelte';
+  import { isOutdated } from '../../lib/errors';
   import { t } from '../../lib/i18n';
-  import type { MyProfile, PostVisibility } from '../../lib/ipc';
+  import type { MyProfile, UpdateProfileRequest } from '../../lib/ipc';
   import { me } from '../../lib/me.svelte';
+  import { notice } from '../../lib/notice.svelte';
+  import { router } from '../../lib/router.svelte';
   import AudienceChoice from '../feed/AudienceChoice.svelte';
 
   type Props = { profile: MyProfile; load: () => Promise<unknown>; loading: boolean };
   let { profile, load, loading }: Props = $props();
 
-  const finding = new Action();
-  const sharing = new Action();
-  /** The last choice while it is being saved. */
-  let wanted = $state<PostVisibility>();
+  type Choices = Partial<Pick<UpdateProfileRequest, 'searchable' | 'defaultVisibility'>>;
 
-  async function saveSearchable(searchable: boolean) {
-    sharing.error = undefined;
-    await finding.run(() => me.update({ searchable }));
+  /** One for both, because each change makes another one on its way outdated. */
+  const saving = new Action();
+  /** The last choices while they are being saved. */
+  let wanted = $state.raw<Choices>({});
+  /** The revision of the profile that the choices were made on. */
+  let seen = 0;
+  /** Choices whose saving has not ended. */
+  let open = 0;
+
+  async function send() {
+    const { revision } = await me.update(wanted, seen);
+    // Otherwise another phone has changed something that was not shown when the next choice was made.
+    if (revision === seen + 1) seen = revision;
   }
 
-  /** Ends on the value that the server confirmed, or on none while it is not known. */
-  async function saveAudience(defaultVisibility: PostVisibility) {
-    finding.error = undefined;
-    if (await sharing.runLast(() => me.update({ defaultVisibility }))) wanted = undefined;
+  /** Ends on the values that the server confirmed, or on none while they are not known. */
+  async function save(choice: Choices) {
+    if (!open++) seen = profile.revision;
+    wanted = { ...wanted, ...choice };
+    const screen = router.screen;
+    await me.choosing(() => saving.runLast(send));
+    if (--open) return;
+    wanted = {};
+    if (saving.error && screen !== router.screen)
+      notice.show(t(isOutdated(saving.error) ? 'edit.late' : 'settings.late'));
   }
 
   async function readAgain() {
     await load();
-    if (!me.unsure) finding.error = sharing.error = undefined;
+    if (!me.unsure) saving.error = undefined;
   }
 </script>
 
-<ErrorBox error={finding.error ?? sharing.error} />
+<ErrorBox error={saving.error} />
 {#if me.unsure}
   <div class="flex flex-col gap-3 rounded-2xl border border-control p-4">
     <p role="status">{t('settings.unsure')}</p>
-    <Button busy={loading || finding.busy || sharing.busy} onclick={readAgain}>{t('app.retry')}</Button>
+    <Button busy={loading || saving.busy} onclick={readAgain}>{t('app.retry')}</Button>
   </div>
 {:else}
   <SavedNote savedAtMs={me.savedAtMs} />
@@ -47,14 +63,15 @@
   label={t('settings.searchable')}
   hint={t('settings.searchable.hint')}
   on={me.unsure ? undefined : profile.searchable}
-  busy={finding.busy}
-  onchange={(searchable) => void saveSearchable(searchable)}
+  busy={wanted.searchable !== undefined}
+  onchange={(searchable) => void save({ searchable })}
 />
 <AudienceChoice
   label={t('settings.audience')}
   hint={t('settings.audience.hint')}
   bind:value={
-    () => wanted ?? (me.unsure ? undefined : profile.defaultVisibility), (value) => (wanted = value)
+    () => wanted.defaultVisibility ?? (me.unsure ? undefined : profile.defaultVisibility),
+    (defaultVisibility = 'ONLY_ME') => (wanted = { ...wanted, defaultVisibility })
   }
-  onchange={(value) => void saveAudience(value)}
+  onchange={(defaultVisibility) => void save({ defaultVisibility })}
 />

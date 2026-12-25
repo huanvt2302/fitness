@@ -15,6 +15,11 @@ const en = {
   'profile.details': 'Details',
   'profile.bio': 'About you (optional)',
   'profile.bio.hint': 'Only friends can see this and the activities below.',
+  'profile.savedName': 'Saved name: “{text}”',
+  'profile.savedBio': 'Saved text about you: “{text}”',
+  'profile.savedNoBio': 'No text about you is saved.',
+  'profile.savedActivities': 'Saved activities: {names}',
+  'profile.savedNoActivities': 'No activities are saved.',
   'settings.title': 'Settings',
   'settings.privacy': 'Privacy',
   'settings.searchable': 'Let people find me',
@@ -24,6 +29,7 @@ const en = {
   'settings.audience.hint': 'You can choose again for each post. Posts you already shared do not change.',
   'settings.unsure':
     'Your current privacy choices are not known, because the server did not confirm them. You can choose again who sees new posts, or read the choices again.',
+  'settings.late': 'Your last privacy choice was not confirmed. Check it in the settings.',
   'settings.limits': 'What removing access can do',
   'settings.limits.does':
     'When you remove or block someone, choose a smaller audience or delete a post, they lose access from the next time they look.',
@@ -86,6 +92,11 @@ const vi: Record<keyof typeof en, string> = {
   'profile.details': 'Thông tin',
   'profile.bio': 'Giới thiệu về bạn (không bắt buộc)',
   'profile.bio.hint': 'Chỉ bạn bè xem được phần này và các môn tập bên dưới.',
+  'profile.savedName': 'Tên đang lưu: “{text}”',
+  'profile.savedBio': 'Lời giới thiệu đang lưu: “{text}”',
+  'profile.savedNoBio': 'Chưa có lời giới thiệu nào được lưu.',
+  'profile.savedActivities': 'Môn tập đang lưu: {names}',
+  'profile.savedNoActivities': 'Chưa có môn tập nào được lưu.',
   'settings.title': 'Cài đặt',
   'settings.privacy': 'Quyền riêng tư',
   'settings.searchable': 'Cho người khác tìm thấy tôi',
@@ -95,6 +106,8 @@ const vi: Record<keyof typeof en, string> = {
   'settings.audience.hint': 'Bạn có thể chọn lại cho từng bài. Các bài đã đăng không thay đổi.',
   'settings.unsure':
     'Chưa biết các lựa chọn riêng tư hiện tại của bạn, vì máy chủ chưa xác nhận. Bạn có thể chọn lại ai xem được bài mới, hoặc đọc lại các lựa chọn.',
+  'settings.late':
+    'Lựa chọn riêng tư gần nhất của bạn chưa được xác nhận. Hãy kiểm tra lại trong phần cài đặt.',
   'settings.limits': 'Việc thu hồi quyền xem làm được gì',
   'settings.limits.does':
     'Khi bạn hủy kết bạn, chặn ai đó, chọn ít người xem hơn hoặc xóa bài, họ không xem được nữa kể từ lần xem tiếp theo.',

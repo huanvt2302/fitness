@@ -156,7 +156,7 @@ A person takes a new picture with the phone's camera app and uses it in a post.
 
 **Composing**
 
-- **FR-007**: The compose screen MUST always show the audience in words. It MUST start from the person's default audience, or from only themselves when the default is not known.
+- **FR-007**: The compose screen MUST always show the audience in words. It MUST start from the person's default audience, or from only themselves when the server has not just confirmed the default (C18).
 - **FR-008**: The audiences are only me, friends and close friends. The server MUST refuse any other value and MUST use only me when none is given.
 - **FR-009**: A caption is optional and has at most 1,000 characters. The phone and the server MUST apply the same rule.
 - **FR-010**: A post MUST be published only after an explicit action on the compose screen. Publishing MUST NOT be offered after a workout, and nothing from an activity is attached.
@@ -173,7 +173,7 @@ A person takes a new picture with the phone's camera app and uses it in a post.
 
 **Storing**
 
-- **FR-018**: The server MUST decide the file type from the content, accept only JPEG and WebP up to 10 MB, refuse damaged files, store a newly encoded picture without metadata, and delete the uploaded original.
+- **FR-018**: The server MUST decide the file type from the content, accept only JPEG up to 10 MB, because the phone sends nothing else (C9), refuse files that cannot be decoded, store a newly encoded picture without metadata, and delete the uploaded original. A JPEG that was cut off but can still be decoded is accepted.
 - **FR-019**: A post MUST contain exactly one picture that belongs to the author, has been checked by the server and is not used by another post.
 - **FR-020**: A picture that is not used within 24 hours MUST be removed from the server. When a picture is missing, not ready or already used, the phone MUST upload it once more under a new ID and then show a failure (R22).
 - **FR-021**: Uploads and new posts MUST be limited per person with the values in the shared design. Sending one file may take up to 5 minutes (R27).
@@ -189,7 +189,7 @@ A person takes a new picture with the phone's camera app and uses it in a post.
 
 **Changing and deleting**
 
-- **FR-028**: The author MUST be able to change the caption and audience. A missing value keeps the current one, and an empty caption removes it. The picture cannot be replaced.
+- **FR-028**: The author MUST be able to change the caption and audience. A missing value keeps the current one, and an empty caption removes it. The picture cannot be replaced. A change that is based on an older state of the post MUST be refused, and the person MUST be asked again (C18).
 - **FR-029**: A changed audience MUST apply from the next request.
 - **FR-030**: The author MUST be able to delete a post after confirming. The post MUST be unreachable at once, and its file, caption, comments and reactions MUST be erased by a background job. The empty record stays 30 days, so that a late retry cannot create the post again (R22).
 - **FR-031**: A person who may see a post but is not its author MUST be refused when changing or deleting it. A person who may not see it MUST get "not found".

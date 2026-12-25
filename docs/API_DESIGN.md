@@ -17,7 +17,7 @@ Status: the routes for Phase 1 follow the [shared design](../specs/phase-1-desig
 | 401 | No valid token, no profile, or being deleted |
 | 403 | The person may see it but not change it (code `NOT_FOUND`), or must sign in again first (code `UNAUTHENTICATED`) |
 | 404 | Missing, or not permitted. Both look the same |
-| 409 | Conflict. A field says which one, for example `username`/`taken` or `account`/`deleting` |
+| 409 | Conflict. A field says which one, for example `username`/`taken`, `account`/`deleting` or `revision`/`outdated` |
 | 413, 422 | Too large; a rule is broken, with field and reason |
 | 429 | Too many requests, with `Retry-After` |
 | 503 | A needed service, such as photo storage, is not configured (code `CAPABILITY_UNAVAILABLE`). Or too many pictures are waiting to be processed (code `RATE_LIMITED`, with `Retry-After`), which is temporary (C6) |
@@ -33,7 +33,7 @@ Status: the routes for Phase 1 follow the [shared design](../specs/phase-1-desig
 | **Profile (002, 003)** | | |
 | `POST /me` | `CreateProfileBody` to `MyProfile` | Self. 409 `username`/`taken`, 409 `account`/`deleting`, 422 `termsVersion`/`unknown` |
 | `GET /me` | `MyProfile` | Self. 404 without a profile, 409 `account`/`deleting` |
-| `PATCH /me` | `UpdateProfileRequest` to `MyProfile` | Self |
+| `PATCH /me` | `UpdateProfileRequest` to `MyProfile` | Self. Needs the current `revision`, otherwise 409 `revision`/`outdated` (C18) |
 | `PUT`, `DELETE /me/avatar` | `MediaIdBody` to `MyProfile` | Self. Own, ready, unattached media. 503 when too many pictures are waiting (C6) |
 | `GET /users?query=` | `Person` list, 20 at most | Beginning of a username. Leaves out oneself, people who are not visible and people who turned off search |
 | `GET /users/{id}` | `UserProfile` | Visible person. Bio and activities only for friends and oneself |
@@ -56,7 +56,7 @@ Status: the routes for Phase 1 follow the [shared design](../specs/phase-1-desig
 | **Posts (004)** | | |
 | `POST /posts` | `CreatePostBody` to `Post` | One own, ready, unattached picture, otherwise 422 `mediaIds`/`notReady`. The ID of a deleted or removed post gives 404 (R22) |
 | `GET /posts/{id}` | `Post` | `can_view_post` |
-| `PATCH`, `DELETE /posts/{id}` | `UpdatePostBody` to `Post`; 204 | Author. 403 for others who may see it |
+| `PATCH`, `DELETE /posts/{id}` | `UpdatePostBody` to `Post`; 204 | Author. 403 for others who may see it. `PATCH` needs the current `revision`, otherwise 409 `revision`/`outdated` (C18) |
 | **Feed and responses (005)** | | |
 | `GET /feed?cursor=` | `Page<Post>` | `can_view_post`, hidden posts left out |
 | `GET /users/{id}/posts?cursor=` | `Page<Post>` | Visible person, then `can_view_post` for each. Hidden posts are included (R26) |
@@ -71,7 +71,13 @@ Status: the routes for Phase 1 follow the [shared design](../specs/phase-1-desig
 
 There is no endpoint for personal fitness records. An invite is a code to type, because links need a web domain.
 
-`visibility` in a `Post` is given only to its author. Leaving it out of `POST /posts` publishes to `ONLY_ME`.
+`visibility` and `revision` in a `Post` are given only to its author. Leaving `visibility` out of `POST /posts` publishes to `ONLY_ME`.
+
+## Revisions
+
+`MyProfile` and one's own `Post` carry a `revision`. `PATCH /me` and `PATCH /posts/{id}` must name the one that the person saw; without it the answer is 400. The server checks and raises it in one statement, also when no value changes. From then on every request with an older revision is refused, whenever it arrives. Repeating a request whose answer was lost therefore gives 409 too, and the phone compares the current state with what was asked (C18).
+
+An app from before this rule cannot change posts or profiles any more, and a newer app cannot read a profile from an older server. The server must be updated first.
 
 ## Rate limits
 

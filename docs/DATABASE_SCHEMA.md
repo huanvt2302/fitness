@@ -23,6 +23,7 @@ CREATE TABLE profiles (
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
   avatar_version text,
+  revision integer NOT NULL DEFAULT 1,
   CHECK (username ~ '^[a-z0-9_.]{3,30}$')
 );
 CREATE UNIQUE INDEX profiles_username_key ON profiles (username);
@@ -85,7 +86,8 @@ CREATE TABLE posts (
   deleted_at timestamptz,
   published_at timestamptz NOT NULL DEFAULT now(),
   created_at timestamptz NOT NULL DEFAULT now(),
-  updated_at timestamptz NOT NULL DEFAULT now()
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  revision integer NOT NULL DEFAULT 1
 );
 CREATE INDEX posts_feed_idx ON posts (published_at DESC, id DESC) WHERE deleted_at IS NULL;
 CREATE INDEX posts_author_idx ON posts (author_id, published_at DESC, id DESC);
@@ -243,6 +245,7 @@ Notes:
 
 - `hidden_posts`, `friend_invites` and `jobs` are additions to the list in the specification. They support hiding content, invite codes and work after a commit. There is no table for repeated requests: the phone chooses the IDs of posts, comments and media, so the primary keys do this.
 - `avatar_version` is the ID of the media the picture was made from. It changes with every new picture.
+- `revision` of posts and profiles was added by migration `0004_revisions.sql`. Every `PATCH` names the revision it was based on, and the same statement checks and raises it (C18). A new profile picture does not raise it. Clearing a profile after a report does.
 - A declined request keeps its row, so that it still looks sent to its sender. Requests are ordered and cleared by `created_at`, friends are ordered by `responded_at`, which an invite sets too.
 - `friend_invites` holds no code, only its hash. Using a code sets `used_by` (added by migration `0003_repeat_invite.sql`), and the row stays until it expires, so that the same person can repeat it after a lost answer. Used codes do not count towards the limit of 10. Cancelling deletes unused rows only.
 - Comments and reactions are left out for people in a block with the viewer or with the post's author. One shared SQL condition does this for lists, counts and report targets.

@@ -39,6 +39,7 @@ export const profile: MyProfile = {
   preferredActivities: [],
   searchable: true,
   defaultVisibility: 'ONLY_ME',
+  revision: 1,
 };
 
 export const post = (id: string, changes: Partial<Post> = {}): Post => ({
@@ -46,6 +47,8 @@ export const post = (id: string, changes: Partial<Post> = {}): Post => ({
   author: binh,
   caption: `Caption ${id}`,
   visibility: null,
+  // Only the author receives these two.
+  revision: changes.visibility ? 1 : null,
   media: [{ mediaId: `${id}-media`, width: 800, height: 600 }],
   publishedAtMs: 1_700_000_000_000,
   reactions: [],
@@ -71,6 +74,30 @@ export function fail(code: ErrorCode, ...fields: [field: string, reason: string]
     fields: fields.map(([field, reason]): FieldError => ({ field, reason })),
   };
   throw detail;
+}
+
+/**
+ * Something that several phones change, as Rust and the server handle it: a change counts only for the current
+ * revision, and one that is outdated succeeds only when everything is as asked already.
+ */
+export class Shared<T extends { revision: number | null }> {
+  constructor(public now: T) {}
+
+  change = (request: { revision: number }): T => {
+    const now = this.now as Record<string, unknown>;
+    const asked = Object.entries(request).filter(
+      ([key, value]) => key !== 'revision' && key in now && value !== null,
+    );
+    if (request.revision === this.now.revision) {
+      return (this.now = { ...this.now, ...Object.fromEntries(asked), revision: request.revision + 1 });
+    }
+    if (asked.every(([key, value]) => String(now[key]) === String(value))) return this.now;
+    return fail('CONFLICT', ['revision', 'outdated']);
+  };
+
+  /** Another phone always knows the current state. */
+  elsewhere = (values: Partial<T>) =>
+    void (this.now = { ...this.now, ...values, revision: (this.now.revision ?? 0) + 1 });
 }
 
 type Name = keyof Commands;

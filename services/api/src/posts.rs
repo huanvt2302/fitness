@@ -22,7 +22,7 @@ use uuid::Uuid;
 
 use crate::{
     App,
-    error::ApiError,
+    error::{ApiError, OUTDATED},
     interactions::{COMMENT_SHOWN, WRITER_SHOWN},
     jobs::{Job, enqueue},
     limits::Limit,
@@ -142,6 +142,7 @@ pub async fn assemble(db: &PgPool, viewer: Uuid, ids: &[Uuid]) -> Result<Vec<Pos
     let sql = format!(
         "SELECT p.id, {CARD}, p.caption,
            CASE WHEN p.author_id = $1 THEN p.visibility END AS visibility,
+           CASE WHEN p.author_id = $1 THEN p.revision END AS revision,
            (extract(epoch FROM p.published_at) * 1000000)::bigint AS micros,
            (SELECT json_agg(json_build_object('mediaId', m.id, 'width', m.width, 'height', m.height)
               ORDER BY m.position)::text
@@ -171,6 +172,7 @@ fn from_row(row: &PgRow) -> Result<Post, sqlx::Error> {
         author: card(row)?,
         caption: row.try_get("caption")?,
         visibility: row.try_get::<Option<&str>, _>("visibility")?.map(visibility),
+        revision: row.try_get("revision")?,
         media: json(row, "media")?,
         published_at_ms: micros / 1000,
         reactions: json(row, "reactions")?,
@@ -290,6 +292,8 @@ async fn store(db: &PgPool, author: Uuid, media: Uuid, body: &CreatePostBody) ->
     Ok(())
 }
 
+/// One statement checks the revision and raises it, also when no value changes. Every request that is still on its
+/// way with an older revision is refused from then on.
 async fn update(
     State(app): State<App>,
     Member(viewer): Member,
@@ -300,19 +304,24 @@ async fn update(
     let new_caption = body.caption.as_deref().map(caption).transpose()?;
     let changed = sqlx::query(
         "UPDATE posts SET caption = CASE WHEN $3 THEN $4 ELSE caption END,
-           visibility = COALESCE($5, visibility), updated_at = now()
-         WHERE id = $2 AND author_id = $1 AND can_view_post($1, $2)",
+           visibility = COALESCE($5, visibility), revision = revision + 1, updated_at = now()
+         WHERE id = $2 AND author_id = $1 AND revision = $6 AND can_view_post($1, $2)",
     )
     .bind(viewer)
     .bind(id)
     .bind(new_caption.is_some())
     .bind(new_caption.flatten())
     .bind(body.visibility.map(visibility_text))
+    .bind(body.revision)
     .execute(&app.db)
     .await?
     .rows_affected();
     if changed == 0 {
-        return Err(refusal(&app.db, viewer, id).await);
+        return Err(if visible_author(&app.db, viewer, id).await? == viewer {
+            OUTDATED
+        } else {
+            ApiError::Forbidden
+        });
     }
     Ok(Json(one(&app.db, viewer, id).await?))
 }

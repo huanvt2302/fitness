@@ -56,13 +56,21 @@ export type MyProfile = { id: string, username: string, displayName: string, bio
 /**
  * Changes with every new picture. `null` when there is none.
  */
-avatarVersion: string | null, searchable: boolean, defaultVisibility: PostVisibility, };
+avatarVersion: string | null, searchable: boolean, defaultVisibility: PostVisibility, 
+/**
+ * Rises with every `UpdateProfileRequest`, not with a new picture.
+ */
+revision: number, };
 export type OwnProfile = { profile: MyProfile, 
 /**
  * Set when the phone is offline and shows the saved copy.
  */
 savedAtMs: number | null, };
-export type UpdateProfileRequest = { displayName: string | null, bio: string | null, preferredActivities: Array<ActivityType> | null, searchable: boolean | null, defaultVisibility: PostVisibility | null, };
+export type UpdateProfileRequest = { 
+/**
+ * The one of the profile that the person saw. Refused with `revision`/`outdated` when it has changed.
+ */
+revision: number, displayName: string | null, bio: string | null, preferredActivities: Array<ActivityType> | null, searchable: boolean | null, defaultVisibility: PostVisibility | null, };
 export type SetAvatarRequest = { draftId: string | null, };
 export type UserCard = { id: string, username: string, displayName: string, avatarVersion: string | null, };
 export type RelationshipKind = "MYSELF" | "NONE" | "REQUEST_SENT" | "REQUEST_RECEIVED" | "FRIEND" | "BLOCKED";
@@ -89,12 +97,20 @@ export type Post = { id: string, author: UserCard, caption: string | null,
 /**
  * Only the author receives this. Others must not learn who is on the close-friends list.
  */
-visibility: PostVisibility | null, media: Array<PostMedia>, publishedAtMs: number, reactions: Array<ReactionCount>, myReaction: ReactionKind | null, commentCount: number, };
+visibility: PostVisibility | null, 
+/**
+ * Rises with every change by the author. Only the author receives it, because it tells of changes.
+ */
+revision: number | null, media: Array<PostMedia>, publishedAtMs: number, reactions: Array<ReactionCount>, myReaction: ReactionKind | null, commentCount: number, };
 export type PageRequest = { cursor: string | null, };
 export type PostRequest = { postId: string, };
 export type PostToggleRequest = { postId: string, on: boolean, };
 export type PublishRequest = { draftId: string, caption: string | null, visibility: PostVisibility | null, };
-export type UpdatePostRequest = { postId: string, caption: string | null, visibility: PostVisibility | null, };
+export type UpdatePostRequest = { postId: string, 
+/**
+ * The one of the post that the person saw. Refused with `revision`/`outdated` when it has changed.
+ */
+revision: number, caption: string | null, visibility: PostVisibility | null, };
 export type UploadState = "WAITING" | "UPLOADING" | "FAILED" | "PUBLISHED";
 export type PendingPost = { postId: string, caption: string | null, visibility: PostVisibility, state: UploadState, 
 /**

@@ -78,7 +78,7 @@ async fn the_log_of_a_whole_visit_holds_nothing_personal(db: PgPool) {
     call(0, "POST", "/me", Some(profile("secret.one")), 200).await;
     call(1, "POST", "/me", Some(profile("secret.one")), 409).await;
     call(1, "POST", "/me", Some(profile("secret.two")), 200).await;
-    let bio = json!({ "bio": "secret bio, secret.person@example.test" });
+    let bio = json!({ "revision": 1, "bio": "secret bio, secret.person@example.test" });
     call(0, "PATCH", "/me", Some(bio), 200).await;
     call(0, "GET", "/users?query=secret.two", None, 200).await;
     let invite = call(0, "POST", "/invites", None, 200).await;
@@ -107,7 +107,14 @@ async fn the_log_of_a_whole_visit_holds_nothing_personal(db: PgPool) {
     call(1, "POST", "/reports", Some(report), 204).await;
     let malformed = json!({ "body": "secret comment", "secret field": 1 });
     call(1, "POST", &format!("/posts/{post}/comments"), Some(malformed), 400).await;
-    call(0, "PATCH", &format!("/posts/{post}"), Some(json!({ "caption": "secret".repeat(500) })), 422).await;
+    call(
+        0,
+        "PATCH",
+        &format!("/posts/{post}"),
+        Some(json!({ "revision": 1, "caption": "secret".repeat(500) })),
+        422,
+    )
+    .await;
     call(0, "PUT", &format!("/blocks/{other}"), None, 200).await;
     let refused = send(&app, "GET", "/api/v1/me", Some("secret-broken-token"), None).await;
     assert_eq!(refused.0.as_u16(), 401);

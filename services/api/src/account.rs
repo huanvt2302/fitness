@@ -14,13 +14,13 @@ use fitness_contracts::{
 };
 use fitness_domain::social::{TERMS_VERSION, bio, display_name, username};
 use image::{ImageFormat, ImageReader, codecs::jpeg::JpegEncoder, imageops::FilterType};
-use sqlx::{PgConnection, Row};
+use sqlx::{PgConnection, Row, postgres::PgRow};
 use uuid::Uuid;
 
 use crate::{
     App,
     auth::{SignIn, Viewer},
-    error::ApiError,
+    error::{ApiError, OUTDATED},
     jobs::{Job, enqueue},
     limits::Limit,
     media::{forget_upload, process},
@@ -94,6 +94,8 @@ async fn create(
     Ok(Json(profile))
 }
 
+/// One statement checks the revision and raises it, as for posts. A new picture does not raise it, because it
+/// cannot undo anything that is changed here.
 async fn update(
     State(app): State<App>,
     Member(viewer): Member,
@@ -112,14 +114,15 @@ async fn update(
         }
         texts
     });
-    let mut db = app.db.acquire().await?;
-    sqlx::query(
+    let row = sqlx::query(
         "UPDATE profiles SET display_name = COALESCE($2, display_name),
            bio = CASE WHEN $3 THEN $4 ELSE bio END,
            preferred_activities = COALESCE($5, preferred_activities),
            searchable = COALESCE($6, searchable),
-           default_visibility = COALESCE($7, default_visibility), updated_at = now()
-         WHERE id = $1 AND deletion_requested_at IS NULL",
+           default_visibility = COALESCE($7, default_visibility),
+           revision = revision + 1, updated_at = now()
+         WHERE id = $1 AND revision = $8 AND deletion_requested_at IS NULL
+         RETURNING *",
     )
     .bind(viewer)
     .bind(name)
@@ -128,22 +131,29 @@ async fn update(
     .bind(preferred)
     .bind(request.searchable)
     .bind(request.default_visibility.map(visibility_text))
-    .execute(&mut *db)
-    .await?;
-    my_profile(&mut db, viewer).await.map(Json)
+    .bind(request.revision)
+    .fetch_optional(&app.db)
+    .await?
+    .ok_or(OUTDATED)?;
+    Ok(Json(profile_from(&row)?))
 }
 
 async fn my_profile(db: &mut PgConnection, id: Uuid) -> Result<MyProfile, ApiError> {
     let row = sqlx::query(
-        "SELECT username, display_name, bio, preferred_activities, avatar_version, searchable, default_visibility
+        "SELECT id, username, display_name, bio, preferred_activities, avatar_version, searchable,
+           default_visibility, revision
          FROM profiles WHERE id = $1",
     )
     .bind(id)
     .fetch_optional(db)
     .await?
     .ok_or(ApiError::NotFound)?;
+    Ok(profile_from(&row)?)
+}
+
+fn profile_from(row: &PgRow) -> Result<MyProfile, sqlx::Error> {
     Ok(MyProfile {
-        id,
+        id: row.try_get("id")?,
         username: row.try_get("username")?,
         display_name: row.try_get("display_name")?,
         bio: row.try_get("bio")?,
@@ -151,6 +161,7 @@ async fn my_profile(db: &mut PgConnection, id: Uuid) -> Result<MyProfile, ApiErr
         avatar_version: row.try_get("avatar_version")?,
         searchable: row.try_get("searchable")?,
         default_visibility: visibility(row.try_get("default_visibility")?),
+        revision: row.try_get("revision")?,
     })
 }
 

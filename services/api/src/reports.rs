@@ -276,7 +276,7 @@ async fn clear_profile(db: &mut PgConnection, id: Uuid) -> Result<bool, ApiError
     let Some(picture) = old else { return Ok(false) };
     sqlx::query(
         "UPDATE profiles SET display_name = username, bio = NULL, avatar_object_key = NULL,
-           avatar_version = NULL, updated_at = now() WHERE id = $1",
+           avatar_version = NULL, revision = revision + 1, updated_at = now() WHERE id = $1",
     )
     .bind(id)
     .execute(&mut *db)

@@ -77,9 +77,10 @@ pub struct CreatePostBody {
     pub visibility: Option<PostVisibility>,
 }
 
-#[derive(Clone, Default, Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct UpdatePostBody {
+    pub revision: i32,
     #[serde(default)]
     pub caption: Option<String>,
     #[serde(default)]

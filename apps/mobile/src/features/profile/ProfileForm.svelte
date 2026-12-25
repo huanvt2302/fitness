@@ -5,12 +5,13 @@
   import Button from '../../lib/components/Button.svelte';
   import Field from '../../lib/components/Field.svelte';
   import Form from '../../lib/components/Form.svelte';
+  import SavedNow from '../../lib/components/SavedNow.svelte';
   import Section from '../../lib/components/Section.svelte';
   import { Changes } from '../../lib/changes';
   import type { Draft } from '../../lib/draft.svelte';
-  import { fieldText } from '../../lib/errors';
+  import { fieldText, isOutdated } from '../../lib/errors';
   import { t } from '../../lib/i18n';
-  import type { ActivityType, MyProfile } from '../../lib/ipc';
+  import { commandError, type ActivityType, type MyProfile } from '../../lib/ipc';
   import { me } from '../../lib/me.svelte';
   import { notice } from '../../lib/notice.svelte';
   import { posts } from '../../lib/posts.svelte';
@@ -24,19 +25,55 @@
   const types: ActivityType[] = ['GYM', 'RUNNING', 'WALKING', 'CYCLING', 'SWIMMING', 'OTHER'];
   // The typed text stays when the profile changes, for example after a new picture.
   const start = untrack(() => profile);
-  let displayName = $state(start.displayName);
-  let bio = $state(start.bio ?? '');
-  let preferredActivities = $state(start.preferredActivities);
-  const changes = new Changes({
-    displayName: start.displayName,
-    bio: start.bio ?? '',
-    preferredActivities: start.preferredActivities,
+  const details = ({ displayName, bio, preferredActivities }: MyProfile) => ({
+    displayName,
+    bio: bio ?? '',
+    preferredActivities,
   });
+  let { displayName, bio, preferredActivities } = $state(details(start));
+  const changes = new Changes(details(start));
+  /** The revision of the profile that the person saw here. */
+  let revision = start.revision;
+  /** The profile that the server has, after it had changed and nothing was saved. */
+  let changed = $state.raw<MyProfile>();
+  const savedNow = $derived.by(() => {
+    if (!changed) return [];
+    const saved = details(changed);
+    const lines: string[] = [];
+    if (saved.displayName !== displayName) lines.push(t('profile.savedName', { text: saved.displayName }));
+    if (saved.bio !== bio)
+      lines.push(saved.bio ? t('profile.savedBio', { text: saved.bio }) : t('profile.savedNoBio'));
+    if (String(saved.preferredActivities) !== String(preferredActivities)) {
+      const names = saved.preferredActivities.map((type) => t(`activity.${type}`)).join(', ');
+      lines.push(names ? t('profile.savedActivities', { names }) : t('profile.savedNoActivities'));
+    }
+    return lines;
+  });
+
+  /** What the person changed stays, and the rest follows the server. */
+  function follow(now: MyProfile) {
+    revision = now.revision;
+    ({ displayName, bio, preferredActivities } = changes.follow(details(now), {
+      displayName,
+      bio,
+      preferredActivities,
+    }));
+  }
 
   const save = () =>
     action.run(async () => {
       const screen = router.screen;
-      await me.update(changes.of({ displayName, bio, preferredActivities }));
+      changed = undefined;
+      try {
+        follow(await me.update(changes.of({ displayName, bio, preferredActivities }), revision));
+      } catch (error) {
+        if (isOutdated(commandError(error))) {
+          if (screen !== router.screen) notice.show(t('edit.late'));
+          // Without the current profile, saving again is refused again.
+          if (!me.unsure && me.profile) follow((changed = me.profile));
+        }
+        throw error;
+      }
       // It was chosen on the same screen, so it is saved too.
       if (draft.picture) await savePicture(draft);
       // Open lists of one's own posts still show the old name.
@@ -48,6 +85,7 @@
 
 <Section title={t('profile.details')}>
   <Form {action} shown={['displayName', 'bio']} onsubmit={save}>
+    <SavedNow lines={savedNow} />
     <Field
       label={t('new.displayName')}
       hint={t('new.displayName.hint')}

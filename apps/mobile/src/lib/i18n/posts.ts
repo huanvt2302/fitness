@@ -27,6 +27,8 @@ const en = {
   'post.edit.title': 'Edit post',
   'post.edit.otherAudience':
     'This post has another audience than the one you saw when you saved. {audience}. Check your choice and save again.',
+  'post.edit.saved': 'Saved words: “{text}”',
+  'post.edit.savedNone': 'No words are saved.',
   'reaction.label': 'Reactions',
   'reaction.CHEER': 'Cheer',
   'reaction.STRONG': 'Strong',
@@ -118,6 +120,8 @@ const vi: Record<keyof typeof en, string> = {
   'post.edit.title': 'Sửa bài',
   'post.edit.otherAudience':
     'Người xem của bài này khác với lựa chọn bạn thấy khi lưu. {audience}. Hãy kiểm tra lựa chọn và lưu lại.',
+  'post.edit.saved': 'Lời viết đang lưu: “{text}”',
+  'post.edit.savedNone': 'Chưa có lời viết nào được lưu.',
   'reaction.label': 'Cảm xúc',
   'reaction.CHEER': 'Cổ vũ',
   'reaction.STRONG': 'Mạnh mẽ',

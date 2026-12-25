@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { afterEach, expect, test, vi } from 'vitest';
 
-import type { Comment, Feed, PendingPost, Post } from '../../lib/ipc';
+import type { Comment, Feed, PendingPost, Post, PostVisibility } from '../../lib/ipc';
 import { notice } from '../../lib/notice.svelte';
 import {
   an,
@@ -17,6 +17,7 @@ import {
   page,
   post,
   profile,
+  Shared,
   tab,
   tap,
   title,
@@ -263,7 +264,9 @@ test('editing the words shows the current audience and leaves it as it is', asyn
   await type('Caption (optional)', 'Fixed words');
   await tap('Save');
   await title('Feed');
-  expect(app.asked('post_update')).toEqual([{ postId: 'mine', caption: 'Fixed words', visibility: null }]);
+  expect(app.asked('post_update')).toEqual([
+    { postId: 'mine', revision: 1, caption: 'Fixed words', visibility: null },
+  ]);
   expect(page().getByText('Visible only to you')).toBeInTheDocument();
 });
 
@@ -279,7 +282,9 @@ test('changing the audience sends only the audience', async () => {
   await fireEvent.click(await page().findByRole('radio', { name: 'Only me' }));
   await tap('Save');
   await title('Feed');
-  expect(app.asked('post_update')).toEqual([{ postId: 'mine', caption: null, visibility: 'ONLY_ME' }]);
+  expect(app.asked('post_update')).toEqual([
+    { postId: 'mine', revision: 1, caption: null, visibility: 'ONLY_ME' },
+  ]);
 });
 
 test('a post is edited only when its current audience is known', async () => {
@@ -714,7 +719,9 @@ test('a chosen audience is named also when it is the one that was read', async (
   await fireEvent.click(audience('Close friends'));
   await tap('Save');
   await title('Feed');
-  expect(app.asked('post_update')).toEqual([{ postId: 'mine', caption: null, visibility: 'CLOSE_FRIENDS' }]);
+  expect(app.asked('post_update')).toEqual([
+    { postId: 'mine', revision: 1, caption: null, visibility: 'CLOSE_FRIENDS' },
+  ]);
 });
 
 test('an edit is not called saved when the server has another audience', async () => {
@@ -737,7 +744,9 @@ test('an audience that another phone changed during the edit is shown, not repla
   await tap('Save');
   expect(await page().findByRole('alert')).toHaveTextContent('Visible only to you');
   expect(audience('Only me')).toBeChecked();
-  expect(app.asked('post_update')).toEqual([{ postId: 'mine', caption: 'New words', visibility: null }]);
+  expect(app.asked('post_update')).toEqual([
+    { postId: 'mine', revision: 1, caption: 'New words', visibility: null },
+  ]);
 });
 
 test('a post whose change was not confirmed does not show its old audience as certain', async () => {
@@ -841,4 +850,151 @@ test('a default audience that is not confirmed is not used for a new post', asyn
   await title('Feed');
   await tap('Share a photo');
   expect(await page().findByText('Only you will see this post.')).toBeInTheDocument();
+});
+
+/** One's own post on a server that other phones change too. */
+async function editShared(visibility: PostVisibility, handlers: Parameters<typeof open>[1] = {}) {
+  const shared = new Shared(post('mine', { author: an, visibility }));
+  const app = await open('SIGNED_IN', {
+    feed_list: () => feed([shared.now]),
+    post_get: () => shared.now,
+    post_update: shared.change,
+    ...handlers,
+  });
+  const edit = async () => {
+    await tap('Actions for the post by An Example');
+    await answer('Edit');
+    await title('Edit post');
+    await button('Save');
+  };
+  await edit();
+  return { shared, app, edit };
+}
+const soon = () => new Promise((resolve) => setTimeout(resolve, 20));
+
+test.each(['OFFLINE', 'VALIDATION', 'RATE_LIMITED'] as const)(
+  'trying a caption again after %s never widens a post that another phone narrowed',
+  async (code) => {
+    const { shared, app } = await editShared('FRIENDS', { post_update: () => fail(code) });
+    await type('Caption (optional)', 'New words');
+    await tap('Save');
+    await page().findByRole('alert');
+    shared.elsewhere({ visibility: 'ONLY_ME' });
+    app.replace({ post_update: shared.change });
+    await tap('Save');
+    expect(await page().findByText(/changed somewhere else/)).toBeInTheDocument();
+    // The current audience is shown, the words stay, and nothing is sent until the person saves again.
+    expect(page().getByText('Visible only to you')).toBeInTheDocument();
+    expect(audience('Only me')).toBeChecked();
+    expect(page().getByLabelText('Caption (optional)')).toHaveValue('New words');
+    await soon();
+    expect(app.asked('post_update')).toHaveLength(2);
+    expect(shared.now.caption).toBe('Caption mine');
+    await tap('Save');
+    await title('Feed');
+    expect(shared.now).toMatchObject({ caption: 'New words', visibility: 'ONLY_ME' });
+    expect(app.asked('post_update')).toEqual(
+      [1, 1, 2].map((revision) => ({ postId: 'mine', revision, caption: 'New words', visibility: null })),
+    );
+  },
+);
+
+test('an older slow edit that arrives after a newer one changes nothing and is reported', async () => {
+  const { shared, app, edit } = await editShared('ONLY_ME');
+  const slow = later<null>();
+  app.replace({ post_update: (request) => slow.answer.then(() => shared.change(request)) });
+  await fireEvent.click(audience('Friends'));
+  await tap('Save');
+  goBack();
+  await title('Feed');
+  app.replace({ post_update: shared.change });
+  await edit();
+  await fireEvent.click(audience('Friends'));
+  await fireEvent.click(audience('Only me'));
+  await tap('Save');
+  await title('Feed');
+  slow.arrive(null);
+  expect(await screen.findByText(/An earlier change was not saved/)).toBeInTheDocument();
+  expect(shared.now.visibility).toBe('ONLY_ME');
+  expect(await page().findByText('Visible only to you')).toBeInTheDocument();
+});
+
+test('an audience that was chosen before a conflict has to be chosen again', async () => {
+  const { shared, app } = await editShared('CLOSE_FRIENDS');
+  shared.elsewhere({ visibility: 'ONLY_ME', caption: 'Words of the other phone' });
+  await fireEvent.click(audience('Friends'));
+  await type('Caption (optional)', 'New words');
+  await tap('Save');
+  expect(await page().findByText('Choose again who can see it.')).toBeInTheDocument();
+  expect(page().getByText('Visible only to you')).toBeInTheDocument();
+  expect(page().getByText('Saved words: “Words of the other phone”')).toBeInTheDocument();
+  expect(
+    page()
+      .getAllByRole('radio')
+      .filter((radio) => (radio as HTMLInputElement).checked),
+  ).toEqual([]);
+  // Without a choice nothing is sent.
+  await tap('Save');
+  await soon();
+  expect(app.asked('post_update')).toHaveLength(1);
+  await fireEvent.click(audience('Friends'));
+  await tap('Save');
+  await title('Feed');
+  expect(shared.now).toMatchObject({ caption: 'New words', visibility: 'FRIENDS' });
+});
+
+test('words that nobody changed here follow the other phone', async () => {
+  const { shared, app } = await editShared('FRIENDS');
+  shared.elsewhere({ caption: 'Words of the other phone' });
+  await fireEvent.click(audience('Only me'));
+  await tap('Save');
+  await page().findByText('Choose again who can see it.');
+  expect(page().getByLabelText('Caption (optional)')).toHaveValue('Words of the other phone');
+  await fireEvent.click(audience('Only me'));
+  await tap('Save');
+  await title('Feed');
+  expect(app.asked('post_update').at(-1)).toMatchObject({ caption: null, visibility: 'ONLY_ME' });
+});
+
+test('after a lost answer the same edit succeeds, and another one asks again', async () => {
+  const lost = (request: { revision: number }) => {
+    shared.change(request);
+    return fail('OFFLINE');
+  };
+  const { shared, app, edit } = await editShared('FRIENDS');
+  app.replace({ post_update: lost });
+  await fireEvent.click(audience('Only me'));
+  await tap('Save');
+  await page().findByRole('alert');
+  app.replace({ post_update: shared.change });
+  await tap('Save');
+  await title('Feed');
+  expect(shared.now).toMatchObject({ visibility: 'ONLY_ME', revision: 2 });
+
+  await edit();
+  app.replace({ post_update: lost });
+  await type('Caption (optional)', 'New words');
+  await tap('Save');
+  await page().findByRole('alert');
+  app.replace({ post_update: shared.change });
+  await type('Caption (optional)', 'Caption mine');
+  await tap('Save');
+  expect(await page().findByText('Saved words: “New words”')).toBeInTheDocument();
+  expect(page().getByLabelText('Caption (optional)')).toHaveValue('Caption mine');
+  await tap('Save');
+  await title('Feed');
+  expect(shared.now.caption).toBe('Caption mine');
+});
+
+test('when the current post cannot be read after a conflict, saving again asks again', async () => {
+  const { shared, app } = await editShared('FRIENDS');
+  shared.elsewhere({ visibility: 'ONLY_ME' });
+  app.replace({ post_get: () => fail('OFFLINE') });
+  await type('Caption (optional)', 'New words');
+  await tap('Save');
+  expect(await page().findByRole('alert')).toHaveTextContent('You are offline');
+  app.replace({ post_get: () => shared.now });
+  await tap('Save');
+  expect(await page().findByText(/changed somewhere else/)).toBeInTheDocument();
+  expect(shared.now).toMatchObject({ caption: 'Caption mine', visibility: 'ONLY_ME' });
 });
