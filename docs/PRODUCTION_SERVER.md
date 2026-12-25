@@ -1,6 +1,6 @@
 # Production Server
 
-Status: Phase 1 runs here since 2026-12-25: API image `f1b1e6d0dd3b` with migrations 0001 to 0004, the sign-in service and photo storage. A database dump was saved before. With the owner's approval, three addresses are public through the existing Cloudflare Tunnel.
+Status: Phase 1 runs here since 2026-12-25: API image `f1b1e6d0dd3b` with migrations 0001 to 0004, the sign-in service and photo storage. A database dump was saved before. With the owner's approval, three addresses are public through the existing Cloudflare Tunnel. Migration 0005 and everything marked "from Phase 5" or "from Phase 6" below is **not installed**.
 
 Tried on this server: the checks under [Public addresses](#public-addresses), and one sign-in with a real Google account from a phone, up to the new-profile screen. Not tried: a photo upload over the internet, and two people on two phones. The sections on reports and restoring follow the code and local tests.
 
@@ -95,6 +95,7 @@ They are environment variables from `.env`. A partly filled group stops the star
 | `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY` | Photo storage as the API reaches it | Photo requests answer 503, and file deletions wait |
 | `S3_PUBLIC_ENDPOINT` | The address in links for phones, when it differs from `S3_ENDPOINT`. Must be HTTPS | Links use `S3_ENDPOINT` |
 | `TRUST_CF_CONNECTING_IP` | `true` only when every request comes through Cloudflare. Then the limit for requests without a valid token counts the visitor's address. Anyone who reaches the API directly could invent that address | `false`: all visitors through the tunnel share one limit. Here it is `true`, because the port is published on this Mac only |
+| `CONTACT_EMAIL` (from Phase 5) | The address that the pages for account deletion and privacy name. The API does not start with something that is not one plain address | Both pages answer 404 |
 | `DELETION_LOG` | File for accepted deletions, see below | After a restore, deleted data comes back. The API warns when it starts |
 
 `DELETION_LOG` needs a volume of its own, and has one here:
@@ -115,7 +116,15 @@ Run these in the API's container. The output holds private text, so do not save 
 | `docker compose exec api /fitness-api resolve <report> dismiss` | Closes the report. The content stays |
 | `docker compose exec api /fitness-api resolve <report> remove` | Hides a post or comment at once and closes all open reports about it. It is erased after 14 days. For a person it clears picture, bio and display name |
 
+From Phase 6, reports can also be about a group, a challenge or an event. Removing clears the name of a group, or deletes the challenge or event at once.
+
 There is no message when a new report arrives. Someone must look regularly (D10).
+
+## Delete an account on request by email (from Phase 5)
+
+1. Make sure that the request comes from the address of the account.
+2. `docker compose exec -T api /fitness-api find-account`, then type the address. It is not in the shell history that way. The answer is the user ID and username.
+3. `docker compose exec api /fitness-api erase-account <user-id>`. This is the same as deleting the account in the app, and cannot be undone.
 
 ## Deploy a new version
 
@@ -125,6 +134,8 @@ There is no message when a new report arrives. Someone must look regularly (D10)
 4. Check `http://127.0.0.1:8090/health` on the server.
 
 To go back, set the earlier `API_VERSION` and start the API again. Migrations are not undone, so each one must also work with the version before it. After migration 0003, a version from before it accepts used invite codes again until they expire, at most 7 days. After migration 0004, a version from before it does not check revisions, so a late request can widen an audience again, and apps that need the revisions cannot read profiles from it.
+
+Migration 0005 (Phase 6) adds groups. Going back to an API from before it is for emergencies only. The database still decides correctly who sees a group post, but that version tells the author "Only me", and it does not clear up invitations, challenges, events and notifications. To make the display true, run `UPDATE posts SET visibility = 'ONLY_ME', privacy_revision = privacy_revision + 1 WHERE visibility = 'SELECTED_GROUP'` afterwards. Update the API before anyone gets the app of Phase 5 or later. The app of Phase 1 keeps working with the new API: its core was tried against it locally, its screens were not.
 
 ## Restore a backup
 
@@ -139,8 +150,9 @@ The log covers deleted accounts, contents, posts and comments, including posts a
 - blocks, removed friends and narrowed audiences, so someone can see posts again who should not
 - reactions that were taken back, and hidden posts
 - profile texts that the operator removed. Repeat those removals, if the report is known
+- from Phase 6: leaving a group, being removed from one, numbers and answers taken back, and names of groups that the operator removed
 
-Before step 5, the owner must decide how to protect people whose blocks were lost (D13).
+Before step 5, the owner must decide how to protect people whose blocks were lost (D13). For groups, the [design](../specs/phase-6-design.md#clearing-up) names what to delete before the API starts.
 
 ## Before real users
 

@@ -104,3 +104,18 @@ Release build with these screens: 30.2 MB for all processors, and an App Bundle 
 | The log holds nothing of both screens | PASS |
 
 One difference from the design: running pace by week is a list ("2 runs · 15 km · 5:40 /km") and not a table with four columns, which does not fit on a small screen with large text.
+
+## Security model read against the code
+
+Done on 2026-12-26 by Claude, who also wrote the code. It is not an independent review.
+
+| Point | Result |
+|---|---|
+| Every server query that reads posts, pictures, comments, reactions, challenges, numbers, events, answers or notifications for a person | Holds. Each one uses `can_view_post`, `can_view_in_group` or `can_view_notification`, or reads only the person's own rows |
+| One definition of who sees what | Holds. The functions are in the migrations, and `matrix.rs` covers every route |
+| Tokens: only ES256, issuer and audience checked, fresh sign-in from `amr` | Holds |
+| Page: only bundled scripts, no frames, no remote navigation, no raw HTML in the interface | Holds |
+| HTTP client: no redirects, bundled root certificates, plain HTTP only for `localhost` in debug builds | Holds |
+| Own log lines in Rust and Kotlin | Hold codes, counts and technical errors. Kotlin writes only error codes or names, and once the stack of a Keystore error |
+| Keys or passwords in the repository | None found with a search for private keys and the usual forms of cloud and Google secrets |
+| Settings of the production server, a rooted phone, attacks by an outside person | NOT CHECKED in this read |

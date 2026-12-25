@@ -1,13 +1,13 @@
 # Project Structure
 
-Status: in use since Phase 0, and updated for Phase 1.
+Status: in use since Phase 0.
 
 ## Structure
 
 ```text
 app-fitness/
 ├── apps/mobile/
-│   ├── src/                    Svelte UI: features (activity, auth, feed, friends, profile, settings),
+│   ├── src/                    Svelte UI: one folder in features for each area,
 │   │                           lib with components, i18n and ipc
 │   └── src-tauri/
 │       ├── src/                commands, app-only picture address, watchers, bridge.rs and
@@ -21,10 +21,10 @@ app-fitness/
 ├── plugins/android-platform/   Rust interface and Kotlin implementation
 ├── services/
 │   ├── api/                    Axum backend, migrations/, tests/, Dockerfile, compose.test.yml for tests
-│   └── dev/                    everything Phase 1 needs on one computer: database, storage, sign-in service
+│   └── dev/                    everything the app needs on one computer: database, storage, sign-in service
 │                               and a stand-in for Google. Not for production
 ├── docs/   specs/   .specify/   .claude/   .github/workflows/
-├── scripts/                    environment and local checks
+├── scripts/                    environment, local checks, release build and its checks
 ├── Cargo.toml   rust-toolchain.toml   deny.toml   pnpm-workspace.yaml
 └── README.md
 ```

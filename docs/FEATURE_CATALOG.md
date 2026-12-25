@@ -1,42 +1,49 @@
 # Feature Catalog
 
-Status: the Phase 1 features are built and their automated tests pass locally. They run on the production server since 2026-12-25. They are not accepted: the end-to-end scenarios were run only on an emulator with a stand-in for Google. On a real phone, only a sign-in with a real Google account up to the new-profile screen was tested. No Phase 1 task is ticked. "Phase 0 trial only" means that test screens or tests of a technical trial exist, without the feature. Complexity: S, M, L, XL, explained in [ROADMAP.md](ROADMAP.md#effort).
+Status: F01 to F20 and two ideas of F21 are built, and their automated tests pass on the development Mac. None is accepted: Phases 2 to 7 were tried only on an emulator with invented data, and the scenarios of Phase 1 too, with a stand-in for Google. On a real phone, only a sign-in with a real Google account up to the new-profile screen was tested. The production server runs Phase 1 since 2026-12-25; nothing later is installed there or on a phone. No task of Phases 1 to 7 is ticked. Results: [Phases 2 to 7](../specs/validation-phases-2-to-7.md). Complexity: S, M, L, XL, explained in [ROADMAP.md](ROADMAP.md#effort).
 
 | ID | Feature | Priority | Depends on | Complexity | Phase | Status |
 |---|---|---|---|---|---|---|
 | F01 | Authentication and Onboarding | P0 | Phase 0 | M | 1 | Built, not accepted |
 | F02 | User Profile | P0 | F01 | S | 1 | Built, not accepted |
 | F03 | Friend System | P0 | F01, F02 | M | 1 | Built, not accepted |
-| F04 | Private Photo Sharing | P0 | F02, F03 | L | 1 | Built, not accepted |
+| F04 | Private Photo Sharing | P0 | F02, F03 | L | 1 | Built without the activity summary, not accepted |
 | F05 | Private Social Feed | P0 | F03, F04 | M | 1 | Built, not accepted |
-| F06 | Workout Planner | P0 | F01 | M | 2 | Not started |
-| F07 | Smart Reminders and Notifications | P0 | F06; F03 and F05 for remote notifications | L | 2 | Phase 0 trial only |
-| F08 | Manual Activity Tracking | P0 | F01 | M | 2 | Phase 0 trial only |
-| F09 | Gym Workout Tracker | P0 | F08 | L | 2 | Not started |
-| F10 | Android Health Connect Integration | P0 | F08 | XL | 3 | Phase 0 trial only |
-| F11 | Smartwatch Data Synchronization | P0 | F10 | S, plus device testing | 3 | Not started |
-| F12 | Running GPS Tracker | P0 | F08 | XL | 4 | Phase 0 trial only |
-| F13 | Fitness Analytics | P0 | F08, F09; extended by F10 and F12 | M | 2 | Not started |
-| F14 | Goals and Habit Tracking | P0 | F08, F13 | S | 2 | Not started |
-| F15 | Privacy and Settings | P0 | F01; grows with each feature | M | 1, completed in 5 | Phase 1 part built, not accepted |
-| F16 | Fitness Journey | P1 | F04, F08 | M | 6 | Not started |
-| F17 | Home Screen Widget | P1 | F04, F05, F13 | L | 6 | Not started |
-| F18 | Fitness Groups | P1 | F03, F05 | L | 6 | Not started |
-| F19 | Social Challenges | P1 | F14, F18 | M | 6 | Not started |
-| F20 | Fitness Events | P1 | F07, F18 | M | 6 | Not started |
-| F21 | Future Features | P2 | Decided individually | Not sized | 7 | Not started |
+| F06 | Workout Planner | P0 | F01 | M | 2 | Built, not accepted |
+| F07 | Smart Reminders and Notifications | P0 | F06; F03 and F05 for remote notifications | L | 2 | Built without remote notifications, not accepted |
+| F08 | Manual Activity Tracking | P0 | F01 | M | 2 | Built, not accepted |
+| F09 | Gym Workout Tracker | P0 | F08 | L | 2 | Built, not accepted |
+| F10 | Android Health Connect Integration | P0 | F08 | XL | 3 | Built, not accepted |
+| F11 | Smartwatch Data Synchronization | P0 | F10 | S, plus device testing | 3 | Built, not accepted |
+| F12 | Running GPS Tracker | P0 | F08 | XL | 4 | Built, not accepted |
+| F13 | Fitness Analytics | P0 | F08, F09; extended by F10 and F12 | M | 2 | Built, not accepted |
+| F14 | Goals and Habit Tracking | P0 | F08, F13 | S | 2 | Built, not accepted |
+| F15 | Privacy and Settings | P0 | F01; grows with each feature | M | 1, completed in 5 | Built, not accepted |
+| F16 | Fitness Journey | P1 | F04, F08 | M | 6 | Built, not accepted |
+| F17 | Home Screen Widget | P1 | F04, F05, F13 | L | 6 | Built, not accepted |
+| F18 | Fitness Groups | P1 | F03, F05 | L | 6 | Built, not accepted |
+| F19 | Social Challenges | P1 | F14, F18 | M | 6 | Built, not accepted |
+| F20 | Fitness Events | P1 | F07, F18 | M | 6 | Built, not accepted |
+| F21 | Future Features | P2 | Decided individually | Not sized | 7 | Two ideas built, not accepted. See below |
 
 ## Parts that ship across phases
 
-- **F04**: `SELECTED_GROUP` visibility is rejected by the server until F18. Attaching an activity summary becomes possible once F08 exists.
-- **F07**: local reminders come first and need no server. Friend and social notifications need Firebase Cloud Messaging.
-- **F13**: Phase 2 covers manual and gym data. Imported data joins in Phase 3 and running data in Phase 4.
-- **F15**: Phase 1 delivers post and profile privacy, blocked users, language, theme, content deletion and account deletion. Health Connect controls arrive with F10. Export is completed in Phase 5.
+- **F04**: sharing with a group came with F18. **Attaching an activity summary to a photo is not built**, although it belongs to the MVP. It needs new fields on the server, a preview and a consent step. [PRIVACY_MODEL.md](PRIVACY_MODEL.md#sharing-an-activity-summary) holds the rules.
+- **F07**: reminders of the plan work without a server. News from friends and groups appears inside the app only. Messages while the app is closed need a Firebase project, which only the owner can provide.
+- **F13**: manual, gym, imported and GPS records all count.
+- **F15**: completed in Phase 5 with a saved file, restoring it, deleting all fitness records and a list of problems.
 
 ## F21 contents
 
-Wear OS app, direct Garmin API, advanced training analytics, AI fitness assistant, virtual pets, annual recap, advanced widgets, premium themes, subscriptions, public event discovery and real-time group sessions. Each needs its own decision.
+Reasons are in the [design of Phase 7](../specs/phase-7-design.md#decision-for-each-idea). They are recommendations that were followed while the owner was away, and each can be reopened by the owner.
 
-## Planned specification folders
+| Idea | Decision |
+|---|---|
+| Annual recap | Built, on the phone, without sharing |
+| Advanced training analytics | A small part built: sets by muscle group, weight lifted, running pace, best 1, 5 and 10 km |
+| Advanced widgets, Wear OS app | Later |
+| Direct Garmin API, AI fitness assistant, virtual pets, premium themes, subscriptions, public event discovery, real-time group sessions | Not planned |
 
-Written: `001-project-foundation`, `002-authentication`, `003-friend-system` (with F02), `004-private-photo-sharing`, `005-private-social-feed` and `006-privacy-settings`, with the [shared design](../specs/phase-1-design.md) of Phase 1. The rest are created when their phase begins: `007-activity-tracking`, `008-gym-tracker`, `009-workout-planner`, `010-reminders`, `011-goals-analytics`, `012-health-connect` (with F11), `013-running-tracker`, `014-beta-readiness`.
+## Specification folders
+
+`001` to `006` belong to Phases 0 and 1. `007` to `011` are Phase 2, `012` Phase 3 (F10, F11), `013` Phase 4, `014` Phase 5, `015` to `019` Phase 6 and `020` Phase 7. Each phase has one shared design, `specs/phase-<n>-design.md`.

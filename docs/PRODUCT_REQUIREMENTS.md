@@ -24,7 +24,7 @@ The beta is for people aged 18 and over. Supporting minors needs its own approve
 3. Import supported exercise sessions, steps, distance and heart rate from Health Connect.
 4. See daily, weekly and monthly summaries and compare them with their own goals.
 5. Add friends, keep a close-friends list, block and report.
-6. Publish a photo to only themselves, friends or close friends, with or without an activity summary.
+6. Publish a photo to only themselves, friends or close friends, with or without an activity summary. **The summary is not built yet.**
 7. Export their data, delete health records, delete content and delete their account.
 
 ## Rules that shape every feature
@@ -43,7 +43,7 @@ The beta is for people aged 18 and over. Supporting minors needs its own approve
 |---|---|---|
 | F01 to F15 | F16 to F20 | F21 |
 
-Not planned: iOS, desktop, a public web app, a Wear OS app, public discovery, popularity rankings, algorithmic recommendations, advertising.
+Not planned: iOS, desktop, a public web app, a Wear OS app, public discovery, popularity rankings, algorithmic recommendations, advertising, payments and subscriptions, an AI assistant, virtual pets, live group sessions, a direct connection to Garmin. The reasons for the last five are in the [design of Phase 7](../specs/phase-7-design.md#decision-for-each-idea).
 
 ## Quality requirements
 
@@ -56,7 +56,7 @@ Not planned: iOS, desktop, a public web app, a Wear OS app, public discovery, po
 
 ## Known consequence to accept or change
 
-Personal fitness records are stored only on the phone. A user who loses or resets the phone loses that history unless they exported it. This follows from the local-by-default rule. An encrypted backup could be added later and is listed as an open decision in [ROADMAP.md](ROADMAP.md#open-decisions).
+Personal fitness records are stored only on the phone. A user who loses or resets the phone loses that history unless they saved a file with it, which the app can restore. This follows from the local-by-default rule. The file is made by hand and is not encrypted. The decisions are D8 and D9 in [ROADMAP.md](ROADMAP.md#open-decisions).
 
 ## How we will judge the MVP
 

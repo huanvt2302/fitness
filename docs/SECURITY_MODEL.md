@@ -1,6 +1,6 @@
 # Security Model
 
-Status: the rules for Phase 1, in line with its [shared design](../specs/phase-1-design.md). Parts for later phases are proposed.
+Status: describes what is built. Phase 1 runs in production; the parts of Phases 2 to 7 exist only in the repository. The main points were compared with the code by hand on 2026-12-26, see [validation](../specs/validation-phases-2-to-7.md#security-model-read-against-the-code). No outside person has reviewed it.
 
 ## Private content authorization
 
@@ -18,7 +18,9 @@ A person may see a post only if all of these hold:
 | ONLY_ME | Yes | No | No | No |
 | FRIENDS | Yes | Yes | Yes | No |
 | CLOSE_FRIENDS | Yes | Yes | No | No |
-| SELECTED_GROUP | Not accepted by the API until F18 | | | |
+| SELECTED_GROUP | Yes | Only members of the group | Only members of the group | Only members of the group |
+
+For a group post, points 3 and 4 hold too, and membership replaces friendship (point 5). Author and viewer must both be in the group now.
 
 "Close friend" means a current friend whom the author placed on their own list. The list is never shown to its members.
 
@@ -37,6 +39,9 @@ A person may see a post only if all of these hold:
 - A declined request looks the same to its sender as a pending one in every answer.
 - A report about a person always gives the same answer, so it cannot be used to find out who exists or who blocked whom.
 
+- In a group, `can_view_in_group` decides for posts, challenges, numbers, events and answers, and `can_view_notification` for each entry of the bell. Someone who is only invited sees name, owner and number of members.
+- An invitation that was declined still looks open to the owner of the group, for the same reason as a declined friend request.
+
 ### Limits of revoking access
 
 Removing a friend, blocking, narrowing visibility or deleting a post stops later requests. It cannot recall a screenshot, a copy someone saved, or a link issued in the previous 60 seconds. The app deletes its own saved copy when the API refuses the next view, and all copies at sign-out. Without a connection it cannot learn that access has ended, so copies of other people's posts and pictures are deleted 7 days after the server last confirmed access (C16 of the [shared design](../specs/phase-1-design.md#changes-made-while-building)). Setting the clock back does not extend this. While the app does not run, expired copies stay in its private folder, and they are deleted before anything is shown. The privacy settings screen states this plainly.
@@ -54,7 +59,7 @@ Every endpoint is tested as nine viewers: author, close friend, friend, pending 
 - The refresh token is encrypted with a non-exportable Android Keystore key. The access token stays in Rust memory. No token reaches the interface.
 - A Keystore failure does not end the session, because it can pass. The stored token is given up only when its key failed in three separate loads, each at least 30 seconds after the one before or after a restart of the phone, while a new key worked every time and no load succeeded in between. A stored token that was changed or damaged fails its authentication check and is given up at once. The person then signs in again.
 - A session ends by itself only when the service says that it is over, with one of the codes in R2 of the design. The phone then deletes tokens, social cache and saved pictures at once. A lost connection or a server failure never ends it.
-- Signing out revokes the session when there is a connection, and always deletes tokens, unsent posts, drafts, saved pictures and social cache, cancels alarms and closes the account's database. The push token follows with F07.
+- Signing out revokes the session when there is a connection, and always deletes tokens, unsent posts, drafts, saved pictures and social cache, cancels alarms and closes the account's database. There is no push token.
 - Deleting content or the account needs a Google sign-in from the last 5 minutes, shown by the `amr` entry `oauth` in the token. Renewing a session does not count. The phone also checks that the new sign-in belongs to the open account.
 - After erasure, the profile row stays 24 hours longer than the sign-in user, so that an old access token cannot create a profile again.
 
@@ -88,7 +93,12 @@ Every endpoint is tested as nine viewers: author, close friend, friend, pending 
 | Script injection in the WebView | Strict CSP, text rendered as text, narrow commands |
 | Contact discovery or harassment | Exact-prefix search with limits, opt-out, block, report. The operator can remove content but cannot suspend a person yet |
 | Someone with the unlocked phone deletes the account | A new Google sign-in is needed first |
-| A restored backup brings deleted data back | Deletion log outside the database. The operator must apply it before the API starts; nothing in the program checks this. Blocks, removed friends and narrowed audiences since the backup are lost |
+| A restored backup brings deleted data back | Deletion log outside the database. The operator must apply it before the API starts; nothing in the program checks this. Blocks, removed friends, narrowed audiences and left groups since the backup are lost |
+| A saved file is changed or made to harm | Number and size of entries are limited while reading, every value is checked like typed input, and the file is applied completely or not at all |
+| Another app reads the saved file | Not prevented. The file is not encrypted, and the screen says so |
+| A route in a screenshot shows where someone lives | The first view leaves out 200 m around start and end |
+| The widget shows private things to people nearby | Only chosen lines, never names or photos of others |
+| A library with a known fault | `cargo deny`, `pnpm audit` and `scripts/check-android-libraries.sh`, also in CI |
 | Leaked build secrets | No secrets in the repository; signing keys outside it |
 
 A rooted phone can read any app's data. This is outside the protection the app can offer.

@@ -1,6 +1,6 @@
 # Roadmap
 
-Status: Phase 0 was approved on 2026-12-25 and is built, with an outdoor run, an older Health Connect version and two other tasks open. The owner asked for Phase 1 the same day, and it is built and runs on the production server. Its exit condition is not met yet: two people on two phones have not tried it. The owner signed in with a real Google account on one phone and reached the new-profile screen. Each later phase needs its own approval.
+Status: all phases are built. On 2026-12-25 the owner approved Phases 0 and 1, and then asked for all remaining phases. Phase 1 runs on the production server; Phases 2 to 7 exist only in the repository. No phase has met its exit condition completely, because each needs real phones or people. [What was tested](../specs/validation-phases-2-to-7.md) says what is missing.
 
 ## Phases
 
@@ -14,6 +14,17 @@ Status: Phase 0 was approved on 2026-12-25 and is built, with an outdoor run, an
 | 5. Quality and beta | Rest of F15, security, battery, accessibility, Play readiness | [Definition of done](TEST_STRATEGY.md#definition-of-done) met for every P0 feature |
 | 6. Social engagement | F16 to F20 | Chosen from beta feedback |
 | 7. Expansion | F21 | Individual decisions |
+
+| Phase | Built | Missing for the exit condition |
+|---|---|---|
+| 0 | Yes | An outdoor run, an older Health Connect version, a hosted CI run |
+| 1 | Yes, in production | Two people on two phones, a photo upload over the internet |
+| 2 | Yes | The airplane-mode scenario passed on an emulator, not on a phone |
+| 3 | Yes | A real watch. Repeated imports and withdrawn permissions were tested automatically |
+| 4 | Yes | A run outdoors with the screen off, and battery use |
+| 5 | Yes | TalkBack, Android 9 to 13, legal texts, a release key, the Google Play account. The activity summary of F04 is not built |
+| 6 | Yes, before any beta feedback, because the owner asked for it | A group of real people |
+| 7 | Two ideas | The owner's view of the decisions |
 
 Phase 2 starts with F08 because F09, F13 and F14 read the activity records it defines.
 
@@ -44,14 +55,14 @@ After F01, the social track (F02 to F05) and the fitness track (F06, F08 onward)
 | M0 Plan approved | Product owner approves these documents and ratifies the constitution |
 | M1 Architecture confirmed | Spike results in `specs/001-project-foundation/research.md`, decision records marked accepted or replaced |
 | M2 Private photo slice | Phase 1 authorization matrix passes. It passed locally on 2026-12-25 |
-| M3 Offline fitness | Phase 2 airplane-mode scenario passes on a phone |
-| M4 Health data | Idempotent import test passes with synthetic records |
+| M3 Offline fitness | Phase 2 airplane-mode scenario passes on a phone. It passed on an emulator on 2026-12-25 |
+| M4 Health data | Idempotent import test passes with synthetic records. It passed locally on 2026-12-26 |
 | M5 GPS | Recorded device runs, with battery measurements |
 | M6 Beta candidate | Release checklist complete |
 
 ## Effort
 
-Sizes compare features with each other. The time shown is how long Claude Code needs to write the code, tests and documents, including one revision pass, estimated from expected output volume (S about 40,000 tokens, M 100,000, L 200,000, XL 350,000).
+Sizes compare features with each other. The time shown is the estimate made before building, of how long Claude Code needs to write the code, tests and documents, including one revision pass, estimated from expected output volume (S about 40,000 tokens, M 100,000, L 200,000, XL 350,000).
 
 | Phase | Sizes | Writing time |
 |---|---|---|
@@ -83,12 +94,12 @@ Likelihood and impact are judgments, not measurements.
 | R10 | Imported and recorded sessions overlap and inflate totals | High | Medium | Stable external IDs, overlap rule, user can undo a merge |
 | R11 | Reminders arrive late because exact alarms are avoided | High | Low | Set expectations in the UI. S7 led to a second alarm that works in deep sleep |
 | R12 | Google Play rejects or delays the release over health, location, foreground service or user content rules | Medium | High | Declarations drafted in Phase 1, demo videos, in-app and web deletion, report and block, moderation owner |
-| R13 | Widgets refresh later than users expect | High | Low | P1 only; describe refresh as periodic |
+| R13 | Widgets refresh later than users expect | High | Low | The widget names weekday and date, never "today", because its text can be an hour old |
 | R14 | The self-run sign-in service needs updates and correct settings, and a mistake locks everyone out or keeps personal data | Medium | High | Pinned version, settings listed in [PRODUCTION_SERVER.md](PRODUCTION_SERVER.md#sign-in-service), a test against the real service |
 | R17 | The single home server loses power, internet or its disk, taking the API offline or losing social data | Medium | High | Copy backups to another place, restart after power loss, confirm before outside testers join |
 | R18 | Android recreates the screen and the app loses its window, as found in S1 | Low | High | Fixed with one window per screen; repeat the test after each Tauri update |
 | R19 | The interface fails on phones with an old WebView | Medium | Medium | Update message since Phase 0; test an Android 9 phone |
-| R15 | A phone is lost with all fitness history | Medium | High | Export in F15, decide on encrypted backup (D8) |
+| R15 | A phone is lost with all fitness history | Medium | High | A person can save a file and restore it since Phase 5. Whoever never saves one still loses everything; the screen says so |
 | R16 | 15 P0 features are a large MVP for a small team | High | High | Each phase is usable alone; a social-only or fitness-only beta remains possible |
 
 ## Open decisions
@@ -102,11 +113,14 @@ These need the product owner. Work proceeds on the recommendation where it can b
 | D3 | Permanent Android application ID | Approved 2026-12-25: `vn.fluxion.fitnesscircle`. It cannot change after the first Play release | Done |
 | D4 | Phones and watches available for testing | An OPPO Find X8 is connected since 2026-12-25; no watch yet. At least one Samsung or Xiaomi phone and one watch, since emulators cannot prove battery behavior | Phase 4; S5 and S6 are complete only on emulators |
 | D5 | Hosting | Owner chose their own Mac mini for production on 2026-12-25. Decided the same day: sign-in with Google only, through a self-run copy of Supabase Auth, and photo storage, both on that Mac mini. API, PostgreSQL, sign-in and photo storage run there ([PRODUCTION_SERVER.md](PRODUCTION_SERVER.md)) | Done |
-| D6 | Route display | Draw the route shape without map tiles. Tiles would send users' locations to a map provider and may cost money | Phase 4 |
-| D7 | Reminder timing | Inexact alarms, with no special permission. S7 measured delays of up to about 8 minutes in deep sleep | Phase 2 |
-| D8 | Backup of personal fitness records | None in the MVP, with export available; consider user-held-key backup later | Phase 2 |
-| D9 | Extra encryption of the local database | Rely on Android storage encryption and app isolation first; S4 shows a small cost, about 0.1 s when the app opens. Recommended: add it, with the key in Android Keystore | Phase 2 |
+| D6 | Route display | Built as recommended: the shape of the route without map tiles, so no location reaches a map provider. The owner has not confirmed it separately | Before testers join |
+| D7 | Reminder timing | Built as recommended: inexact alarms, with no special permission. S7 measured delays of up to about 8 minutes in deep sleep; the trials later showed 1.5 to 3 minutes | Before testers join |
+| D8 | Backup of personal fitness records | Built: no automatic backup. A person saves a file and can restore it. The file is not encrypted, and the screen says so | Before testers join |
+| D9 | Extra encryption of the local database | **Built without it, against the earlier recommendation.** A lost key would destroy the only copy of all records, while Android already encrypts its storage. Adding it later needs a conversion of existing data, so it is best decided before anyone keeps real records | Before testers join |
 | D10 | Who reviews reported content, and how fast | Name one person before anyone outside the team joins | Phase 1 release to testers |
 | D11 | Confirming users are adults | Built as recommended: self-declared date of birth check at sign-up, storing only the confirmation. The owner has not confirmed it separately | Phase 1 release to testers |
 | D12 | Countries for the beta | Name them, so that a lawyer can review health-data and privacy obligations. This has not been researched | Phase 5 |
-| D13 | What happens after a server backup is restored, because blocks, removed friends and narrowed audiences since the backup are lost | Set every post to "Only me" before the API starts, and tell people to check their friends and blocks. This does not protect new posts from a friend whose removal was lost. The alternative, a list of blocks outside the database, would record who blocked whom | Phase 1 release to testers |
+| D13 | What happens after a server backup is restored, because blocks, removed friends, narrowed audiences and left groups since the backup are lost | Set every post to "Only me", and since Phase 6 also delete all members of groups except owners, all challenges, events and notifications, before the API starts. Then tell people to check their friends and blocks. This does not protect new posts from a friend whose removal was lost. The alternative, a list of blocks outside the database, would record who blocked whom | Phase 1 release to testers |
+| D14 | May the widget show the newest photo of a friend | No. The home screen can be seen by others | Any time |
+| D15 | May a number shared in a challenge include workouts from a watch | No. It would send data from Health Connect to the server, which needs a check of Google's policy and legal review | Any time |
+| D16 | Notifications while the app is closed | Needs a Firebase project of the owner. Without it, news appears only inside the app | Any time |

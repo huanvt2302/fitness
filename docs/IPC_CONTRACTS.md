@@ -1,6 +1,6 @@
 # Tauri IPC Contracts
 
-Status: `crates/contracts` is the source of truth, and TypeScript types are generated from it. The commands of Phases 0 and 1 are listed in `crates/contracts/src/typescript.rs`, apart from `run_watch` and `app_watch`, which take a channel. Some commands of later phases already exist there for the Phase 0 test screens. The rest are proposals.
+Status: `crates/contracts` is the source of truth, and the TypeScript types in `apps/mobile/src/lib/ipc/bindings.ts` are generated from it. All commands exist and are listed in `crates/contracts/src/typescript.rs`, apart from `run_watch` and `app_watch`, which take a channel. The exact types and rules of a phase are in its design.
 
 ## Conventions
 
@@ -42,7 +42,7 @@ export async function call<K extends keyof Commands>(
 | `STORAGE` | Local database or file failure | Yes |
 | `INTERNAL` | Unexpected | Yes |
 
-Fields that carry a meaning beyond a form:
+Fields that carry a meaning beyond a form. The table shows those of Phase 1. The complete list is `FIELD_ERRORS` in the contracts, and a test demands a text for each:
 
 | Code | Field and reason | Meaning |
 |---|---|---|
@@ -98,18 +98,25 @@ A post that was refused has a translation key in `PendingPost.errorKey`. For a b
 | `report_create` | target, reason, details | none | 1 |
 | `settings_get`, `settings_update` | none; language and theme | `Settings`. A new theme also changes the signs of Android's status bar | 1 |
 | `account_delete_content`, `account_delete` | none | `true`, or `false` when the person closed Google's sheet | 1 |
-| `activity_create`, `activity_update`, `activity_delete` | activity fields | `Activity` | 2 |
-| `activity_list`, `activity_get` | range, cursor; ID | `Page<Activity>`; `ActivityDetail` | 2 |
-| `timer_start`, `timer_pause`, `timer_resume`, `timer_finish` | session ID | `ActiveSession` | 2 |
-| `routine_*`, `gym_set_save`, `gym_set_delete` | routine or set fields | `Routine`, `GymSession` | 2 |
-| `schedule_save`, `schedule_list`, `schedule_move`, `schedule_cancel` | schedule fields | `Schedule` | 2 |
-| `goal_save`, `goal_pause`, `analytics_summary` | goal; period | `Goal`; `Summary` | 2 |
-| `health_status`, `health_request_permissions` | data types | `HealthStatus` | 3 |
-| `health_sync`, `health_disconnect` | none; keep records or not | `SyncResult` | 3 |
-| `overlap_resolve` | session ID, merge or separate | `Activity` | 3 |
-| `run_current` | none | `ActiveRun` or `null` | 4 |
-| `run_start`, `run_pause`, `run_resume`, `run_finish`, `run_recover` | session ID, recovery choice | `ActiveRun` | 4 |
-| `data_export`, `data_delete_local` | scope, confirmation | `ExportFile` or none | 5 |
+
+Commands of later phases, with their types in the designs:
+
+| Area | Commands | Design |
+|---|---|---|
+| Activities | `activity_create`, `activity_list`, `activity_get`, `activity_update`, `activity_delete` | [Phase 2](../specs/phase-2-design.md#commands) |
+| Timer and open workout | `session_current`, `timer_start`, `session_pause`, `session_resume`, `session_finish`, `session_discard` | Phase 2 |
+| Gym | `exercise_list`, `exercise_save`, `exercise_archive`, `exercise_history`, `routine_list`, `routine_save`, `routine_archive`, `gym_start`, `gym_exercise_add`, `gym_exercise_remove`, `gym_set_save`, `gym_set_delete`, `gym_rest` | Phase 2 |
+| Plan and reminders | `schedule_get`, `schedule_save`, `schedule_end`, `plan_get`, `occurrence_change`, `reminder_status`, `reminder_update`, `reminder_ask_permission`, `phone_page_open` | Phase 2 |
+| Progress, goals, habits | `analytics_get`, `goal_list`, `goal_save`, `goal_end`, `habit_save`, `habit_archive`, `habit_check` | Phase 2 |
+| Health Connect | `health_status`, `health_request_permissions`, `health_sync`, `health_disconnect`, `health_open`, `health_steps`, `activity_origin`, `overlap_resolve` | [Phase 3](../specs/phase-3-design.md#commands) |
+| Runs | `run_check`, `run_current`, `run_start`, `run_pause`, `run_resume`, `run_finish`, `run_discard`, `run_list`, `run_get`, `run_route`, `run_delete_route` | [Phase 4](../specs/phase-4-design.md#types-and-commands) |
+| Own data and problems | `data_overview`, `data_export_prepare`, `data_export_save`, `data_import_open`, `data_import_apply`, `data_transfer_cancel`, `data_delete_local`, `problem_list`, `problem_clear`, `problem_report` | [Phase 5](../specs/phase-5-design.md#commands) |
+| Groups | `group_list`, `group_get`, `group_create`, `group_rename`, `group_delete`, `group_leave`, `group_answer`, `group_invite`, `group_remove`, `group_hand_over`, `group_posts` | [Phase 6](../specs/phase-6-design.md#commands) |
+| Challenges and events | `challenge_create`, `challenge_delete`, `challenge_preview`, `challenge_share`, `challenge_take_back`, `event_save`, `event_delete`, `event_answer` | Phase 6 |
+| Notifications, Journey, widget | `notification_list`, `notification_unread`, `notification_seen`, `journey_get`, `journey_read_photos`, `widget_status`, `widget_update`, `widget_add` | Phase 6 |
+| Year recap, training details | `recap_get`, `training_get` | [Phase 7](../specs/phase-7-design.md#types) |
+
+The interface never receives a latitude or longitude. `run_route` gives a drawing in units of its own.
 
 `MyProfile` and one's own `Post` carry a `wordsRevision` and a `privacyRevision`. `profile_update` and `post_update` send back the ones that the person saw (C18 of the [shared design](../specs/phase-1-design.md#changes-made-while-building)). After an outdated or lost answer, Rust reads the current state and answers with success if everything is as asked. A narrower audience in a refused change is saved all the same. It never widens anything again by itself.
 
@@ -137,7 +144,6 @@ The interface opens a channel and passes it to a command as the argument `channe
 |---|---|---|
 | `run_watch` | `ActiveRun`, or `null` without a run | The current state, then after every change |
 | `app_watch` | `AppEvent` | When something changed without the interface |
-| Proposed with F10 | Progress of an import | |
 
 | `AppEvent` | Meaning | What the interface does |
 |---|---|---|
@@ -167,6 +173,8 @@ The app calls `app_watch` before `app_status`, so that no change is missed betwe
 | `photoPick`, `photoCapture` | none | private file, width, height, or `null` when nothing was chosen |
 | `photosClear` | none | none |
 
+The commands for steps, the rest signal, saving and opening a file, the last crash and the widget are in the designs of Phases [2](../specs/phase-2-design.md#android), [3](../specs/phase-3-design.md#rust-to-kotlin), [5](../specs/phase-5-design.md#kotlin) and [6](../specs/phase-6-design.md#android).
+
 `secretLoad` answers "none" only when the secret is missing or certainly lost, see [SECURITY_MODEL.md](SECURITY_MODEL.md#sign-in-and-sessions). A failure that may pass is an error, and the secret stays.
 
 `alarmsReplace` sends the complete list each time. Obsolete reminders therefore cannot remain.
@@ -180,4 +188,5 @@ recorderAppend(dir, sessionId, samples)      // saves GPS samples, returns the r
 recorderCommand(dir, sessionId, command)     // PAUSE, RESUME or FINISH from the notification
 recorderCurrent(dir)                         // the unfinished run, or null
 remindersRebuild(dir, zone)                  // the complete list of alarms for this time zone
+widgetRead(dir, zone)                        // the lines of the widget, or null without a signed-in account
 ```

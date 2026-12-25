@@ -1,6 +1,6 @@
 # Architecture
 
-Status: Phase 0 is built, Phase 1 follows its [shared design](../specs/phase-1-design.md), and later parts are proposed. Parts marked with a spike number (S1 to S8) are confirmed or replaced by the Phase 0 results. Decision records are in [decisions/](decisions/).
+Status: built. Each phase has a shared design in [specs/](../specs/), which takes precedence for its details. Parts marked with a spike number (S1 to S8) were confirmed or replaced by the Phase 0 results. Decision records are in [decisions/](decisions/).
 
 ## Overview
 
@@ -47,7 +47,7 @@ Dependencies point inward: UI to application to domain. Infrastructure implement
 
 **Backend (Axum).** One binary with the modules `auth` (token check), `people` (profiles, search, friends, blocks, invites), `media`, `posts` (posts, feed, hiding), `interactions` (comments, reactions), `reports`, `account` (deletions), `limits` and `jobs`. `notifications` arrives with F07. Who may see a post is decided only by the SQL function `can_view_post`. Background work (deleting stored files, clearing unused uploads and old requests, erasing content and accounts, writing the deletion log) runs inside the same binary from a PostgreSQL job table, every 30 seconds.
 
-**External services.** Google for identity, a self-run copy of Supabase Auth for sessions, PostgreSQL, private object storage, and Firebase Cloud Messaging in Phase 2. The phone gets an identity token from Google and exchanges it at the sign-in service. The API verifies the tokens of that service locally with its public keys, which requires asymmetric signing keys. The storage is reached through the S3 protocol, so the provider can change.
+**External services.** Google for identity, a self-run copy of Supabase Auth for sessions, PostgreSQL, and private object storage. Firebase Cloud Messaging is not used (D16). The phone gets an identity token from Google and exchanges it at the sign-in service. The API verifies the tokens of that service locally with its public keys, which requires asymmetric signing keys. The storage is reached through the S3 protocol, so the provider can change.
 
 ## Rules for state
 

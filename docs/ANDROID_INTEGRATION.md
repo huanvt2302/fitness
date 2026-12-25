@@ -1,6 +1,6 @@
 # Android Integration
 
-Status: secret storage, health reading, recording and reminders exist since Phase 0. Google sign-in, picture picker and camera were added in Phase 1 and follow the [shared design](../specs/phase-1-design.md). They were tested on an emulator with invented answers, not with a real Google account or on a real phone. The rest is proposed. Health Connect and GPS move to `HEALTH_CONNECT.md` and `GPS_TRACKING.md` when their phases begin.
+Status: everything below is built, apart from push messages. It was tested on emulators with Android 17, and in Phase 1 also Android 9, with invented data. On a real phone, only starting the app and one sign-in with Google were tested. The designs of the [phases](../specs/) hold the details.
 
 ## Platform levels
 
@@ -23,8 +23,9 @@ All belong to the single plugin `android-platform`, except where an existing plu
 | Reminders | AlarmManager, receivers for restart, time and zone changes | F07 | Official notification plugin 2.8.1; S7 tests whether it covers rescheduling and snooze | 2 |
 | Push | Firebase Cloud Messaging | F07 | None confirmed | 2 |
 | Health | Health Connect client 1.1.0 | F10, F11 | None confirmed | 3 |
+| Saving and opening a file | Android's file dialogs | F15 | None that also checks the saved file | 5 |
 | Recording service | Foreground service, GPS provider | F12 | Official geolocation plugin does not provide this service; confirm in S6 | 4 |
-| Widgets | Jetpack Glance | F17 | None | 6 |
+| Widgets | `AppWidgetProvider` with RemoteViews. Glance was not used, because three lines of text do not justify another library | F17 | None | 6 |
 
 Uploads are retried by Rust while the app process is alive and when the app opens. WorkManager is not used yet (P10), so a post waits until the app is opened again. This is a known limit. Community plugins are considered only if maintained and reviewed.
 
@@ -34,8 +35,10 @@ Uploads are retried by Rust while the app process is alive and when the app open
 |---|---|---|
 | Notifications (Android 13+) | First reminder is enabled | Plans work without reminders |
 | Precise location | First run starts | Manual run entry is offered |
-| Health Connect read: exercise, distance, heart rate. Steps are added when F10 reads them | Each is turned on | Other types continue |
+| Health Connect read: exercise, distance, heart rate, steps | The person connects Health Connect | Other types continue |
 | Foreground service, location type | Granted at install | Not applicable |
+| Wake lock | Granted at install. Held only while a run is recorded and not paused, so that a tunnel does not look like a stopped app | Not applicable |
+| Start after a restart | Granted at install. Sets the reminders again | Not applicable |
 
 Not requested: camera (the phone's camera app takes the picture), background location, exact alarms, broad photo access, contacts, body sensors, Health Connect write, background or history access.
 
@@ -75,36 +78,47 @@ The sheet needs Google Play services, so phones without them cannot sign in. In 
 
 **Reading**
 
-1. The first import reads the last 30 days, the limit without the history permission, then stores a changes token for each data type.
-2. Later imports read changes since the token. The records and the new token are saved in one transaction, so an interruption repeats work without duplicating it.
-3. An unused token expires within 30 days. The app then rereads from the last successful time, or 30 days, and matches by external ID.
-4. Import runs when the app opens or the user asks, because background reading is not requested.
+1. The first import reads the last 30 days, the limit without the history permission, then stores one changes token, for sessions.
+2. Later imports read changes since the token, and the last 7 days again, because a watch app may write distance and heart rate after the session. The records and the new token are saved in one transaction, so an interruption repeats work without duplicating it.
+3. An unused token expires within 30 days. The app then reads all 30 days again and matches by external ID.
+4. Import runs when the app comes to the front, at most every 15 minutes, or when the user asks, because background reading is not requested.
 
 **Duplicates and conflicts**
 
 | Situation | Rule |
 |---|---|
 | Same external ID | Update the existing record if the external version is newer |
+| Deleted in FitnessCircle | Stays deleted. Its ID is kept without values |
 | Deleted at the source | Delete the imported record. A session with the user's own notes is kept and marked as removed at the source |
 | Same time, different source | Same or compatible activity type and at least 50% overlap of the shorter session: treat as the same activity |
 | Which one counts | Session recorded in FitnessCircle, then the import with more metrics, then the earliest import. The other is linked and excluded from totals |
 | User disagrees | They can separate or merge the sessions, and later imports respect it |
 | Distance of one session | Add up the records of the app that wrote the session. Health Connect's total leaves out apps that are not in the user's priority list |
-| Steps and distance per day | Health Connect's own daily totals handle overlapping sources, but have the same limit. Decide in F10 |
+| Steps per day | Health Connect's own daily totals, with the same limit, so both show the same number. There is no distance per day (H7) |
 | Metric missing | Stored as empty and shown as "not available" |
 
-The 50% value is a starting assumption to test with synthetic and real watch data in F10.
+The 50% value was tested with invented records. It has not been tried with a real watch.
 
 ## GPS recording
 
 - Service type `location`, started only by a tap while the app is visible, stopped when the run ends.
-- One position a second from the GPS provider, without batching. Battery use must be measured on a phone before Phase 4 settles this.
+- One position a second from the GPS provider, without batching. Battery use has not been measured on a phone (T10).
 - Rust rejects points with accuracy worse than 30 m, out-of-order times, or a speed above 12.5 m/s. These limits are starting values.
 - Distance is the sum between accepted neighboring points in one segment. Pause, or more than 30 seconds without a good point, starts a new segment. Nothing is interpolated.
 - A phone without a GPS receiver cannot start a run (`CAPABILITY_UNAVAILABLE`).
 - On a locked screen the notification hides time and distance, unless the person lets Android show all notification content there.
 - While the signal is poor, the UI shows the last known distance and a signal warning.
 - After the process is killed, Android does not allow a while-in-use location service to restart from the background. The app posts a notification and continues only when the user opens it.
+
+## Home screen widget
+
+- It shows only the name of the app until the person turns on a line, and again after signing out or when something fails.
+- It renews itself once an hour and after a change in the app, without alarm, network or extra library.
+- Newer phones do not offer it on the lock screen.
+
+## Saved file
+
+Android's own dialogs choose the place, so no storage permission is needed. After saving, the app opens the file again and checks it. A file that is opened is untrusted: its number and size of entries are limited while reading. See the [design](../specs/phase-5-design.md#kotlin).
 
 ## App lifecycle
 

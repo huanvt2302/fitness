@@ -1,16 +1,19 @@
 # Privacy Model
 
-Status: Phase 1 follows its [shared design](../specs/phase-1-design.md); later parts are proposed. The model needs legal review before a public beta.
+Status: describes what is built. The production server and the installed app are still those of Phase 1. The model needs legal review before a public beta.
 
 ## Where data lives
 
 | Data | Class | Phone | Server | Can be shared |
 |---|---|---|---|---|
 | Heart rate, imported health records | Sensitive | Yes | Never | No |
-| Steps and daily totals | Sensitive | Yes | Never | No |
-| Route points | Sensitive | Yes | Never | No. An endpoint-hidden route picture may be offered with F12 |
-| Workouts, sets, notes, goals, plans | Personal | Yes | Never | Only as a summary |
-| Activity summary | Sensitive | Draft | After consent | Yes, with the post's audience |
+| Steps per day | Sensitive | Yes | Never | No |
+| Route points | Sensitive | Yes | Never | No |
+| Workouts, sets, notes, goals, habits, plans | Personal | Yes | Never, apart from the next row | No |
+| Number shared in a challenge | Sensitive | Counted from one's own records, without imported ones | One whole number, after the person has seen and confirmed it. Deleted when taken back and 30 days after the challenge | Members of the group |
+| Groups, challenges, events and answers | Personal | Copy for reading without a connection | Yes | Members of the group |
+| Notifications inside the app | Personal | No | Who, what kind and when, without text. 90 days | No |
+| Problems of the app | Operational | At most 20, for 30 days, without messages, names or values | Never | Only if the person copies the text |
 | Photos and captions | Personal | Draft, unsent post and saved copy. Copies of others for 7 days at most without the server | Yes, without location or other metadata | Yes, with the post's audience |
 | Profile and relationships | Personal | Cache. Pictures of others for 7 days at most without the server | Yes | Profile basics only |
 | Google account details: email address, name, picture address | Personal | Not kept | Only in the self-run sign-in service, as Google's identity token gives them. The API does not store them. FitnessCircle uses neither the name nor the picture address, but access tokens contain them | No |
@@ -18,7 +21,7 @@ Status: Phase 1 follows its [shared design](../specs/phase-1-design.md); later p
 | Birth date | Personal | Checked at sign-up, not kept | Never. Only a confirmation of adulthood | No |
 | Reports | Sensitive | Not kept | Yes | Only with the operator |
 
-"Never" is enforced by design: the API has no field for these values and refuses requests with unknown fields, and the client crate has no type for sending them. A test sends a heart rate and is refused, and the access matrix searches every answer for such field names.
+"Never" is enforced by design: the API has no field for these values and refuses requests with unknown fields, and the client crate has no type for sending them. The number in a challenge is the only exception. A test sends a heart rate and is refused, and the access matrix searches every answer for such field names.
 
 ## Signing in with Google
 
@@ -29,8 +32,7 @@ Status: Phase 1 follows its [shared design](../specs/phase-1-design.md); later p
 
 ## Sharing an activity summary
 
-Not part of Phase 1.
-
+**Not built.** These are the rules for it:
 
 1. The user chooses to add a summary to a post. Nothing is preselected.
 2. They select each value: type, date, duration, distance, average pace. Heart rate, steps, notes, route, start time and source app are not offered.
@@ -40,8 +42,8 @@ Not part of Phase 1.
 
 ## Health Connect
 
-- The app explains each data type before Android's permission screen, and asks when the user turns on that function. The Phase 0 test screen does not explain them yet.
-- It asks only for types it reads: exercise, distance and heart rate now. Steps follow when F10 reads them.
+- The app explains each data type before Android's permission screen, and asks when the user turns on that function.
+- It asks only for types it reads: exercise, distance, heart rate and steps.
 - Read access only. The MVP writes nothing to Health Connect.
 - Exercise routes from other apps are not read in the MVP.
 - Background and older-than-30-days access are not requested in the MVP.
@@ -54,26 +56,31 @@ Not part of Phase 1.
 - Background location permission is not requested. The recording service starts while the app is visible.
 - The page inside the app cannot ask for the location. Only the recording service reads it.
 - On a locked screen the notification of a run shows only that a run is being recorded. If the person lets Android show all notification content there, time and distance are visible too.
-- If route pictures are added, hiding the start and end is on by default. Distance hidden: 200 m at each end as a starting proposal, chosen in the F12 specification.
+- A route is drawn without a map, so no location reaches a map provider. The first view leaves out 200 m around start and end. The route of a run can be deleted alone. There is no way to share it.
 
 ## Notifications
 
-Reminders on the lock screen show a neutral text. Health values, captions and names of other people are not included in push messages; the app loads details after opening. For a run, see [Location](#location).
+Reminders on the lock screen show a neutral text. There are no push messages. News from friends and groups appears only inside the app, and each entry is shown only while the person may still see what it is about. For a run, see [Location](#location).
 
 ## User controls
 
 | Control | Effect |
 |---|---|
-| Export | Phase 5. A file with profile, posts and local fitness data, created on the phone |
+| Save a file | A ZIP file with fitness records and, with a connection, profile, posts and other own content. Made on the phone, in a place that the person chooses. **Not encrypted**: everyone who has the file can read it, and the screen says so |
+| Restore a file | Adds the fitness records of a file again. Nothing social is read back |
 | Being found in search | Off leaves the person out of every search. Friends and invite codes still work |
 | Default audience | Starts as "only me" and changes only the starting value of new posts. While the current value is not known, for example after a lost answer or while a change is being saved, a new post starts with "only me" |
 | Edit a post or profile | Fewer people: always saved, also from a screen that is out of date. More people: saved only if nobody chose anything since the person looked, so an older request that arrives late cannot widen anything again. New words never replace newer words, and never stand in the way of a choice for fewer people |
 | Sign out | Ends the session and deletes unsent posts, drafts and social copies on this phone. Fitness records stay |
-| Delete local health records | With F10. Removes imported records and, if chosen, all activity history on this phone |
+| Disconnect Health Connect | Stops reading, and keeps or deletes what was imported |
+| Delete the route of a run | Time, distance and kilometres stay |
+| Delete all fitness records | Everything recorded on this phone. Health Connect is disconnected, otherwise it would bring 30 days back. Account, posts and settings stay |
+| Leave a group | Own photos there become "Only me". Own numbers, answers, challenges and events there are deleted |
+| Home screen widget | Shows nothing personal until a line is turned on |
 | Delete a post | Leaves feeds at once. A job erases files, caption, comments and reactions, at the latest within 30 days |
 | Delete all content | Posts, comments and reactions leave at once and are erased in the same way. Profile, friends and fitness records stay. Posts waiting on a second phone may still be sent |
 | Delete account | Gone for everyone at once. Files, content and the sign-in user are erased by jobs, the profile 24 hours later, all within 30 days. After the server accepts, the local database with all workouts and health records on this phone is deleted and cannot be recovered. Records on other phones are not removed |
-| Delete account from the web | A page is required by Google Play for people who have uninstalled the app. It does not exist yet |
+| Delete account from the web | A page for people who have uninstalled the app says how to ask by email. It is built, and appears once `CONTACT_EMAIL` is set on the server |
 
 Both deletions of content and account are confirmed in words and then with a new Google sign-in. If the server's answer is lost, the phone keeps its records until it knows that the deletion was accepted.
 
@@ -95,9 +102,13 @@ This ends after 7 days. Other people's posts, post pictures and profile pictures
 - The sign-in service keeps the email address in its audit table after a deletion unless it is set up as [PRODUCTION_SERVER.md](PRODUCTION_SERVER.md#sign-in-service) says.
 - If the answer to an account deletion is lost and the session cannot be renewed any more, the records on that phone stay there. Nobody can open them, and removing the app removes them.
 
+- A saved file can be read by everyone who has it.
+- Members of a group see each other's names, also when they are not friends. Someone in a block can guess that the other person is in the group, because others may mention them.
+- A group post cannot be recalled from a screenshot, as any post.
+
 ## Diagnostics
 
-The MVP includes no third-party analytics or crash reporting. If crash reporting is wanted, it needs a decision, consent text and a filter for sensitive values.
+There is no third-party analytics or crash reporting, and nothing is sent. The app keeps a short list of its own problems on the phone, which the person can read, copy and delete.
 
 ## Test data
 

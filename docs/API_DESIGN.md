@@ -1,6 +1,6 @@
 # API Design
 
-Status: the routes for Phase 1 follow the [shared design](../specs/phase-1-design.md), which takes precedence. Its rules R1 to R31 are named here where they matter. Request and response types are in `crates/contracts/src/{social,rest}.rs`. Routes for later phases are proposals. OpenAPI is not generated yet.
+Status: the routes for Phase 1 follow its [shared design](../specs/phase-1-design.md), which takes precedence; its rules R1 to R31 are named here where they matter. Routes of Phases 5 and 6 are built but not yet on the production server. Request and response types are in `crates/contracts/src/`. OpenAPI is not generated.
 
 ## Conventions
 
@@ -69,7 +69,7 @@ Status: the routes for Phase 1 follow the [shared design](../specs/phase-1-desig
 | `DELETE /me/content` | 204 | Self, with a Google sign-in in the last 5 minutes |
 | `POST /me/deletion` | 204 | The same. Also without a profile. Someone already being deleted gets 204 (R9) |
 
-There is no endpoint for personal fitness records. An invite is a code to type, because links need a web domain.
+There is no endpoint for personal fitness records, apart from the one number in a challenge, see [Phase 6](#endpoints-of-phase-6). An invite is a code to type, because links need a web domain.
 
 `visibility`, `wordsRevision` and `privacyRevision` in a `Post` are given only to its author. Leaving `visibility` out of `POST /posts` publishes to `ONLY_ME`.
 
@@ -101,17 +101,40 @@ Held in memory, per person: search 30 a minute; friend requests 20 an hour; acce
 | `fitness-api reports` | Lists open reports, without naming who reported |
 | `fitness-api reports <id> --link` | Prints a link to the reported picture that works for 60 seconds |
 | `fitness-api resolve <id> dismiss` or `remove` | Closes a report, or removes the content and closes all open reports about it |
+| `fitness-api find-account` | Reads one email address from standard input and prints the user ID and username |
+| `fitness-api erase-account <user-id>` | The same as deleting the account in the app, for a request by email |
 | `fitness-api reapply-deletions` | Applies the file named by `DELETION_LOG` after a backup is restored. Ends with an error if a line could not be read |
 
-## Endpoints of later phases
+## Endpoints of Phase 5
 
-| Area | Endpoint | Authorization |
+Details are in the [design](../specs/phase-5-design.md#api).
+
+| Endpoint | Answer | Authorization |
 |---|---|---|
-| Notifications (F07) | `POST`, `DELETE /device-tokens` | Self |
-| | `GET`, `PUT /notification-preferences` | Self |
-| | `GET /notifications` | Recipient |
-| Account (F15, Phase 5) | `GET /me/export` | Self |
-| Posts (from Phase 2) | An activity summary in `POST /posts` | Author, after a preview |
+| `GET /me/export?part=&cursor=` | `Page<ExportEntry>`: own comments, reactions, hidden posts, reports, account and, since Phase 6, groups | Self |
+| `GET /pages/delete-account`, `GET /pages/privacy` | HTML. 404 without `CONTACT_EMAIL`; the privacy page also while it is a draft | Everyone |
+
+## Endpoints of Phase 6
+
+A group that the person is not in is 404 on every route. The complete rules are in the [design](../specs/phase-6-design.md#api).
+
+| Endpoint | Who |
+|---|---|
+| `GET`, `POST /groups` | Self |
+| `GET /groups/{id}`, `GET /groups/{id}/posts` | Members |
+| `PATCH`, `DELETE /groups/{id}`; `PUT`, `DELETE /groups/{id}/members/{userId}`; `POST /groups/{id}/owner/{userId}` | Group owner |
+| `POST /groups/{id}/accept`, `/decline` | The person invited |
+| `DELETE /groups/{id}/membership` | Members, not the owner |
+| `POST /groups/{id}/challenges`, `POST /groups/{id}/events` | Members |
+| `DELETE /challenges/{id}`, `PUT`, `DELETE /events/{id}` | Who made it. The group owner can delete it too |
+| `PUT`, `DELETE /challenges/{id}/number`, `PUT`, `DELETE /events/{id}/answer` | Members who can see it, for themselves |
+| `GET /notifications`, `GET /notifications/unread`, `PUT /notifications/seen` | Recipient |
+
+`POST /posts` accepts `SELECTED_GROUP` with a `groupId`. In answers, `visibility` is `null` for such a post, and `group` names the group.
+
+`challenge_numbers` is the only place where a fitness value reaches the server: one whole number that the person has seen and confirmed.
+
+Not built: device tokens and preferences for push messages, and an activity summary in `POST /posts`.
 
 ## Tests
 
