@@ -1,6 +1,7 @@
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 
-import { call, type PendingPost, type Post } from './ipc';
+import { isUnclear } from './errors';
+import { call, commandError, type PendingPost, type Post } from './ipc';
 
 /** What every open screen knows about posts, so that a change on one screen shows on the others. */
 class Posts {
@@ -11,6 +12,8 @@ class Posts {
   reports = $state(0);
   #latest = new SvelteMap<string, Post>();
   #removed = new SvelteSet<string>();
+  /** Posts with a change whose answer was lost, until the server says what they are now. */
+  #unsure = new SvelteSet<string>();
   #hidden = new SvelteSet<string>();
   #clock = 0;
   /** When the question was asked whose answer is known of a post, or when the post changed here. */
@@ -33,6 +36,7 @@ class Posts {
     this.#known.set(post.id, asked);
     this.#latest.set(post.id, post);
     this.#removed.delete(post.id);
+    this.#unsure.delete(post.id);
   }
 
   async load(postId: string): Promise<Post> {
@@ -43,13 +47,25 @@ class Posts {
   }
 
   /** Shows the answer to a change at once. */
-  async change(command: Promise<Post>) {
+  async change(id: string, command: Promise<Post>): Promise<Post> {
     const asked = this.ask();
-    const post = await command;
+    const post = await command.catch((error: unknown) => {
+      if (isUnclear(commandError(error))) this.#doubt(id);
+      throw error;
+    });
     const crossed = asked < (this.#known.get(post.id) ?? 0);
     this.keep(post, this.ask());
     // What was learned in the meantime can be newer than the answer.
     if (crossed) this.changed();
+    return post;
+  }
+
+  isUnsure = (id: string) => this.#unsure.has(id);
+
+  #doubt(id: string) {
+    this.#known.set(id, this.ask());
+    this.#unsure.add(id);
+    void this.load(id).catch(() => undefined);
   }
 
   get(id: string): Post | undefined {
@@ -60,6 +76,7 @@ class Posts {
   remove(id: string) {
     this.#known.set(id, this.ask());
     this.#removed.add(id);
+    this.#unsure.delete(id);
     this.#latest.delete(id);
   }
 
@@ -106,6 +123,7 @@ class Posts {
     this.pending = [];
     this.#latest.clear();
     this.#removed.clear();
+    this.#unsure.clear();
     this.#hidden.clear();
     this.changed();
   }

@@ -5,6 +5,8 @@ import android.security.keystore.KeyProperties
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
+import java.security.GeneralSecurityException
+import java.security.Key
 import java.security.UnrecoverableKeyException
 import javax.crypto.KeyGenerator
 import org.junit.After
@@ -12,6 +14,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -19,6 +22,7 @@ import org.junit.runner.RunWith
 class SecretStoreTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val file = File(context.noBackupFilesDir, "secrets/test")
+    private var now = 100_000L
 
     @After
     fun clean() {
@@ -56,40 +60,113 @@ class SecretStoreTest {
     }
 
     @Test
-    fun aLostKeyGivesNullAndIsReplaced() {
+    fun oneAnswerThatThereIsNoKeyIsRepeated() {
+        SecretStore(context).store("test", "synthetic-value")
+        var calls = 0
+        val shaky = SecretStore(context) { if (calls++ == 0) null else SecretStore.keystore().getKey(it, null) }
+        assertEquals("synthetic-value", shaky.load("test"))
+    }
+
+    /** The probe key works all the time. */
+    @Test
+    fun aShortFaultOfTheKeyDoesNotLoseTheSecret() {
+        for (fault in listOf<() -> Key?>({ throw UnrecoverableKeyException("invented") }, { null })) {
+            SecretStore(context).store("test", "synthetic-value")
+            var failing = true
+            val shaky = store { if (failing && it == SecretStore.ALIAS) fault() else storedKey(it) }
+            // The app asks again with every command, so many loads can happen within a short fault.
+            repeat(20) { assertThrows(GeneralSecurityException::class.java) { shaky.load("test") } }
+            now += SecretStore.PAUSE_MS
+            assertThrows(GeneralSecurityException::class.java) { shaky.load("test") }
+            failing = false
+            assertEquals("synthetic-value", shaky.load("test"))
+
+            // The earlier failures no longer count.
+            failing = true
+            repeat(2) {
+                now += SecretStore.PAUSE_MS
+                assertThrows(GeneralSecurityException::class.java) { shaky.load("test") }
+            }
+            failing = false
+            assertEquals("synthetic-value", shaky.load("test"))
+        }
+    }
+
+    @Test
+    fun aLostKeyGivesNullAfterRepeatedProofAndIsReplaced() {
         SecretStore(context).store("test", "synthetic-value")
         SecretStore.keystore().deleteEntry(SecretStore.ALIAS)
-        assertNull(SecretStore(context).load("test"))
+        assertLostAfterRepeatedProof()
         assertFalse(SecretStore.keystore().containsAlias(SecretStore.ALIAS))
         SecretStore(context).store("test", "second")
         assertEquals("second", SecretStore(context).load("test"))
     }
 
     @Test
-    fun aDamagedKeyGivesNullAndIsReplaced() {
+    fun aDamagedKeyGivesNullAfterRepeatedProofAndIsReplaced() {
         SecretStore(context).store("test", "synthetic-value")
         damageKey()
-        assertNull(SecretStore(context).load("test"))
+        assertLostAfterRepeatedProof()
         SecretStore(context).store("test", "second")
         assertEquals("second", SecretStore(context).load("test"))
+    }
+
+    @Test
+    fun aRestartOfThePhoneCountsAsAPause() {
+        SecretStore(context).store("test", "synthetic-value")
+        damageKey()
+        now = 90_000
+        assertThrows(GeneralSecurityException::class.java) { store().load("test") }
+        now = 20_000
+        assertThrows(GeneralSecurityException::class.java) { store().load("test") }
+        now = 10_000
+        assertNull(store().load("test"))
+    }
+
+    @Test
+    fun aNewSecretBeginsWithoutProofAgainstIt() {
+        SecretStore(context).store("test", "synthetic-value")
+        damageKey()
+        repeat(2) {
+            assertThrows(GeneralSecurityException::class.java) { store().load("test") }
+            now += SecretStore.PAUSE_MS
+        }
+        SecretStore(context).store("test", "second")
+        damageKey()
+        assertThrows(GeneralSecurityException::class.java) { store().load("test") }
     }
 
     @Test
     fun aKeyThatCannotBeReadIsReplaced() {
         SecretStore(context).store("test", "synthetic-value")
         val damaged = SecretStore.keystore().getCreationDate(SecretStore.ALIAS)
-        val store = SecretStore(context) {
-            val keys = SecretStore.keystore()
-            if (it == SecretStore.ALIAS && keys.getCreationDate(it) == damaged) {
+        val store = store {
+            if (it == SecretStore.ALIAS && SecretStore.keystore().getCreationDate(it) == damaged) {
                 throw UnrecoverableKeyException("invented")
             }
-            keys.getKey(it, null)
+            storedKey(it)
         }
         Thread.sleep(1_100) // The new key needs another creation time.
-        assertNull(store.load("test"))
+        assertLostAfterRepeatedProof { store }
         store.store("test", "second")
         assertEquals("second", store.load("test"))
     }
+
+    /** Every load uses a new instance, as after the app was closed. */
+    private fun assertLostAfterRepeatedProof(open: () -> SecretStore = { store() }) {
+        repeat(2) {
+            assertThrows(GeneralSecurityException::class.java) { open().load("test") }
+            assertTrue(file.exists())
+            now += SecretStore.PAUSE_MS
+        }
+        assertNull(open().load("test"))
+        assertFalse(file.exists())
+        assertNull(open().load("test"))
+    }
+
+    private fun store(readKey: (String) -> Key? = ::storedKey) = SecretStore(context, { now }, readKey)
+
+    private fun storedKey(alias: String): Key? = SecretStore.keystore().getKey(alias, null)
 
     @Test
     fun aNewInstanceReadsTheSecret() {

@@ -1,5 +1,5 @@
 import { isMessageKey, t, translateKey } from './i18n';
-import type { FieldError, IpcError } from './ipc';
+import type { ErrorCode, FieldError, IpcError } from './ipc';
 
 const specific = ({ field, reason }: FieldError) => `field.${field}.${reason}`;
 
@@ -9,6 +9,18 @@ export function fieldText(error: IpcError | undefined, field: string): string | 
   if (!match) return undefined;
   return t([specific(match), `field.${match.reason}`].find(isMessageKey) ?? 'field.invalid');
 }
+
+const REFUSED: ErrorCode[] = [
+  'VALIDATION',
+  'UNAUTHENTICATED',
+  'NOT_FOUND',
+  'CONFLICT',
+  'RATE_LIMITED',
+  'PERMISSION_DENIED',
+];
+
+/** Whether a change may have been made although it failed, because only its answer was lost. */
+export const isUnclear = (error: IpcError) => !REFUSED.includes(error.code);
 
 export function hasField(error: IpcError, field: string, reason: string): boolean {
   return error.fields.some((item) => item.field === field && item.reason === reason);

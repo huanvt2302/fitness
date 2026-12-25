@@ -44,6 +44,7 @@
 
   const send = () =>
     sending.run(async () => {
+      deleting.error = undefined;
       const comment = await call('comment_create', { postId, body });
       sent = [...sent, comment];
       body = '';

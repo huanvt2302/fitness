@@ -10,6 +10,7 @@
   import type { Post } from '../../lib/ipc';
   import { postPicture } from '../../lib/pictures';
   import { router } from '../../lib/router.svelte';
+  import { posts } from '../../lib/posts.svelte';
   import Picture from './Picture.svelte';
   import { dropMissing, openPostMenu } from './postActions';
   import Reactions from './Reactions.svelte';
@@ -20,7 +21,15 @@
   const action = new Action();
   const reacting = new Action();
   const name = $derived(post.author.displayName);
+  const unsure = $derived(posts.isUnsure(post.id));
 
+  // Only the error of the last action stays.
+  $effect(() => {
+    if (action.busy) reacting.error = undefined;
+  });
+  $effect(() => {
+    if (reacting.busy) action.error = undefined;
+  });
   $effect(() => {
     const error = action.error ?? reacting.error;
     untrack(() => dropMissing(post.id, error));
@@ -63,8 +72,12 @@
     {#if post.caption}<p class="whitespace-pre-line">{post.caption}</p>{/if}
     {#if post.visibility}
       <p class="flex gap-2 text-sm text-muted">
-        <Icon name="lock" size={18} /><span class="min-w-0">{t(`post.audience.${post.visibility}`)}</span>
+        <Icon name="lock" size={18} /><span class="min-w-0">
+          {t(`post.audience.${unsure ? 'unsure' : post.visibility}`)}
+        </span>
       </p>
+    {:else if unsure}
+      <p class="text-sm text-muted">{t('post.unsure')}</p>
     {/if}
     <Reactions {post} action={reacting} />
     <ErrorBox error={action.error ?? reacting.error} />

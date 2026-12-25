@@ -51,6 +51,7 @@ Fields that carry a meaning beyond a form:
 | `CONFLICT` | `google`/`otherAccount` | Another Google account was chosen to confirm a deletion |
 | `UNAUTHENTICATED` | `account`/`notDeleted` | The server refused the deletion. Nothing was deleted |
 | `OFFLINE` | `account`/`maybeDeleted` | The answer to an account deletion is unknown. The phone keeps the records and asks again by itself |
+| `OFFLINE` | `content`/`maybeDeleted` | The answer to "delete content" is unknown. Unsent posts stay held until the person sends or cancels them, and nothing is asked again by itself |
 | `CONFLICT` | `run`/`unfinished` | Finish or discard the run first |
 | `CONFLICT` | `account`/`deleting` | This account is being deleted |
 | `CONFLICT` | `username`/`taken` | The username is in use |
@@ -93,7 +94,7 @@ A post that was refused has a translation key in `PendingPost.errorKey`. For a b
 | `comment_create`, `comment_delete` | post ID and body; comment ID | `Comment`; none | 1 |
 | `reaction_set` | post ID, kind or `null` | `Post` | 1 |
 | `report_create` | target, reason, details | none | 1 |
-| `settings_get`, `settings_update` | none; language and theme | `Settings` | 1 |
+| `settings_get`, `settings_update` | none; language and theme | `Settings`. A new theme also changes the signs of Android's status bar | 1 |
 | `account_delete_content`, `account_delete` | none | `true`, or `false` when the person closed Google's sheet | 1 |
 | `activity_create`, `activity_update`, `activity_delete` | activity fields | `Activity` | 2 |
 | `activity_list`, `activity_get` | range, cursor; ID | `Page<Activity>`; `ActivityDetail` | 2 |
@@ -146,6 +147,7 @@ The app calls `app_watch` before `app_status`, so that no change is missed betwe
 
 | Plugin command | Request | Response |
 |---|---|---|
+| `themeShow` | dark, light, or `null` to follow the phone | none |
 | `healthState` | none | `AVAILABLE`, `UPDATE_REQUIRED` or `UNAVAILABLE`, and granted types |
 | `healthRequestPermissions` | data types | granted types |
 | `healthNewToken`, `healthChanges` | none; token | token; records, deleted IDs, next token, expired or not |
@@ -158,6 +160,8 @@ The app calls `app_watch` before `app_status`, so that no change is missed betwe
 | `googleClearState` | none | none |
 | `photoPick`, `photoCapture` | none | private file, width, height, or `null` when nothing was chosen |
 | `photosClear` | none | none |
+
+`secretLoad` answers "none" only when the secret is missing or certainly lost, see [SECURITY_MODEL.md](SECURITY_MODEL.md#sign-in-and-sessions). A failure that may pass is an error, and the secret stays.
 
 `alarmsReplace` sends the complete list each time. Obsolete reminders therefore cannot remain.
 

@@ -1,5 +1,5 @@
-import { fireEvent, screen, waitFor } from '@testing-library/svelte';
-import { afterEach, expect, test } from 'vitest';
+import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
+import { afterEach, expect, test, vi } from 'vitest';
 
 import {
   an,
@@ -19,7 +19,9 @@ import {
   title,
   type,
 } from '../../test/app';
+import Avatar from '../../lib/components/Avatar.svelte';
 import type { MyProfile, OwnProfile } from '../../lib/ipc';
+import { me } from '../../lib/me.svelte';
 import { notice } from '../../lib/notice.svelte';
 
 afterEach(closeApp);
@@ -320,4 +322,214 @@ test('of quick choices the last one is saved, also when an earlier one is still 
     { language: 'EN', theme: 'SYSTEM' },
     { language: 'EN', theme: 'DARK' },
   ]);
+});
+
+const checked = () =>
+  page()
+    .getAllByRole<HTMLInputElement>('radio')
+    .filter((radio) => radio.checked && /friends|Only me/i.test(radio.labels?.[0]?.textContent ?? ''));
+const own = (changes: Partial<MyProfile> = {}, savedAtMs: number | null = null): OwnProfile => ({
+  profile: { ...profile, ...changes },
+  savedAtMs,
+});
+
+test('a wider default whose answer was lost is shown as the server has it', async () => {
+  let real = profile;
+  await openSettings({
+    profile_me: () => ({ profile: real, savedAtMs: null }),
+    profile_update: ({ defaultVisibility }) => {
+      real = { ...real, defaultVisibility: defaultVisibility ?? real.defaultVisibility };
+      return fail('OFFLINE');
+    },
+  });
+  await fireEvent.click(page().getByRole('radio', { name: 'Friends' }));
+  expect(await page().findByRole('alert')).toHaveTextContent('You are offline');
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(page().getByRole('radio', { name: 'Friends' })).toBeChecked();
+});
+
+test.each([
+  ['only the copy on the phone', () => own({}, 1_700_000_000_000)],
+  ['an error', () => fail('INTERNAL')],
+])('after a lost answer and %s, no privacy choice is shown as certain', async (_, read) => {
+  const app = await openSettings();
+  app.replace({ profile_update: () => fail('OFFLINE'), profile_me: read });
+  await fireEvent.click(page().getByRole('radio', { name: 'Friends' }));
+  expect(await page().findByText(/current privacy choices are not known/)).toBeInTheDocument();
+  await page().findByRole('alert');
+  await waitFor(() => expect(checked()).toHaveLength(0));
+  expect(page().queryByRole('switch')).toBeNull();
+  expect(page().queryByText(/This was saved on/)).toBeNull();
+  // An unknown switch sends nothing.
+  await tap('Let people find me');
+  expect(app.asked('profile_update')).toHaveLength(1);
+  app.replace({ profile_me: () => own({ defaultVisibility: 'FRIENDS', searchable: false }) });
+  await tap('Try again');
+  await waitFor(() => expect(page().getByRole('radio', { name: 'Friends' })).toBeChecked());
+  expect(page().getByRole('switch')).toHaveAttribute('aria-checked', 'false');
+  await waitFor(() => expect(page().queryByRole('alert')).toBeNull());
+  expect(page().queryByText(/are not known/)).toBeNull();
+});
+
+test('while the default is unknown, choosing it again is possible and settles it', async () => {
+  const app = await openSettings();
+  app.replace({ profile_update: () => fail('OFFLINE'), profile_me: () => own({}, 1) });
+  await fireEvent.click(page().getByRole('radio', { name: 'Friends' }));
+  await page().findByRole('alert');
+  app.replace({ profile_update: () => profile });
+  await fireEvent.click(page().getByRole('radio', { name: 'Only me' }));
+  await waitFor(() => expect(app.asked('profile_update')).toHaveLength(2));
+  expect(app.asked('profile_update')[1]).toMatchObject({ defaultVisibility: 'ONLY_ME' });
+  await waitFor(() => expect(page().queryByText(/are not known/)).toBeNull());
+  expect(page().getByRole('radio', { name: 'Only me' })).toBeChecked();
+});
+
+test('a refused change does not make the choices unknown', async () => {
+  const app = await openSettings({ profile_update: () => fail('RATE_LIMITED') });
+  const asked = app.asked('profile_me').length;
+  await fireEvent.click(page().getByRole('radio', { name: 'Friends' }));
+  await page().findByRole('alert');
+  await waitFor(() => expect(page().getByRole('radio', { name: 'Only me' })).toBeChecked());
+  expect(app.asked('profile_me')).toHaveLength(asked);
+});
+
+test('when the choices cannot be read again, the ones from before are not shown as certain', async () => {
+  const app = await open('SIGNED_IN');
+  await tab('Profile');
+  await page().findByText('@an.example');
+  app.replace({ profile_me: () => fail('INTERNAL') });
+  await tap('Settings');
+  expect(await page().findByText(/are not known/)).toBeInTheDocument();
+  expect(checked()).toHaveLength(0);
+});
+
+test('an older reading of the profile that arrives late does not replace a newer one', async () => {
+  const old = later<OwnProfile>();
+  const app = await open('SIGNED_IN', { profile_me: () => old.answer });
+  await tab('Profile');
+  await waitFor(() => expect(app.asked('profile_me')).toHaveLength(1));
+  app.replace({ profile_me: () => own({ defaultVisibility: 'FRIENDS' }) });
+  await tap('Settings');
+  const friends = await page().findByRole('radio', { name: 'Friends' });
+  expect(friends).toBeChecked();
+  old.arrive(own());
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(friends).toBeChecked();
+});
+
+test('two changes whose answers cross end with what the server has', async () => {
+  const first = later<MyProfile>();
+  const app = await openSettings({ profile_update: () => first.answer });
+  await fireEvent.click(page().getByRole('switch'));
+  await waitFor(() => expect(app.asked('profile_update')).toHaveLength(1));
+  const now: Partial<MyProfile> = { searchable: false, defaultVisibility: 'FRIENDS' };
+  app.replace({ profile_update: () => ({ ...profile, ...now }), profile_me: () => own(now) });
+  await fireEvent.click(page().getByRole('radio', { name: 'Friends' }));
+  await waitFor(() => expect(app.asked('profile_update')).toHaveLength(2));
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  // Answered before the second change was made, but it arrives after it.
+  first.arrive({ ...profile, searchable: false });
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(page().getByRole('radio', { name: 'Friends' })).toBeChecked();
+});
+
+test('the error of an earlier choice does not cover the result of the next one', async () => {
+  const app = await openSettings({ profile_update: () => fail('RATE_LIMITED') });
+  await fireEvent.click(page().getByRole('switch'));
+  await page().findByRole('alert');
+  app.replace({ profile_update: () => ({ ...profile, defaultVisibility: 'FRIENDS' }) });
+  await fireEvent.click(page().getByRole('radio', { name: 'Friends' }));
+  await waitFor(() => expect(page().queryByRole('alert')).toBeNull());
+  expect(page().getByRole('radio', { name: 'Friends' })).toBeChecked();
+});
+
+test('a change that is answered after signing out does not bring the profile back', async () => {
+  const late = later<MyProfile>();
+  const app = await openSettings({ profile_update: () => late.answer });
+  await fireEvent.click(page().getByRole('switch'));
+  await waitFor(() => expect(app.asked('profile_update')).toHaveLength(1));
+  me.reset();
+  late.arrive(profile);
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(me.profile).toBeUndefined();
+});
+
+const chosen = { draftId: 'd1', width: 10, height: 10 };
+
+async function editProfile(handlers: Parameters<typeof open>[1] = {}) {
+  const app = await open('SIGNED_IN', { media_pick: () => chosen, ...handlers });
+  await tab('Profile');
+  await tap('Edit profile');
+  await title('Edit profile');
+  return app;
+}
+
+test('Save also saves a chosen profile picture', async () => {
+  const app = await editProfile({
+    profile_update: () => profile,
+    profile_set_avatar: () => fail('OFFLINE'),
+  });
+  await tap('Choose a photo');
+  await page().findByAltText('The photo you chose');
+  await tap('Save');
+  // Without the picture, not everything is saved, so the screen stays.
+  expect(await page().findByRole('alert')).toHaveTextContent('You are offline');
+  expect(page().getByAltText('The photo you chose')).toBeInTheDocument();
+  app.replace({ profile_set_avatar: () => ({ ...profile, avatarVersion: 'v2' }) });
+  await tap('Save');
+  await title('Profile');
+  expect(app.asked('profile_set_avatar')).toEqual([{ draftId: 'd1' }, { draftId: 'd1' }]);
+  expect(page().getByAltText('Profile picture')).toHaveAttribute(
+    'src',
+    'http://media.localhost/avatar/an/v2',
+  );
+});
+
+test('only changed details are sent, and after a lost answer also those that were changed back', async () => {
+  const app = await editProfile({ profile_update: () => fail('OFFLINE') });
+  await type('About you (optional)', 'I like hills');
+  await tap('Save');
+  await page().findByRole('alert');
+  await type('About you (optional)', '');
+  app.replace({ profile_update: () => profile });
+  await tap('Save');
+  await title('Profile');
+  const rest = { displayName: null, preferredActivities: null, searchable: null, defaultVisibility: null };
+  expect(app.asked('profile_update')).toEqual([
+    { ...rest, bio: 'I like hills' },
+    { ...rest, bio: '' },
+  ]);
+});
+
+test('a picture whose saving is not confirmed can be removed', async () => {
+  const app = await editProfile({ profile_set_avatar: () => fail('OFFLINE') });
+  expect(page().queryByRole('button', { name: 'Remove picture' })).toBeNull();
+  app.replace({ profile_me: () => own({}, 1) });
+  await tap('Choose a photo');
+  await tap('Save picture');
+  await page().findByRole('alert');
+  await tap('Cancel');
+  expect(await button('Remove picture')).toBeInTheDocument();
+  expect(page().queryByRole('alert')).toBeNull();
+  expect(page().getByText(/not known whether your last change was saved/)).toBeInTheDocument();
+});
+
+test('a profile picture is tried again, with the first letter in its place', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  try {
+    render(Avatar, { user: { ...an, avatarVersion: 'v1' }, alt: 'Face' });
+    expect(screen.queryByText('A')).toBeNull();
+    const first = screen.getByAltText('Face');
+    await fireEvent.error(first);
+    expect(screen.getByText('A')).toBeInTheDocument();
+    expect(first).toHaveClass('opacity-0');
+    await vi.advanceTimersByTimeAsync(1000);
+    const second = screen.getByAltText('Face');
+    expect(second).not.toBe(first);
+    await fireEvent.load(second);
+    expect(screen.queryByText('A')).toBeNull();
+    expect(second).not.toHaveClass('opacity-0');
+  } finally {
+    vi.useRealTimers();
+  }
 });

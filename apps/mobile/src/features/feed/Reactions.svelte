@@ -10,7 +10,8 @@
   const kinds: ReactionKind[] = ['CHEER', 'STRONG', 'FIRE', 'HEART'];
   /** The last choice while requests are running. */
   let wanted = $state<ReactionKind | null>();
-  const chosen = $derived(wanted === undefined ? post.myReaction : wanted);
+  const saved = $derived(posts.isUnsure(post.id) ? undefined : post.myReaction);
+  const chosen = $derived(wanted === undefined ? saved : wanted);
   const count = (kind: ReactionKind) => post.reactions.find((item) => item.kind === kind)?.count ?? 0;
 
   /** One request at a time. Quick taps end with the last choice. */
@@ -21,7 +22,7 @@
       let sent: ReactionKind | null | undefined;
       while (wanted !== undefined && sent !== wanted) {
         sent = wanted;
-        await posts.change(call('reaction_set', { postId: post.id, kind: sent }));
+        await posts.change(post.id, call('reaction_set', { postId: post.id, kind: sent }));
       }
     });
     wanted = undefined;

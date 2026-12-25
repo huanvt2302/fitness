@@ -345,3 +345,77 @@ test('a new change removes the message about the one before', async () => {
   await button('Unblock');
   expect(screen.queryByText('You and Binh Example are now friends.')).toBeNull();
 });
+
+test('a close friend whose answer was lost is not shown as before while nobody knows', async () => {
+  const app = await openPerson(person('FRIEND'), { friends_set_close: () => fail('OFFLINE') });
+  await page().findByRole('switch', { name: 'Close friend' });
+  app.replace({ profile_get: () => fail('OFFLINE') });
+  await fireEvent.click(page().getByRole('switch'));
+  expect(await page().findByText('It is not known whether your last change was saved.')).toBeInTheDocument();
+  expect(page().queryByRole('switch')).toBeNull();
+  expect(page().queryByRole('button', { name: 'Remove friend' })).toBeNull();
+  expect(page().getByRole('button', { name: 'Block' })).toBeInTheDocument();
+  app.replace({ profile_get: () => details(person('FRIEND', true)) });
+  await tap('Try again');
+  await waitFor(() => expect(page().getByRole('switch')).toHaveAttribute('aria-checked', 'true'));
+  expect(page().getByRole('button', { name: 'Remove friend' })).toBeInTheDocument();
+});
+
+test('a person who was read before a block does not come back as a friend', async () => {
+  const app = await openPerson(person('FRIEND'), { friends_set_close: () => fail('OFFLINE') });
+  await page().findByRole('switch', { name: 'Close friend' });
+  app.replace({ profile_get: () => fail('OFFLINE') });
+  await fireEvent.click(page().getByRole('switch'));
+  await button('Try again');
+  const old = later<UserProfile>();
+  app.replace({
+    profile_get: () => old.answer,
+    friends_set_blocked: () => ({ kind: 'BLOCKED', isCloseFriend: false }),
+  });
+  await tap('Try again');
+  await tap('Block');
+  await answer('Block');
+  expect(await page().findByText('Blocked by you')).toBeInTheDocument();
+  old.arrive(details(person('FRIEND')));
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(page().getByText('Blocked by you')).toBeInTheDocument();
+});
+
+test('a list that could not be read again after a change says that it may be old', async () => {
+  const app = await open('SIGNED_IN', {
+    friends_list: only('CLOSE_FRIENDS', person('FRIEND', true)),
+    friends_set_close: () => fail('OFFLINE'),
+  });
+  await tab('Friends');
+  await tap('Close friends');
+  await button('Take off the list');
+  app.replace({ friends_list: () => fail('OFFLINE') });
+  await tap('Take off the list');
+  expect(await page().findByText(/may be out of date/)).toBeInTheDocument();
+});
+
+test('an older search that arrives late does not replace a newer one', async () => {
+  const old = later<Person[]>();
+  const app = await open('SIGNED_IN', {
+    friends_search: () => [person('NONE')],
+    profile_get: () => details(person('NONE')),
+    friends_request: () => ({ kind: 'REQUEST_SENT', isCloseFriend: false }),
+  });
+  await tab('Friends');
+  await tap('Find people');
+  await type('Username', 'binh');
+  await tap('Search');
+  await tap(row);
+  app.replace({ friends_search: () => old.answer });
+  await tap('Ask to be friends');
+  await waitFor(() => expect(app.asked('friends_search')).toHaveLength(2));
+  goBack();
+  await title('Find people');
+  app.replace({ friends_search: () => [] });
+  await type('Username', 'other');
+  await tap('Search');
+  await page().findByText(/Nobody found/);
+  old.arrive([person('REQUEST_SENT')]);
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(page().getByText(/Nobody found/)).toBeInTheDocument();
+});

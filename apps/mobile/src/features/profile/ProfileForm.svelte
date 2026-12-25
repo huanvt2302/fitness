@@ -1,11 +1,13 @@
 <script lang="ts">
   import { untrack } from 'svelte';
 
-  import { Action } from '../../lib/action.svelte';
+  import type { Action } from '../../lib/action.svelte';
   import Button from '../../lib/components/Button.svelte';
   import Field from '../../lib/components/Field.svelte';
   import Form from '../../lib/components/Form.svelte';
   import Section from '../../lib/components/Section.svelte';
+  import { Changes } from '../../lib/changes';
+  import type { Draft } from '../../lib/draft.svelte';
   import { fieldText } from '../../lib/errors';
   import { t } from '../../lib/i18n';
   import type { ActivityType, MyProfile } from '../../lib/ipc';
@@ -13,21 +15,30 @@
   import { notice } from '../../lib/notice.svelte';
   import { posts } from '../../lib/posts.svelte';
   import { router } from '../../lib/router.svelte';
+  import { savePicture } from './picture';
 
-  let { profile }: { profile: MyProfile } = $props();
+  /** `busy`: the chosen picture is being saved. */
+  type Props = { profile: MyProfile; draft: Draft; action: Action; busy: boolean };
+  let { profile, draft, action, busy }: Props = $props();
 
   const types: ActivityType[] = ['GYM', 'RUNNING', 'WALKING', 'CYCLING', 'SWIMMING', 'OTHER'];
-  const action = new Action();
   // The typed text stays when the profile changes, for example after a new picture.
   const start = untrack(() => profile);
   let displayName = $state(start.displayName);
   let bio = $state(start.bio ?? '');
   let preferredActivities = $state(start.preferredActivities);
+  const changes = new Changes({
+    displayName: start.displayName,
+    bio: start.bio ?? '',
+    preferredActivities: start.preferredActivities,
+  });
 
   const save = () =>
     action.run(async () => {
       const screen = router.screen;
-      await me.update({ displayName, bio, preferredActivities });
+      await me.update(changes.of({ displayName, bio, preferredActivities }));
+      // It was chosen on the same screen, so it is saved too.
+      if (draft.picture) await savePicture(draft);
       // Open lists of one's own posts still show the old name.
       posts.changed();
       await router.close(screen);
@@ -65,6 +76,6 @@
         </label>
       {/each}
     </fieldset>
-    <Button kind="primary" type="submit" busy={action.busy}>{t('app.save')}</Button>
+    <Button kind="primary" type="submit" busy={action.busy || busy}>{t('app.save')}</Button>
   </Form>
 </Section>

@@ -15,6 +15,7 @@ use fitness_api::{App, auth::Verifier, config::StorageConfig, jobs::Worker, rout
 use image::{ExtendedColorType, ImageEncoder, codecs::jpeg::JpegEncoder};
 use serde_json::{Value, json};
 use sqlx::PgPool;
+use tower::ServiceExt;
 use uuid::Uuid;
 
 /// A synthetic picture. The EXIF part says "rotate a quarter turn" and holds invented GPS data.
@@ -315,6 +316,7 @@ async fn without_sign_in_and_storage_nothing_private_is_reachable(db: PgPool) {
         store: None,
         verifier: Arc::new(Verifier::refuse_all()),
         limits: Arc::default(),
+        turns: Arc::default(),
     });
     assert_eq!(send(&closed, "GET", "/health", None, None).await.0, StatusCode::OK);
     assert_eq!(send(&closed, "GET", &path, Some(&token(author)), None).await.0, StatusCode::UNAUTHORIZED);
@@ -479,49 +481,116 @@ async fn people_being_deleted_and_too_many_uploads_are_refused(db: PgPool) {
     assert_eq!(ask_upload(&app, leaving, Uuid::new_v4(), 10).await.0, StatusCode::UNAUTHORIZED);
 }
 
-/// A lossless WebP of one colour. Such a file has about 30 bytes, whatever the size of the picture.
-fn one_colour(width: u32, height: u32) -> Vec<u8> {
-    let mut bits = Vec::new();
-    let mut add = |value: u32, count: u32| bits.extend((0..count).map(|n| value >> n & 1));
-    add(width - 1, 14);
-    add(height - 1, 14);
-    add(0, 4); // no transparency, version 0
-    add(0, 3); // no transform, no colour cache, no groups
-    for colour in [90, 160, 30, 255] {
-        // A code with a single symbol of eight bits, so that a pixel takes no space.
-        add(0b101, 3);
-        add(colour, 8);
+fn segment(marker: u8, body: &[u8]) -> Vec<u8> {
+    [&[0xff, marker], &(body.len() as u16 + 2).to_be_bytes()[..], body].concat()
+}
+
+/// The size of the picture and its three colours, in full resolution.
+fn frame(marker: u8, width: u16, height: u16) -> Vec<u8> {
+    let [h, w] = [height.to_be_bytes(), width.to_be_bytes()];
+    segment(marker, &[8, h[0], h[1], w[0], w[1], 3, 1, 0x11, 0, 2, 0x11, 0, 3, 0x11, 0])
+}
+
+/// A grey progressive JPEG whose brightness is made more exact in `more` further scans.
+fn layered(width: u16, height: u16, more: usize) -> Vec<u8> {
+    let codes = [&[0x00, 1][..], &[0; 15], &[0]].concat();
+    let scan = |step| segment(0xda, &[3, 1, 0, 2, 0, 3, 0, 0, 0, step]);
+    // One bit for each block of 8 by 8 pixels in each colour.
+    let bits = vec![0; usize::from(width).div_ceil(8) * usize::from(height).div_ceil(8) * 3 / 8 + 1];
+    let mut file = vec![0xff, 0xd8];
+    file.extend(segment(0xdb, &[&[0][..], &[1; 64]].concat()));
+    file.extend([frame(0xc2, width, height), segment(0xc4, &codes), scan(0x01), bits.clone()].concat());
+    for _ in 0..more {
+        file.extend([scan(0x10), bits.clone()].concat());
     }
-    add(0b0001, 4); // the same for distances, with a symbol of one bit
-    let mut data = vec![0x2f];
-    data.extend(bits.chunks(8).map(|byte| byte.iter().rev().fold(0u8, |all, bit| all << 1 | *bit as u8)));
-    let size = data.len() as u32;
-    data.resize(data.len().next_multiple_of(2), 0);
-    let mut file = b"RIFF".to_vec();
-    file.extend((data.len() as u32 + 12).to_le_bytes());
-    file.extend(b"WEBPVP8L");
-    file.extend(size.to_le_bytes());
-    file.extend(data);
+    file.extend([0xff, 0xd9]);
     file
 }
 
+/// The place of the only part of a picture that starts with this marker.
+fn place(file: &[u8], marker: u8) -> usize {
+    file.windows(2).position(|pair| pair == [0xff, marker]).unwrap()
+}
+
+async fn is_refused(app: &Router, who: Uuid, name: &str, file: Vec<u8>) {
+    let (_, status, problem) = upload(app, who, file).await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{name}: {problem}");
+    assert_eq!(problem["fields"], json!([{ "field": "file", "reason": "notAnImage" }]), "{name}");
+}
+
+/// A small file can claim any size, and it can claim several.
 #[sqlx::test(migrations = "./migrations")]
-async fn a_small_file_with_a_huge_picture_is_refused(db: PgPool) {
+async fn a_file_that_lies_about_its_size_is_refused(db: PgPool) {
     let app = app(&db);
     let author = person(&db, "author").await;
-    let (_, status, info) = upload(&app, author, one_colour(64, 32)).await;
-    assert_eq!((status, &info["width"], &info["height"]), (StatusCode::OK, &json!(64), &json!(32)));
-    // One pixel row more than 6 megapixels, and the largest sides that were ever allowed.
-    for (width, height) in [(3000, 2001), (9990, 9990)] {
-        let file = one_colour(width, height);
-        assert!(file.len() < 50);
-        let (_, status, problem) = upload(&app, author, file).await;
-        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{width} x {height}: {problem}");
-        assert_eq!(problem["fields"], json!([{ "field": "file", "reason": "notAnImage" }]));
-    }
     // Just within the limit. It is made smaller.
-    let (_, status, info) = upload(&app, author, one_colour(3000, 2000)).await;
+    let (_, status, info) = upload(&app, author, layered(3000, 2000, 1)).await;
     assert_eq!((status, &info["width"], &info["height"]), (StatusCode::OK, &json!(2048), &json!(1365)));
+
+    let good = picture(64, 32);
+    let size = place(&good, 0xc0) + 5;
+    // One pixel row more than 6 megapixels, a side of more than 10,000, and the largest that a file can name.
+    for (width, height) in [(3000u16, 2001u16), (10_001, 100), (65_535, 65_535)] {
+        let mut file = good.clone();
+        file[size..size + 4].copy_from_slice(&[height.to_be_bytes(), width.to_be_bytes()].concat());
+        is_refused(&app, author, &format!("{width} x {height}"), file).await;
+    }
+    // The height comes after the picture instead.
+    let mut late = good.clone();
+    late[size..size + 2].fill(0);
+    let end = late.len() - 2;
+    late.splice(end..end, segment(0xdc, &9000u16.to_be_bytes()));
+    is_refused(&app, author, "height at the end", late).await;
+    // A second size, before and after the picture data.
+    for (name, marker) in [("before", 0xda), ("after", 0xd9)] {
+        for kind in [0xc0, 0xc2] {
+            let mut file = good.clone();
+            let at = if marker == 0xd9 { file.len() - 2 } else { place(&file, marker) };
+            file.splice(at..at, frame(kind, 9990, 9990));
+            is_refused(&app, author, &format!("second size {name}, {kind:x}"), file).await;
+        }
+    }
+    // The size of a preview inside the metadata does not count.
+    // The picture itself is turned a quarter.
+    let mut preview = good.clone();
+    preview.splice(2..2, segment(0xe1, &[&b"Exif\0\0"[..], &frame(0xc0, 9990, 9990)].concat()));
+    let (_, status, info) = upload(&app, author, preview).await;
+    assert_eq!((status, &info["width"], &info["height"]), (StatusCode::OK, &json!(32), &json!(64)));
+}
+
+/// The decoder goes through the whole picture for each scan. It must stop at some number of them.
+#[sqlx::test(migrations = "./migrations")]
+async fn a_file_with_very_many_scans_is_refused(db: PgPool) {
+    let app = app(&db);
+    let author = person(&db, "author").await;
+    assert_eq!(upload(&app, author, layered(320, 160, 20)).await.1, StatusCode::OK);
+    is_refused(&app, author, "many scans", layered(320, 160, 150)).await;
+}
+
+/// The phone always sends JPEG. A decoder that is not needed is one more way in.
+#[sqlx::test(migrations = "./migrations")]
+async fn only_jpeg_is_accepted(db: PgPool) {
+    let app = app(&db);
+    let author = person(&db, "author").await;
+    let body = json!({ "id": Uuid::new_v4(), "contentType": "image/webp", "byteSize": 10 });
+    let (status, problem) =
+        send(&app, "POST", "/api/v1/media/uploads", Some(&token(author)), Some(body)).await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(problem["fields"], json!([{ "field": "contentType", "reason": "unsupported" }]));
+    // A valid lossless WebP of 64 by 32 pixels in one colour, sent as a JPEG.
+    let webp = b"RIFF\x24\0\0\0WEBPVP8L\x17\0\0\0\x2f\x3f\xc0\x07\0\x07\x50\xd0\x6a\xd5\xa3\xff\x01\x20\x21\xfc\x3f\xaf\x46\xf4\x3f\xf5\x01\0";
+    is_refused(&app, author, "webp", webp.to_vec()).await;
+}
+
+/// Pictures that are processed at the same time, and those that may wait for that (C6).
+const TURNS: usize = 3;
+const WAITING: usize = 30;
+
+async fn start_completing(app: &Router, who: Uuid) -> tokio::task::JoinHandle<StatusCode> {
+    let id = Uuid::new_v4();
+    assert_eq!(ask_upload(app, who, id, 100).await.0, StatusCode::CREATED);
+    let app = app.clone();
+    tokio::spawn(async move { call(&app, who, "POST", &format!("/media/{id}/complete")).await })
 }
 
 /// Ten uploads and slow storage must not take the database connections of everyone else (C6).
@@ -532,24 +601,81 @@ async fn many_pictures_at_once_do_not_stop_the_others(db: PgPool) {
     let (author, reader) = (person(&db, "author").await, person(&db, "reader").await);
     let mut requests = Vec::new();
     for _ in 0..10 {
-        let id = Uuid::new_v4();
-        assert_eq!(ask_upload(&app, author, id, 100).await.0, StatusCode::CREATED);
-        let app = app.clone();
-        requests.push(tokio::spawn(async move {
-            call(&app, author, "POST", &format!("/media/{id}/complete")).await
-        }));
+        requests.push(start_completing(&app, author).await);
     }
-    while storage.downloads() < 3 {
+    while storage.downloads() < TURNS {
         tokio::time::sleep(Duration::from_millis(20)).await;
     }
     tokio::time::sleep(Duration::from_millis(300)).await;
-    assert_eq!(storage.downloads(), 3, "pictures are processed at the same time");
+    assert_eq!(storage.downloads(), TURNS, "pictures are processed at the same time");
     let feed = tokio::time::timeout(Duration::from_secs(5), call(&app, reader, "GET", "/feed")).await;
     assert_eq!(feed.expect("the feed answers meanwhile"), StatusCode::OK);
     storage.open();
     for request in requests {
         assert_eq!(request.await.unwrap(), StatusCode::OK);
     }
+}
+
+/// A finished picture that waits for slow storage still takes memory, so its turn has not ended.
+#[sqlx::test(migrations = "./migrations")]
+async fn a_picture_keeps_its_turn_until_it_is_stored(db: PgPool) {
+    let storage = FakeStorage::start(&db, picture(40, 20)).await;
+    storage.open();
+    storage.hold_uploads();
+    let app = app_with(&db, storage.store());
+    let author = person(&db, "author").await;
+    let mut requests = Vec::new();
+    for _ in 0..10 {
+        requests.push(start_completing(&app, author).await);
+    }
+    while storage.downloads() < TURNS {
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    assert_eq!(storage.downloads(), TURNS);
+    storage.open_uploads();
+    for request in requests {
+        assert_eq!(request.await.unwrap(), StatusCode::OK);
+    }
+}
+
+/// Above a certain number of waiting pictures the phone is told to come back. It treats this as temporary.
+#[sqlx::test(migrations = "./migrations")]
+async fn too_many_waiting_pictures_are_sent_away(db: PgPool) {
+    let storage = FakeStorage::start(&db, picture(40, 20)).await;
+    let app = app_with(&db, storage.store());
+    let author = person(&db, "author").await;
+    let mut requests = Vec::new();
+    for _ in 0..TURNS {
+        requests.push(start_completing(&app, author).await);
+    }
+    while storage.downloads() < TURNS {
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    for _ in 0..WAITING {
+        requests.push(start_completing(&app, author).await);
+    }
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    let id = Uuid::new_v4();
+    ask_upload(&app, author, id, 100).await;
+    let path = format!("/api/v1/media/{id}/complete");
+    let request = axum::http::Request::post(&path)
+        .header("authorization", format!("Bearer {}", token(author)))
+        .body(axum::body::Body::empty())
+        .unwrap();
+    let answer = tokio::time::timeout(Duration::from_secs(5), app.clone().oneshot(request));
+    let answer = answer.await.expect("it is answered at once").unwrap();
+    assert_eq!(answer.status(), StatusCode::SERVICE_UNAVAILABLE);
+    assert_eq!(answer.headers()["retry-after"], "5");
+    let body = axum::body::to_bytes(answer.into_body(), 1 << 20).await.unwrap();
+    let problem: Value = serde_json::from_slice(&body).unwrap();
+    // The phone gives up for good after CAPABILITY_UNAVAILABLE.
+    assert_eq!(problem["code"], "RATE_LIMITED");
+    storage.open();
+    for request in requests {
+        assert_eq!(request.await.unwrap(), StatusCode::OK);
+    }
+    assert_eq!(send(&app, "POST", &path, Some(&token(author)), None).await.0, StatusCode::OK);
 }
 
 /// Another request finishes or deletes the upload while this one reads the original or stores its picture.

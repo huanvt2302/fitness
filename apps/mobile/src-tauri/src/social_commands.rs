@@ -8,9 +8,12 @@ use fitness_contracts::{
     UpdatePostRequest, UpdateProfileRequest, UserPageRequest, UserProfile, UserRequest, UserToggleRequest,
 };
 use fitness_mobile_core::MobileCore;
-use tauri::State;
+use tauri::{AppHandle, State};
 
-use crate::commands::{Reply, failed};
+use crate::{
+    android,
+    commands::{Reply, failed},
+};
 
 /// `command => method of the core`.
 macro_rules! forward {
@@ -72,6 +75,12 @@ pub async fn settings_get(core: State<'_, MobileCore>) -> Reply<Settings> {
 }
 
 #[tauri::command]
-pub async fn settings_update(core: State<'_, MobileCore>, request: Settings) -> Reply<Settings> {
-    core.update_settings(request).map_err(failed)
+pub async fn settings_update(
+    app: AppHandle,
+    core: State<'_, MobileCore>,
+    request: Settings,
+) -> Reply<Settings> {
+    let settings = core.update_settings(request).map_err(failed)?;
+    android::show_theme(&app, settings.theme).await;
+    Ok(settings)
 }

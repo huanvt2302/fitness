@@ -22,6 +22,8 @@ const en = {
     'People can find you by your username. Friends and friend codes work either way.',
   'settings.audience': 'New posts start with',
   'settings.audience.hint': 'You can choose again for each post. Posts you already shared do not change.',
+  'settings.unsure':
+    'Your current privacy choices are not known, because the server did not confirm them. You can choose again who sees new posts, or read the choices again.',
   'settings.limits': 'What removing access can do',
   'settings.limits.does':
     'When you remove or block someone, choose a smaller audience or delete a post, they lose access from the next time they look.',
@@ -91,6 +93,8 @@ const vi: Record<keyof typeof en, string> = {
     'Mọi người tìm được bạn bằng tên người dùng. Bạn bè và mã kết bạn vẫn dùng được dù bật hay tắt.',
   'settings.audience': 'Bài mới bắt đầu với',
   'settings.audience.hint': 'Bạn có thể chọn lại cho từng bài. Các bài đã đăng không thay đổi.',
+  'settings.unsure':
+    'Chưa biết các lựa chọn riêng tư hiện tại của bạn, vì máy chủ chưa xác nhận. Bạn có thể chọn lại ai xem được bài mới, hoặc đọc lại các lựa chọn.',
   'settings.limits': 'Việc thu hồi quyền xem làm được gì',
   'settings.limits.does':
     'Khi bạn hủy kết bạn, chặn ai đó, chọn ít người xem hơn hoặc xóa bài, họ không xem được nữa kể từ lần xem tiếp theo.',

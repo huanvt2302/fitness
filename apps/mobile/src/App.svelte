@@ -12,7 +12,7 @@
 
   const starting = new Action();
   const load = () =>
-    starting.run(async () => {
+    starting.read(async () => {
       // First, so that no change is missed between the two.
       await watchApp(changed);
       await session.load();

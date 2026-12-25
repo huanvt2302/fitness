@@ -4,6 +4,7 @@
   import ErrorBox from '../../lib/components/ErrorBox.svelte';
   import Icon from '../../lib/components/Icon.svelte';
   import Section from '../../lib/components/Section.svelte';
+  import SmallPicture from '../../lib/components/SmallPicture.svelte';
   import { t, translateKey } from '../../lib/i18n';
   import { call } from '../../lib/ipc';
   import { draftPicture } from '../../lib/pictures';
@@ -33,13 +34,7 @@
         <li class="flex flex-col gap-3 rounded-2xl border border-control bg-surface p-3">
           <div class="flex gap-3">
             <!-- The draft ID is the post ID (R27). -->
-            <img
-              src={draftPicture(post.postId)}
-              alt={t('pending.picture')}
-              width="72"
-              height="72"
-              class="size-18 shrink-0 rounded-xl bg-accent-soft object-cover"
-            />
+            <SmallPicture src={draftPicture(post.postId)} size={72} alt={t('pending.picture')} />
             <div class="min-w-0">
               <p
                 role="status"

@@ -17,16 +17,16 @@
 
   const loading = new Action();
   const leaving = new Action();
-  const load = () => loading.run(() => me.load());
+  const load = () => loading.read(() => me.load());
 
   onMount(() => void load());
 </script>
 
 <Screen title={t('settings.title')}>
   <Section title={t('settings.privacy')}>
-    <ErrorBox error={loading.error} retry={load} busy={loading.busy} />
+    <ErrorBox error={loading.error} retry={me.profile ? undefined : load} busy={loading.busy} />
     {#if me.profile}
-      <PrivacyChoices profile={me.profile} />
+      <PrivacyChoices profile={me.profile} {load} loading={loading.busy} />
     {:else if loading.busy}
       <Loading />
     {/if}

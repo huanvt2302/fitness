@@ -42,7 +42,7 @@
     return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
   }
 
-  onMount(() => void action.run(() => watchRun((value) => (run = value))));
+  onMount(() => void action.read(() => watchRun((value) => (run = value))));
 </script>
 
 <Section title={t('run.title')}>

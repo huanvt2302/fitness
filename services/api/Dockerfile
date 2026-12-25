@@ -6,4 +6,7 @@ RUN cargo build --release --locked -p fitness-api
 
 FROM gcr.io/distroless/cc-debian12:nonroot
 COPY --from=build /src/target/release/fitness-api /fitness-api
+# Pictures need buffers of many megabytes. Without a fixed limit, glibc soon keeps such buffers for each thread
+# instead of giving them back, and a burst of uploads takes more than the 512 MB of the server.
+ENV MALLOC_MMAP_THRESHOLD_=1048576
 ENTRYPOINT ["/fitness-api"]

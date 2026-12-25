@@ -842,6 +842,7 @@ async fn removed_comments_stay_removed_after_a_restore(db: PgPool) {
         store: None,
         verifier: Arc::new(Verifier::refuse_all()),
         limits: Arc::default(),
+        turns: Arc::default(),
     };
     reports::run(&operator, &["resolve".into(), report.to_string(), "remove".into()]).await.unwrap();
     let path = log_file();

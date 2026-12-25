@@ -129,6 +129,12 @@ impl<R: Runtime> AndroidPlatform<R> {
         Err(PlatformError::Unavailable)
     }
 
+    /// Fits the signs of the status bar to the theme of the app, now and for every later screen of this process.
+    /// `None` follows the phone.
+    pub async fn theme_show(&self, dark: Option<bool>) -> Result<(), PlatformError> {
+        self.call("themeShow", serde_json::json!({ "dark": dark })).await
+    }
+
     pub async fn health_state(&self) -> Result<HealthState, PlatformError> {
         self.call("healthState", Nothing {}).await
     }

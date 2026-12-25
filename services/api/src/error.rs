@@ -25,6 +25,8 @@ pub enum ApiError {
     ConflictIn(&'static str, &'static str),
     #[error("too many requests")]
     RateLimited { retry_after_seconds: u64 },
+    #[error("too many pictures are waiting")]
+    Busy,
     #[error("too large")]
     TooLarge,
     #[error("malformed request")]
@@ -59,6 +61,8 @@ impl IntoResponse for ApiError {
             Self::Forbidden => (StatusCode::FORBIDDEN, ErrorCode::NotFound),
             Self::SignInAgain => (StatusCode::FORBIDDEN, ErrorCode::Unauthenticated),
             Self::RateLimited { .. } => (StatusCode::TOO_MANY_REQUESTS, ErrorCode::RateLimited),
+            // Not CAPABILITY_UNAVAILABLE, after which the phone gives up for good.
+            Self::Busy => (StatusCode::SERVICE_UNAVAILABLE, ErrorCode::RateLimited),
             Self::ConflictIn(..) => (StatusCode::CONFLICT, ErrorCode::Conflict),
             Self::Conflict => (StatusCode::CONFLICT, ErrorCode::Conflict),
             Self::TooLarge => (StatusCode::PAYLOAD_TOO_LARGE, ErrorCode::Validation),
@@ -80,8 +84,13 @@ impl IntoResponse for ApiError {
         let problem = Problem { title, status: status.as_u16(), code, fields };
         let mut response =
             (status, [(header::CONTENT_TYPE, "application/problem+json")], Json(problem)).into_response();
-        if let Self::RateLimited { retry_after_seconds } = self {
-            response.headers_mut().insert(header::RETRY_AFTER, retry_after_seconds.into());
+        let wait = match self {
+            Self::RateLimited { retry_after_seconds } => Some(retry_after_seconds),
+            Self::Busy => Some(5),
+            _ => None,
+        };
+        if let Some(seconds) = wait {
+            response.headers_mut().insert(header::RETRY_AFTER, seconds.into());
         }
         response
     }

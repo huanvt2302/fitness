@@ -29,11 +29,18 @@
 
   onMount(async () => {
     await me.load().catch(() => undefined);
-    visibility = me.profile?.defaultVisibility ?? 'ONLY_ME';
+    // A default that the server did not confirm can be wider than the real one.
+    visibility = (me.unsure ? undefined : me.profile?.defaultVisibility) ?? 'ONLY_ME';
   });
+
+  function choose(from: 'media_pick' | 'media_capture') {
+    action.error = undefined;
+    void draft.choose(from);
+  }
 
   const publish = () =>
     action.run(async () => {
+      draft.action.error = undefined;
       if (!draft.picture || !visibility) return;
       const { draftId } = draft.picture;
       const screen = router.screen;
@@ -55,10 +62,10 @@
     {/key}
   {/if}
   <div class="flex flex-wrap gap-3 *:flex-1 *:basis-40">
-    <Button icon="photo" busy={draft.action.busy} onclick={() => draft.choose('media_pick')}>
+    <Button icon="photo" busy={draft.action.busy} onclick={() => choose('media_pick')}>
       {t(draft.picture ? 'compose.replace' : 'compose.pick')}
     </Button>
-    <Button icon="camera" busy={draft.action.busy} onclick={() => draft.choose('media_capture')}>
+    <Button icon="camera" busy={draft.action.busy} onclick={() => choose('media_capture')}>
       {t('compose.capture')}
     </Button>
     {#if draft.picture}

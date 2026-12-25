@@ -29,7 +29,7 @@ A person may see a post only if all of these hold:
 - The audience of a post is sent only to its author. Otherwise a friend would learn that they are on a close-friends list.
 - Media is requested by post and media ID. No endpoint accepts a storage key.
 - The server checks access, then returns a storage link valid for 60 seconds. The Rust core downloads the image and serves it to the UI at `http://media.localhost/`, which exists only inside the app. The link never reaches JavaScript.
-- The phone asks the API again for each view. A saved copy is used only after permission is confirmed, or while offline, and is deleted when the API answers 404.
+- The phone asks the API again for each view. A saved copy is used only after permission is confirmed, or while offline, and is deleted when the API answers 404. Offline use of other people's copies ends 7 days after the last confirmation.
 - Relationships are read at request time and are not cached.
 - Only the author can edit or delete a post. A comment can always be deleted by its writer, and by the post's author on a post they can see.
 - Comments and reactions are left out, and not counted, when their writer is in a block with the viewer or with the post's author, or is being deleted.
@@ -39,7 +39,7 @@ A person may see a post only if all of these hold:
 
 ### Limits of revoking access
 
-Removing a friend, blocking, narrowing visibility or deleting a post stops later requests. It cannot recall a screenshot, a copy someone saved, or a link issued in the previous 60 seconds. The app deletes its own saved copy when the API refuses the next view, and all copies at sign-out. The privacy settings screen states this plainly.
+Removing a friend, blocking, narrowing visibility or deleting a post stops later requests. It cannot recall a screenshot, a copy someone saved, or a link issued in the previous 60 seconds. The app deletes its own saved copy when the API refuses the next view, and all copies at sign-out. Without a connection it cannot learn that access has ended, so copies of other people's posts and pictures are deleted 7 days after the server last confirmed access (C16 of the [shared design](../specs/phase-1-design.md#changes-made-while-building)). Setting the clock back does not extend this. While the app does not run, expired copies stay in its private folder, and they are deleted before anything is shown. The privacy settings screen states this plainly.
 
 ### Test matrix
 
@@ -52,6 +52,7 @@ Every endpoint is tested as nine viewers: author, close friend, friend, pending 
 - In production the service accepts Google only. Email sign-up is off, and no other issuer is allowed. The stand-in for local tests is compiled only into debug builds.
 - The API checks signature, issuer, audience and expiry on every request using the published public keys, then that the person has a profile and is not being deleted.
 - The refresh token is encrypted with a non-exportable Android Keystore key. The access token stays in Rust memory. No token reaches the interface.
+- A Keystore failure does not end the session, because it can pass. The stored token is given up only when its key failed in three separate loads, each at least 30 seconds after the one before or after a restart of the phone, while a new key worked every time and no load succeeded in between. A stored token that was changed or damaged fails its authentication check and is given up at once. The person then signs in again.
 - A session ends by itself only when the service says that it is over, with one of the codes in R2 of the design. The phone then deletes tokens, social cache and saved pictures at once. A lost connection or a server failure never ends it.
 - Signing out revokes the session when there is a connection, and always deletes tokens, unsent posts, drafts, saved pictures and social cache, cancels alarms and closes the account's database. The push token follows with F07.
 - Deleting content or the account needs a Google sign-in from the last 5 minutes, shown by the `amr` entry `oauth` in the token. Renewing a session does not count. The phone also checks that the new sign-in belongs to the open account.
@@ -68,7 +69,7 @@ Every endpoint is tested as nine viewers: author, close friend, friend, pending 
 ## Server
 
 - The API's database role cannot change the schema. Migrations use a separate role.
-- Uploads: 10 MB limit, 6 megapixel limit, type determined from file content, decoded and re-encoded on the server. This removes EXIF and rejects malformed files even from a modified app. The phone also removes EXIF before uploading.
+- Uploads: only JPEG, 10 MB limit, 6 megapixel limit, type determined from file content, a limited number at a time (C6), decoded and re-encoded on the server. This removes EXIF and rejects malformed files even from a modified app. The phone also removes EXIF before uploading.
 - A stored picture always has a record or a delete job. The job is saved before the file is, so a stop in between leaves nothing behind.
 - Rate limits apply per person, and per address for requests without a valid token. They are held in process memory while there is one instance. Sign-in limits belong to the sign-in service. The address is taken from `CF-Connecting-IP` only when `TRUST_CF_CONNECTING_IP=true`, because anyone can send that header directly.
 - Secrets come from the environment. The token that may erase sign-in users is held only by the API and never logged. Logs contain method, route without its IDs, status and duration, and for jobs their kind and attempt. Technical errors are added without links and tokens. The sign-in service has its own log and audit table, which must be set as [PRODUCTION_SERVER.md](PRODUCTION_SERVER.md#sign-in-service) says.
@@ -80,7 +81,7 @@ Every endpoint is tested as nine viewers: author, close friend, friend, pending 
 |---|---|
 | Guessing IDs to reach another user's content | Authorization on every request, 404 responses, random IDs |
 | Sharing a media link | 60-second lifetime, issued per request |
-| Former friend keeps access | Relationship checked at request time |
+| Former friend keeps access | Relationship checked at request time. Saved copies end after 7 days without the server |
 | Another account on the same phone reads health data | Separate database per account, opened only for the signed-in user |
 | Lost phone | Android storage encryption and screen lock. Ending a session from another phone is not possible yet |
 | Script injection in the WebView | Strict CSP, text rendered as text, narrow commands |

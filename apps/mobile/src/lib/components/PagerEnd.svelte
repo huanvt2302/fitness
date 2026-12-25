@@ -20,6 +20,7 @@
   }
 </script>
 
+{#if pager.stale && pager.items.length}<p role="status" class="text-muted">{t('app.stale')}</p>{/if}
 <ErrorBox error={pager.error} retry={pager.retry} busy={pager.busy} />
 {#if !pager.loaded && pager.busy}
   <Loading />

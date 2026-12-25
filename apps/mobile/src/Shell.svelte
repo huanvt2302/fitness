@@ -18,6 +18,7 @@
   import AppearanceScreen from './features/settings/AppearanceScreen.svelte';
   import DeleteData from './features/settings/DeleteData.svelte';
   import Settings from './features/settings/Settings.svelte';
+  import ClockStrip from './lib/components/ClockStrip.svelte';
   import NoticeBar from './lib/components/NoticeBar.svelte';
   import QuestionDialog from './lib/components/QuestionDialog.svelte';
   import TabBar from './lib/components/TabBar.svelte';
@@ -68,6 +69,5 @@
     {#if tabs}<TabBar />{/if}
   </div>
 </div>
-<!-- Keeps the text behind the clock and battery of the phone readable while the page scrolls. -->
-<div class="fixed inset-x-0 top-0 z-20 bg-ground" style:height="env(safe-area-inset-top)"></div>
+<ClockStrip />
 {#if question}<QuestionDialog {question} />{/if}

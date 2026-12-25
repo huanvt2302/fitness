@@ -17,6 +17,11 @@ export class Pager<T> {
     private readonly key: (item: T) => string,
   ) {}
 
+  /** The first page could not be read again, so the items are from before. */
+  get stale(): boolean {
+    return this.loaded && this.error !== undefined && this.#failed === null;
+  }
+
   reload = () => this.#load(null);
 
   next = async () => {

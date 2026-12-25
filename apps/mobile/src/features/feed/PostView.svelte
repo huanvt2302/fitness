@@ -17,7 +17,7 @@
   const gone = $derived(action.error?.code === 'NOT_FOUND' || posts.isGone(id));
 
   async function load() {
-    await action.runLast(async () => void (await posts.load(id)));
+    await action.readLast(async () => void (await posts.load(id)));
     if (action.error?.code === 'NOT_FOUND') posts.remove(id);
   }
 

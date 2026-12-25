@@ -11,10 +11,12 @@
   type Props = {
     user: UserCard;
     relationship: Relationship;
+    /** `relationship` may be out of date, so only what is right in every case is offered. */
+    unsure: boolean;
     /** Without a relationship when the change failed, perhaps only on the way back. */
     changed: (relationship?: Relationship) => Promise<void>;
   };
-  let { user, relationship, changed }: Props = $props();
+  let { user, relationship, unsure, changed }: Props = $props();
 
   const action = new Action();
   const userId = $derived(user.id);
@@ -22,7 +24,9 @@
 
   async function apply(work: Promise<Relationship | undefined>) {
     const result = await work;
-    if (result || action.error) await changed(result);
+    if (!result && !action.error) return;
+    await changed(result);
+    await router.refocus();
   }
 
   const ask = () => apply(change(action, () => call('friends_request', { userId })));
@@ -43,7 +47,9 @@
 {#if kind !== 'MYSELF'}
   <div class="flex flex-col gap-3">
     <ErrorBox error={action.error} />
-    {#if kind === 'NONE'}
+    {#if unsure && kind !== 'FRIEND'}
+      <!-- Nothing until the server has answered. -->
+    {:else if kind === 'NONE'}
       <Button kind="primary" icon="friends" busy={action.busy} onclick={ask}>{t('person.add')}</Button>
     {:else if kind === 'REQUEST_SENT'}
       <Button busy={action.busy} onclick={cancel}>{t('person.cancel')}</Button>
@@ -59,16 +65,18 @@
       <Switch
         label={t('person.close')}
         hint={t('person.close.hint')}
-        on={relationship.isCloseFriend}
+        on={unsure ? undefined : relationship.isCloseFriend}
         busy={action.busy}
         onchange={setClose}
       />
-      <Button busy={action.busy} onclick={remove}>{t('person.remove')}</Button>
+      {#if !unsure}
+        <Button busy={action.busy} onclick={remove}>{t('person.remove')}</Button>
+      {/if}
     {:else}
       <Button busy={action.busy} onclick={() => apply(unblock(action, user))}>{t('person.unblock')}</Button>
     {/if}
     <div class="flex flex-wrap justify-center">
-      {#if kind !== 'BLOCKED'}
+      {#if kind !== 'BLOCKED' || unsure}
         <Button kind="quiet" busy={action.busy} onclick={block}>{t('person.block')}</Button>
       {/if}
       <Button kind="quiet" onclick={() => router.push({ name: 'report', kind: 'USER', id: userId })}>

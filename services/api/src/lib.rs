@@ -28,6 +28,7 @@ pub struct App {
     pub store: Option<store::Store>,
     pub verifier: Arc<auth::Verifier>,
     pub limits: Arc<limits::Limits>,
+    pub turns: Arc<media::Turns>,
 }
 
 pub fn router(app: App) -> Router {

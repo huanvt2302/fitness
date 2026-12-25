@@ -16,13 +16,17 @@
   let query = $state('');
   let found = $state.raw<Person[]>();
   let searched = '';
+  /** Only the answer to the newest search is shown. */
+  let turn = 0;
 
   /** Sent only on request: a search for every letter would use up the limit. */
   const search = () =>
     action.run(async () => {
       searched = query;
       found = undefined;
-      found = await call('friends_search', { query: searched });
+      const asked = ++turn;
+      const list = await call('friends_search', { query: searched });
+      if (asked === turn) found = list;
     });
 
   /** After a change on a person's screen, the same search shows the new relationship. */
@@ -30,10 +34,11 @@
   $effect(() => {
     if (people.version === version) return;
     version = people.version;
-    call('friends_search', { query: searched }).then(
-      (list) => (found = list),
-      () => (found = undefined),
-    );
+    const asked = ++turn;
+    const show = (list?: Person[]) => {
+      if (asked === turn) found = list;
+    };
+    call('friends_search', { query: searched }).then(show, () => show());
   });
 </script>
 

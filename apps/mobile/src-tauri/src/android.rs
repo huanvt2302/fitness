@@ -3,6 +3,7 @@
 use std::sync::Arc;
 
 use async_trait::async_trait;
+use fitness_contracts::Theme;
 use fitness_mobile_core::{
     Account, AccountObserver, Clock, IdentityError, IdentitySource, MobileCore, Platform, SecretVault,
     SystemClock, VaultError, reminders,
@@ -18,12 +19,29 @@ struct Android(AppHandle);
 pub fn start(app: &AppHandle, core: MobileCore) {
     let android = Arc::new(Android(app.clone()));
     tauri::async_runtime::spawn(async move {
+        show_theme(&android.0, core.settings().theme).await;
         // Android ended the app before the core could take these over. No picker can be open yet.
         if let Err(error) = android.0.android_platform().photos_clear().await {
             eprintln!("old pictures could not be deleted: {error}");
         }
         core.start(Platform { vault: android.clone(), identity: android.clone(), observer: android }).await;
     });
+}
+
+/// The interface colors itself. Only Rust can reach the clock and signal signs above it.
+pub async fn show_theme(app: &AppHandle, theme: Theme) {
+    if let Err(error) = app.android_platform().theme_show(is_dark(theme)).await {
+        eprintln!("the status bar could not follow the theme: {error}");
+    }
+}
+
+/// `None` follows the phone.
+fn is_dark(theme: Theme) -> Option<bool> {
+    match theme {
+        Theme::System => None,
+        Theme::Light => Some(false),
+        Theme::Dark => Some(true),
+    }
 }
 
 fn vault_failed(error: PlatformError) -> VaultError {

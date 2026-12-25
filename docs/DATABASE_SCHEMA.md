@@ -244,7 +244,7 @@ Notes:
 - `hidden_posts`, `friend_invites` and `jobs` are additions to the list in the specification. They support hiding content, invite codes and work after a commit. There is no table for repeated requests: the phone chooses the IDs of posts, comments and media, so the primary keys do this.
 - `avatar_version` is the ID of the media the picture was made from. It changes with every new picture.
 - A declined request keeps its row, so that it still looks sent to its sender. Requests are ordered and cleared by `created_at`, friends are ordered by `responded_at`, which an invite sets too.
-- `friend_invites` holds no code, only its hash. Using a code sets `used_by`, and the row stays until it expires, so that the same person can repeat it after a lost answer. Used codes do not count towards the limit of 10. Cancelling deletes unused rows only.
+- `friend_invites` holds no code, only its hash. Using a code sets `used_by` (added by migration `0003_repeat_invite.sql`), and the row stays until it expires, so that the same person can repeat it after a lost answer. Used codes do not count towards the limit of 10. Cancelling deletes unused rows only.
 - Comments and reactions are left out for people in a block with the viewer or with the post's author. One shared SQL condition does this for lists, counts and report targets.
 - Kinds of job: `DELETE_OBJECT` deletes one stored file, and with `onlyIfUnused` only when no row names it; `ERASE_POST` removes a deleted post's files, comments, reactions and caption; `ERASE_CONTENT` does so for all deleted posts of a person; `ERASE_ACCOUNT` erases a person; `ERASE_COMMENT` does nothing itself and exists only for the deletion log. When `DELETION_LOG` is set, the `ERASE_` kinds run only after the log has them. Without it they run and are not marked as logged. An upload is deleted once more 10 minutes after its picture was finished, removed or cleared, because the upload link may still have been valid. Rows past their retention time, listed below, are cleared by the same loop without a job of their own.
 - `post_audiences` is created with F18. FRIENDS and CLOSE_FRIENDS are evaluated from current relationships, so removing a friend takes effect at once. A stored copy of the audience would become outdated.
@@ -478,13 +478,31 @@ CREATE TABLE pending_uploads (
 CREATE TABLE social_cache (
   key TEXT PRIMARY KEY,
   value_json TEXT NOT NULL,
-  saved_at_ms INTEGER NOT NULL
+  saved_at_ms INTEGER NOT NULL,
+  -- Only for the feed: age_ms of copy_clock when the server sent the page. Without it the posts of others are deleted.
+  confirmed_age_ms INTEGER
+);
+
+-- One row that measures how old copies are, because a person can set the clock of the phone back.
+CREATE TABLE copy_clock (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  age_ms INTEGER NOT NULL,
+  -- The two clocks of the phone when the counter was read last.
+  wall_ms INTEGER NOT NULL,
+  mono_ms INTEGER NOT NULL
+);
+
+-- Pictures saved as files. A file without a row here is deleted.
+CREATE TABLE saved_pictures (
+  name TEXT PRIMARY KEY,
+  confirmed_age_ms INTEGER NOT NULL,
+  own INTEGER NOT NULL CHECK (own IN (0, 1))
 );
 ```
 
-`exercises`, `daily_health_totals`, `schedule_exceptions`, `scheduled_notifications` and `social_cache` are additions to the list in the specification.
+`exercises`, `daily_health_totals`, `schedule_exceptions`, `scheduled_notifications`, `social_cache`, `copy_clock` and `saved_pictures` are additions to the list in the specification.
 
-Every table here is owned by the signed-in user and stays until that user deletes it, with two exceptions. A row in `pending_uploads` goes with its picture file when the post is published, cancelled or refused for good, at sign-out, and before another account opens. `social_cache` goes at sign-out and when a session ends by itself. `route_points`, `imported_health_records`, `daily_health_totals` and heart-rate values are class S. The rest is class P.
+Every table here is owned by the signed-in user and stays until that user deletes it, with these exceptions. A row in `pending_uploads` goes with its picture file when the post is published, cancelled or refused for good, at sign-out, and before another account opens. `social_cache` and `saved_pictures`, with the picture files, go at sign-out and when a session ends by itself. Posts and pictures of other people in them go earlier, 7 days after the server last confirmed access (C16 of the [shared design](../specs/phase-1-design.md#changes-made-while-building)). `copy_clock` holds no personal data and stays. `route_points`, `imported_health_records`, `daily_health_totals` and heart-rate values are class S. The rest is class P.
 
 **Statistics rule**: totals include only rows with `status = 'COMPLETED' AND superseded_by IS NULL`.
 

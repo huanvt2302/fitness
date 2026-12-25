@@ -20,7 +20,7 @@ Status: the routes for Phase 1 follow the [shared design](../specs/phase-1-desig
 | 409 | Conflict. A field says which one, for example `username`/`taken` or `account`/`deleting` |
 | 413, 422 | Too large; a rule is broken, with field and reason |
 | 429 | Too many requests, with `Retry-After` |
-| 503 | A needed service, such as photo storage, is not configured (code `CAPABILITY_UNAVAILABLE`) |
+| 503 | A needed service, such as photo storage, is not configured (code `CAPABILITY_UNAVAILABLE`). Or too many pictures are waiting to be processed (code `RATE_LIMITED`, with `Retry-After`), which is temporary (C6) |
 
 502, 503 and 504 without problem details come from the proxy, and the phone treats them as offline (R29).
 
@@ -34,7 +34,7 @@ Status: the routes for Phase 1 follow the [shared design](../specs/phase-1-desig
 | `POST /me` | `CreateProfileBody` to `MyProfile` | Self. 409 `username`/`taken`, 409 `account`/`deleting`, 422 `termsVersion`/`unknown` |
 | `GET /me` | `MyProfile` | Self. 404 without a profile, 409 `account`/`deleting` |
 | `PATCH /me` | `UpdateProfileRequest` to `MyProfile` | Self |
-| `PUT`, `DELETE /me/avatar` | `MediaIdBody` to `MyProfile` | Self. Own, ready, unattached media |
+| `PUT`, `DELETE /me/avatar` | `MediaIdBody` to `MyProfile` | Self. Own, ready, unattached media. 503 when too many pictures are waiting (C6) |
 | `GET /users?query=` | `Person` list, 20 at most | Beginning of a username. Leaves out oneself, people who are not visible and people who turned off search |
 | `GET /users/{id}` | `UserProfile` | Visible person. Bio and activities only for friends and oneself |
 | `GET /users/{id}/avatar` | `MediaLink` | Visible person |
@@ -50,7 +50,7 @@ Status: the routes for Phase 1 follow the [shared design](../specs/phase-1-desig
 | `POST /invites/accept` | `InviteCodeRequest` to `UserProfile` | Every unusable code gives 404. The person who used a code may repeat it while they are friends (C11) |
 | **Media (004)** | | |
 | `POST /media/uploads` | `CreateUploadRequest` to `UploadLink` | Self. An upload link for one object, valid for 5 minutes |
-| `POST /media/{id}/complete` | `MediaInfo` | Owner. The server checks and encodes the picture again. At most 6 megapixels (C9) |
+| `POST /media/{id}/complete` | `MediaInfo` | Owner. The server checks and encodes the picture again. Only JPEG, at most 6 megapixels (C9). 503 when too many are waiting (C6) |
 | `DELETE /media/{id}` | 204 | Owner, while unattached |
 | `GET /posts/{id}/media/{mediaId}` | `MediaLink` | `can_view_post`. The link works for 60 seconds |
 | **Posts (004)** | | |

@@ -16,7 +16,7 @@
   import PersonPosts from '../friends/PersonPosts.svelte';
 
   const loading = new Action();
-  const load = () => loading.run(() => me.load());
+  const load = () => loading.read(() => me.load());
 
   onMount(() => void load());
 </script>
@@ -32,7 +32,11 @@
   <ErrorBox error={loading.error} retry={load} busy={loading.busy} />
   {#if me.profile}
     {const profile = $derived(me.profile)}
-    <SavedNote savedAtMs={me.savedAtMs} />
+    {#if me.unsure}
+      <p role="status" class="rounded-2xl border border-control p-4">{t('app.unsure')}</p>
+    {:else}
+      <SavedNote savedAtMs={me.savedAtMs} />
+    {/if}
     <div class="flex items-center gap-4">
       <Avatar user={profile} size={80} alt={t('profile.picture')} />
       <div class="min-w-0">

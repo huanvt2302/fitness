@@ -1,4 +1,4 @@
-use std::{io::Cursor, time::Duration};
+use std::{io::Cursor, sync::Arc, time::Duration};
 
 use axum::{
     Json, Router,
@@ -8,9 +8,12 @@ use axum::{
     routing::{delete, get, post},
 };
 use fitness_contracts::rest::{CreateUploadRequest, MediaInfo, MediaLink, UploadLink};
-use image::{DynamicImage, ImageDecoder, ImageFormat, ImageReader, codecs::jpeg::JpegEncoder};
+use image::{
+    DynamicImage, ImageDecoder,
+    codecs::jpeg::{JpegDecoder, JpegEncoder},
+};
 use sqlx::PgConnection;
-use tokio::sync::Semaphore;
+use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 use uuid::Uuid;
 
 use crate::{
@@ -24,8 +27,7 @@ use crate::{
 
 const MAX_BYTES: u32 = 10 * 1024 * 1024;
 const MAX_INPUT_SIDE: u32 = 10_000;
-/// The phone sends at most 2048 by 2048. Three pictures of this size at once were measured to take up to
-/// 382 MB, and the server has 512 MB.
+/// The phone sends at most 2048 by 2048.
 const MAX_INPUT_PIXELS: u64 = 6_000_000;
 const STORED_SIDE: u32 = 2048;
 const JPEG_QUALITY: u8 = 85;
@@ -34,8 +36,32 @@ pub const LINK_VALID: Duration = Duration::from_secs(60);
 /// Long after the row of a stored picture has been written, or has failed to be written.
 const CHECK_STORED_AFTER: Duration = Duration::from_secs(60 * 60);
 
-/// Pictures that are processed at the same time.
-static TURNS: Semaphore = Semaphore::const_new(3);
+/// Pictures that are processed at the same time. The server has 512 MB, and three of the largest took 300 MB. This
+/// needs the memory setting in the Dockerfile.
+const TURNS: usize = 3;
+/// Requests that may wait for a turn. The phone waits 30 seconds for an answer.
+const WAITING: usize = 30;
+
+pub struct Turns {
+    working: Arc<Semaphore>,
+    waiting: Semaphore,
+}
+
+/// Lasts until it is dropped.
+pub(crate) type Turn = OwnedSemaphorePermit;
+
+impl Default for Turns {
+    fn default() -> Self {
+        Self { working: Arc::new(Semaphore::new(TURNS)), waiting: Semaphore::new(WAITING) }
+    }
+}
+
+impl Turns {
+    async fn next(&self) -> Result<Turn, ApiError> {
+        let _place = self.waiting.try_acquire().map_err(|_| ApiError::Busy)?;
+        self.working.clone().acquire_owned().await.map_err(|_| ApiError::Unavailable)
+    }
+}
 
 pub fn routes() -> Router<App> {
     Router::new()
@@ -53,7 +79,7 @@ pub async fn create_upload(
     app.limits.check(viewer, Limit::Upload)?;
     let store = app.store.as_ref().ok_or(ApiError::Unavailable)?;
     let Json(request) = body?;
-    if !["image/jpeg", "image/webp"].contains(&request.content_type.as_str()) {
+    if !(request.content_type == "image/jpeg") {
         return Err(ApiError::Invalid("contentType", "unsupported"));
     }
     if request.byte_size == 0 {
@@ -126,7 +152,7 @@ pub async fn complete(
         Upload::Ready(info) => return Ok(Json(info)),
         Upload::Waiting { key } => key,
     };
-    let Some(picture) = process(store, &upload_key, clean_picture).await? else {
+    let Some((picture, turn)) = process(&app, store, &upload_key, clean_picture).await? else {
         // Never sent, or deleted by another request that has just finished with it.
         return result_so_far(find().await?);
     };
@@ -150,6 +176,7 @@ pub async fn complete(
     let cleanup = Job::DeleteObject { key: key.clone(), only_if_unused: true };
     enqueue(&mut *app.db.acquire().await?, &cleanup, CHECK_STORED_AFTER).await?;
     store.put(&key, "image/jpeg", picture.bytes).await?;
+    drop(turn);
     let mut tx = app.db.begin().await?;
     let saved = sqlx::query(
         "UPDATE post_media SET status = 'READY', object_key = $2, content_type = 'image/jpeg',
@@ -181,19 +208,20 @@ fn result_so_far(upload: Upload) -> Result<Json<MediaInfo>, ApiError> {
     }
 }
 
-/// Downloads a file and works on it when it is its turn. `None` when there is no file.
+/// Downloads a file and works on it when it is its turn. `None` when there is no file. The caller keeps the turn
+/// until the result has left the memory.
 pub(crate) async fn process<T: Send + 'static>(
+    app: &App,
     store: &Store,
     key: &str,
     work: fn(&[u8]) -> T,
-) -> Result<Option<T>, ApiError> {
+) -> Result<Option<(T, Turn)>, ApiError> {
     let stopped = |_| ApiError::Storage("picture processing stopped".to_owned());
-    let turn = TURNS.acquire().await.map_err(|_| ApiError::Unavailable)?;
+    let turn = app.turns.next().await?;
     let Some(bytes) = store.get(key, MAX_BYTES as usize).await? else { return Ok(None) };
     let result = tokio::task::spawn_blocking(move || {
-        // The work goes on when the caller has gone, so the turn ends with the work and not with the request.
-        let _turn = turn;
-        work(&bytes)
+        // The work goes on when the caller has gone, so the turn goes with it and not with the request.
+        (work(&bytes), turn)
     });
     result.await.map(Some).map_err(stopped)
 }
@@ -269,17 +297,12 @@ struct Picture {
 }
 
 fn clean_picture(bytes: &[u8]) -> Option<Picture> {
-    // The content decides the format. The declared type is not trusted.
-    let mut reader = ImageReader::new(Cursor::new(bytes)).with_guessed_format().ok()?;
-    if !matches!(reader.format()?, ImageFormat::Jpeg | ImageFormat::WebP) {
-        return None;
-    }
     let mut limits = image::Limits::default();
     limits.max_image_width = Some(MAX_INPUT_SIDE);
     limits.max_image_height = Some(MAX_INPUT_SIDE);
-    reader.limits(limits);
-    let mut decoder = reader.into_decoder().ok()?;
-    // The decoder for JPEG keeps no limit of its own on memory, and a file of 40 bytes can hold a huge picture.
+    let mut decoder = JpegDecoder::new(Cursor::new(bytes)).ok()?;
+    decoder.set_limits(limits).ok()?;
+    // The decoder keeps no limit of its own on memory, and a file of 40 bytes can hold a huge picture.
     let (width, height) = decoder.dimensions();
     if u64::from(width) * u64::from(height) > MAX_INPUT_PIXELS {
         return None;

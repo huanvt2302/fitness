@@ -17,7 +17,7 @@
   const action = new Action();
 
   const load = () =>
-    action.run(async () => {
+    action.read(async () => {
       health = await call('health_status');
     });
 
@@ -28,6 +28,7 @@
 
   const sync = () =>
     action.run(async () => {
+      result = undefined;
       result = await call('health_sync');
       changed();
     });

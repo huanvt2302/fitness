@@ -1,11 +1,13 @@
 package vn.fluxion.fitnesscircle.platform
 
 import android.content.Context
+import android.os.SystemClock
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.AtomicFile
 import java.io.File
 import java.security.GeneralSecurityException
+import java.security.InvalidKeyException
 import java.security.Key
 import java.security.KeyStore
 import java.security.ProviderException
@@ -18,6 +20,8 @@ import javax.crypto.spec.GCMParameterSpec
 /** Encrypts small secrets with a key that never leaves the Android Keystore. */
 internal class SecretStore(
     context: Context,
+    /** Milliseconds since the phone started. */
+    private val now: () -> Long = SystemClock::elapsedRealtime,
     /** Null when there is no such key. Tests replace it. */
     private val readKey: (String) -> Key? = { keystore().getKey(it, null) },
 ) {
@@ -38,6 +42,7 @@ internal class SecretStore(
         try {
             out.write(sealed)
             file.finishWrite(out)
+            failuresOf(name).delete()
         } catch (e: java.io.IOException) {
             file.failWrite(out)
             throw e
@@ -54,20 +59,41 @@ internal class SecretStore(
         if (!file.exists()) return null
         val sealed = AtomicFile(file).readFully()
         val value = try {
-            withKey { key -> key?.let { open(it, name, sealed) } }
+            withKey { key -> open(key ?: throw InvalidKeyException("no key"), name, sealed) }
         } catch (_: AEADBadTagException) {
             null
-        } catch (_: DamagedKeyException) {
+        } catch (e: DamagedKeyException) {
+            if (!isProven(name)) throw e
             null
         }
-        if (value == null) file.delete()
+        if (value == null) delete(name) else failuresOf(name).delete()
         return value
     }
 
     @Synchronized
     fun delete(name: String) {
         AtomicFile(fileFor(name)).delete()
+        failuresOf(name).delete()
     }
+
+    /**
+     * Counts a load that failed because of the key. Only several of them prove that the key is lost, each a while
+     * after the one before and none successful in between. The count is in a file, because the app may be closed
+     * between them.
+     */
+    private fun isProven(name: String): Boolean {
+        val file = failuresOf(name)
+        val saved = if (file.exists()) file.readText().split(' ').mapNotNull(String::toLongOrNull) else emptyList()
+        val (count, last) = saved.takeIf { it.size == 2 } ?: listOf(0L, 0L)
+        val now = now()
+        // The time begins again at zero when the phone restarts.
+        val isSeparate = count == 0L || now < last || now - last >= PAUSE_MS
+        if (isSeparate) file.writeText("${count + 1} $now")
+        return isSeparate && count + 1 >= PROOF
+    }
+
+    /** The dot keeps it apart from the secrets. */
+    private fun failuresOf(name: String) = File(dir, "$name.failures")
 
     private fun fileFor(name: String): File {
         require(name.matches(Regex("[a-z0-9_-]{1,64}"))) { "invalid name" }
@@ -96,7 +122,7 @@ internal class SecretStore(
 
     /**
      * Android does not say reliably whether a failure will pass. So the key counts as damaged only when it fails
-     * twice and a new key works in between.
+     * twice and a new key works in between. Even that can be a short fault, see [isProven].
      */
     private fun <T> withKey(work: (SecretKey?) -> T): T {
         val attempt = { work(readKey(ALIAS) as? SecretKey) }
@@ -144,6 +170,8 @@ internal class SecretStore(
         private const val ALGORITHM = "AES/GCM/NoPadding"
         const val ALIAS = "fitnesscircle.secrets.v1"
         private const val PROBE = "fitnesscircle.probe"
+        const val PAUSE_MS = 30_000L
+        private const val PROOF = 3
         private const val IV_BYTES = 12
         private const val TAG_BYTES = 16
     }

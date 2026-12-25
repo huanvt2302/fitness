@@ -42,7 +42,7 @@
 
   /** A change that is reported during a check needs another check. */
   const loadPending = () =>
-    waiting.runLast(async () => {
+    waiting.readLast(async () => {
       const gone = await posts.loadPending();
       if (!gone.length) return;
       await pager.reload();

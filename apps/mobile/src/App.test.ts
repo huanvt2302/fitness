@@ -194,3 +194,20 @@ test('a change that Rust reports before the answer to its command counts once', 
   await new Promise((resolve) => setTimeout(resolve, 20));
   await title('Terms');
 });
+
+test('the strip behind the clock follows the page when the open keyboard moves it', async () => {
+  const view = Object.assign(new EventTarget(), { offsetTop: 0 });
+  Object.assign(window, { visualViewport: view });
+  try {
+    await open('SIGNED_IN');
+    const strip = document.querySelector<HTMLElement>('.fixed.top-0');
+    view.offsetTop = 250;
+    view.dispatchEvent(new Event('scroll'));
+    await waitFor(() => expect(strip?.style.transform).toBe('translateY(250px)'));
+    view.offsetTop = 0;
+    view.dispatchEvent(new Event('resize'));
+    await waitFor(() => expect(strip?.style.transform).toBe('translateY(0px)'));
+  } finally {
+    Reflect.deleteProperty(window, 'visualViewport');
+  }
+});

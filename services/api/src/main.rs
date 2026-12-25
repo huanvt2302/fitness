@@ -62,6 +62,7 @@ async fn app(config: &Config, verifier: Verifier) -> Result<App, Box<dyn Error>>
         store: config.storage.as_ref().map(Store::new).transpose()?,
         verifier: Arc::new(verifier),
         limits: Arc::new(Limits::new(config.trust_cf_connecting_ip)),
+        turns: Arc::default(),
     })
 }
 

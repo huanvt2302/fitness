@@ -166,7 +166,7 @@ async fn set_avatar(
     let Some(source) = usable_media(&app, viewer, media_id).await? else {
         return already_set(&app, viewer, media_id).await;
     };
-    let Some(square) = process(store, &source, square_picture).await? else {
+    let Some((square, turn)) = process(&app, store, &source, square_picture).await? else {
         // The same request arrived twice, and the first one has used up the picture.
         return already_set(&app, viewer, media_id).await;
     };
@@ -176,6 +176,7 @@ async fn set_avatar(
     let cleanup = Job::DeleteObject { key: key.clone(), only_if_unused: true };
     enqueue(&mut *app.db.acquire().await?, &cleanup, UNUSED_AFTER).await?;
     store.put(&key, "image/jpeg", square).await?;
+    drop(turn);
     if !attach_avatar(&app, viewer, media_id, &key).await? {
         // The same request arrived twice, or a post took the picture in the meantime.
         return already_set(&app, viewer, media_id).await;

@@ -71,6 +71,8 @@ pub struct FakeStorage {
     file: Vec<u8>,
     /// A download waits here until the test opens it.
     gate: Semaphore,
+    /// Has a place for every upload until the test holds them.
+    uploads: Semaphore,
     downloads: AtomicUsize,
     /// What happens for requests with this method: a change in the database, then this status.
     event: Mutex<Option<(Method, &'static str, StatusCode)>>,
@@ -84,6 +86,7 @@ impl FakeStorage {
             url: format!("http://{}", listener.local_addr().unwrap()),
             file,
             gate: Semaphore::new(0),
+            uploads: Semaphore::new(1000),
             downloads: AtomicUsize::new(0),
             event: Mutex::default(),
         });
@@ -94,6 +97,15 @@ impl FakeStorage {
 
     pub fn open(&self) {
         self.gate.add_permits(1000);
+    }
+
+    /// From now on the API's own uploads wait for `open_uploads`.
+    pub fn hold_uploads(&self) {
+        assert_eq!(self.uploads.forget_permits(1000), 1000);
+    }
+
+    pub fn open_uploads(&self) {
+        self.uploads.add_permits(1000);
     }
 
     pub fn downloads(&self) -> usize {
@@ -120,6 +132,7 @@ async fn answer_as_storage(
         return (status, Vec::new());
     }
     if method != Method::GET {
+        let _place = storage.uploads.acquire().await.unwrap();
         return (StatusCode::OK, Vec::new());
     }
     storage.downloads.fetch_add(1, Ordering::SeqCst);
@@ -137,7 +150,13 @@ pub fn app_with(db: &PgPool, store: Store) -> Router {
     let jwks = json!({ "keys": [{ "kty": "EC", "crv": "P-256", "kid": "test", "alg": "ES256",
         "x": part(public.x().unwrap()), "y": part(public.y().unwrap()) }] });
     let verifier = Verifier::fixed(ISSUER, serde_json::from_value(jwks).unwrap());
-    router(App { db: db.clone(), store: Some(store), verifier: Arc::new(verifier), limits: Arc::default() })
+    router(App {
+        db: db.clone(),
+        store: Some(store),
+        verifier: Arc::new(verifier),
+        limits: Arc::default(),
+        turns: Arc::default(),
+    })
 }
 
 pub async fn send(

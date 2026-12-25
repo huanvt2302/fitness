@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { afterEach, expect, test, vi } from 'vitest';
 
 import type { Comment, Feed, PendingPost, Post } from '../../lib/ipc';
+import { notice } from '../../lib/notice.svelte';
 import {
   an,
   answer,
@@ -16,6 +17,7 @@ import {
   page,
   post,
   profile,
+  tab,
   tap,
   title,
   type,
@@ -673,4 +675,170 @@ test('when reading the feed again fails, trying again reads its first page', asy
   await tap('Try again');
   expect(await page().findByText('Caption p9')).toBeInTheDocument();
   expect(app.asked('feed_list').at(-1)).toEqual({ cursor: null });
+});
+
+async function editMine(handlers: Parameters<typeof open>[1]) {
+  const app = await open('SIGNED_IN', { feed_list: () => feed([mine]), post_get: () => mine, ...handlers });
+  await tap('Actions for the post by An Example');
+  await answer('Edit');
+  await title('Edit post');
+  await page().findByRole('radio', { name: 'Close friends' });
+  return app;
+}
+const audience = (name: string) => page().getByRole('radio', { name });
+
+test('after a lost answer, taking back a wider audience and new words reaches the server', async () => {
+  let real = mine;
+  const app = await editMine({
+    feed_list: () => feed([real]),
+    post_get: () => real,
+    post_update: ({ caption, visibility }) => {
+      real = { ...real, caption: caption ?? real.caption, visibility: visibility ?? real.visibility };
+      return app.asked('post_update').length === 1 ? fail('OFFLINE') : real;
+    },
+  });
+  await fireEvent.click(audience('Friends'));
+  await type('Caption (optional)', 'New words');
+  await tap('Save');
+  await page().findByRole('alert');
+  await fireEvent.click(audience('Close friends'));
+  await type('Caption (optional)', 'Caption mine');
+  await tap('Save');
+  await title('Feed');
+  expect(real).toMatchObject({ caption: 'Caption mine', visibility: 'CLOSE_FRIENDS' });
+});
+
+test('a chosen audience is named also when it is the one that was read', async () => {
+  const app = await editMine({ post_update: () => mine });
+  await fireEvent.click(audience('Friends'));
+  await fireEvent.click(audience('Close friends'));
+  await tap('Save');
+  await title('Feed');
+  expect(app.asked('post_update')).toEqual([{ postId: 'mine', caption: null, visibility: 'CLOSE_FRIENDS' }]);
+});
+
+test('an edit is not called saved when the server has another audience', async () => {
+  const app = await editMine({ post_update: () => ({ ...mine, visibility: 'FRIENDS' }) });
+  await fireEvent.click(audience('Only me'));
+  await tap('Save');
+  expect(await page().findByRole('alert')).toHaveTextContent('Visible to your friends');
+  await title('Edit post');
+  expect(screen.queryByText('Saved')).toBeNull();
+  expect(audience('Only me')).toBeChecked();
+  app.replace({ post_update: () => ({ ...mine, visibility: 'ONLY_ME' }) });
+  await tap('Save');
+  await title('Feed');
+  expect(app.asked('post_update').at(-1)).toMatchObject({ visibility: 'ONLY_ME' });
+});
+
+test('an audience that another phone changed during the edit is shown, not replaced', async () => {
+  const app = await editMine({ post_update: () => ({ ...mine, visibility: 'ONLY_ME' }) });
+  await type('Caption (optional)', 'New words');
+  await tap('Save');
+  expect(await page().findByRole('alert')).toHaveTextContent('Visible only to you');
+  expect(audience('Only me')).toBeChecked();
+  expect(app.asked('post_update')).toEqual([{ postId: 'mine', caption: 'New words', visibility: null }]);
+});
+
+test('a post whose change was not confirmed does not show its old audience as certain', async () => {
+  const app = await editMine({});
+  app.replace({ post_update: () => fail('OFFLINE'), post_get: () => fail('OFFLINE') });
+  await fireEvent.click(audience('Friends'));
+  await tap('Save');
+  await page().findByRole('alert');
+  goBack();
+  await title('Feed');
+  expect(page().queryByText('Visible to your close friends')).toBeNull();
+  expect(page().getByText(/Who can see this post is not confirmed/)).toBeInTheDocument();
+  app.replace({ feed_list: () => feed([{ ...mine, visibility: 'FRIENDS' }]) });
+  await tap('Refresh');
+  expect(await page().findByText('Visible to your friends')).toBeInTheDocument();
+});
+
+test('a reaction whose answer was lost is read again', async () => {
+  await open('SIGNED_IN', {
+    feed_list: () => feed([post('p1')]),
+    reaction_set: () => fail('OFFLINE'),
+    post_get: () => post('p1', { myReaction: 'FIRE' }),
+  });
+  await tap('On fire, 0');
+  await page().findByRole('alert');
+  await waitFor(async () => expect(await button('On fire, 0')).toHaveAttribute('aria-pressed', 'true'));
+});
+
+test('a new action removes the message and the error of the one before', async () => {
+  const app = await open('SIGNED_IN', {
+    feed_list: () => feed([mine]),
+    post_delete: () => fail('RATE_LIMITED'),
+    reaction_set: ({ kind }) => ({ ...mine, myReaction: kind }),
+  });
+  await tap('Actions for the post by An Example');
+  await answer('Delete');
+  await waitFor(() => expect(screen.getByText('Delete this post?')).toBeInTheDocument());
+  await answer('Delete');
+  await page().findByRole('alert');
+  notice.show('Post hidden.');
+  await screen.findByText('Post hidden.');
+  await tap('On fire, 0');
+  await waitFor(() => expect(app.asked('reaction_set')).toHaveLength(1));
+  await waitFor(() => expect(page().queryByRole('alert')).toBeNull());
+  expect(screen.queryByText('Post hidden.')).toBeNull();
+});
+
+test('what a screen reads by itself leaves the message', async () => {
+  const app = await open('SIGNED_IN');
+  await waitFor(() => expect(app.asked('post_pending')).toHaveLength(1));
+  notice.show('Saved');
+  await tap('Refresh');
+  await waitFor(() => expect(app.asked('post_pending')).toHaveLength(2));
+  expect(await screen.findByText('Saved')).toBeInTheDocument();
+});
+
+test('a broken picture is hidden while it is tried again', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  try {
+    render(Picture, { ...picture, src: 'http://media.localhost/post/p1/m1' });
+    expect(screen.getByAltText('A hill')).not.toHaveClass('opacity-0');
+    await fireEvent.error(screen.getByAltText('A hill'));
+    expect(screen.getByAltText('A hill')).toHaveClass('opacity-0');
+    await vi.advanceTimersByTimeAsync(1000);
+    await fireEvent.load(screen.getByAltText('A hill'));
+    expect(screen.getByAltText('A hill')).not.toHaveClass('opacity-0');
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test('the picture of an unsent post is tried again', async () => {
+  await open('SIGNED_IN', { post_pending: () => [pending] });
+  const first = await page().findByAltText('Photo in the unsent post');
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  try {
+    await fireEvent.error(first);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(page().getByAltText('Photo in the unsent post')).not.toBe(first);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test('a default audience that is not confirmed is not used for a new post', async () => {
+  const app = await open('SIGNED_IN', {
+    profile_me: () => ({ profile: { ...profile, defaultVisibility: 'FRIENDS' }, savedAtMs: null }),
+  });
+  await tab('Profile');
+  await tap('Settings');
+  await waitFor(() => expect(page().getByRole('radio', { name: 'Friends' })).toBeChecked());
+  app.replace({
+    profile_update: () => fail('OFFLINE'),
+    profile_me: () => ({ profile: { ...profile, defaultVisibility: 'FRIENDS' }, savedAtMs: 1 }),
+  });
+  await fireEvent.click(page().getByRole('radio', { name: 'Only me' }));
+  await page().findByRole('alert');
+  goBack();
+  await title('Profile');
+  await tab('Feed');
+  await title('Feed');
+  await tap('Share a photo');
+  expect(await page().findByText('Only you will see this post.')).toBeInTheDocument();
 });

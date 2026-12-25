@@ -6,11 +6,13 @@ import android.app.ForegroundServiceStartNotAllowedException
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.location.LocationManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.RemoteException
+import androidx.activity.ComponentActivity
 import androidx.activity.result.ActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
@@ -58,10 +60,36 @@ class PlatformPlugin(private val activity: Activity) : Plugin(activity) {
     private val google by lazy { GoogleSignIn(CredentialManager.create(context)) }
     private val openPicture = AtomicReference<PictureRequest?>()
     private var signIn: Job? = null
+    private val bars = SystemBars()
+
+    /** The screen that was shown last. The one this plugin started with may have been replaced. */
+    private var screen = activity as? ComponentActivity
 
     init {
         // Left behind if Android ended the app while the camera was open.
         pictures.deleteOriginals()
+    }
+
+    // Theme
+
+    /** Null for a dark theme means the one of the phone. */
+    @Command
+    fun themeShow(invoke: Invoke) {
+        val args = invoke.getArgs()
+        val dark = if (args.isNull("dark")) null else args.getBoolean("dark")
+        activity.runOnUiThread {
+            bars.choose(dark)
+            screen?.let(bars::apply)
+            invoke.resolve()
+        }
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        screen?.let(bars::apply)
+    }
+
+    override fun onDestroy(activity: AppCompatActivity) {
+        if (screen === activity) screen = null
     }
 
     // Health Connect
@@ -242,12 +270,18 @@ class PlatformPlugin(private val activity: Activity) : Plugin(activity) {
         .put("width", photo.width)
         .put("height", photo.height)
 
+    override fun onResume(activity: AppCompatActivity) {
+        screen = activity
+        bars.apply(activity)
+        checkOpenPicture(activity)
+    }
+
     /**
      * Android gives no answer when the activity that opened the picker was closed for good. Without this check
      * no other picture could be chosen. An activity that is recreated under an open picker is "resumed" for a
      * moment too, so the state is read again a little later.
      */
-    override fun onResume(activity: AppCompatActivity) {
+    private fun checkOpenPicture(activity: AppCompatActivity) {
         val request = openPicture.get() ?: return
         Handler(Looper.getMainLooper()).postDelayed({
             val visible = activity.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)

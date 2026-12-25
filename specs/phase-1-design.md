@@ -123,10 +123,12 @@ Privacy settings state plainly that removing access cannot recall screenshots, s
 - C3. The channel `app_watch` sends `AppEvent` to the interface. `DELETION_REFUSED` explains a deletion that was refused after a restart (R12).
 - C4. The sign-in user is erased one hour after an accepted account deletion, not at once, so that a phone that missed the answer still learns that the account is being deleted (`GET /me`: 409). Content disappears for others at once, as before.
 - C5. The API talks to storage through `S3_ENDPOINT` and signs links for the phone with `S3_PUBLIC_ENDPOINT` when it is set.
-- C6. At most three pictures are processed at the same time. Processing holds no database connection while it downloads or decodes.
+- C6. At most three pictures are processed at the same time. A turn begins before the download and ends when the result is stored. Up to 30 more requests wait for a turn. Any further request gets 503 with `Retry-After: 5` and the code `RATE_LIMITED`, which the phone treats as temporary. Processing holds no database connection while it downloads or decodes.
 - C7. A post ID that belongs to another person gives 409, whether or not that post still exists.
 - C8. All jobs retry without end (R13 covers every kind).
-- C9. An uploaded picture may have at most 6 megapixels and 10,000 pixels on a side. The phone sends at most 2048 by 2048, which is 4.2. A larger one is refused like a file that is not a picture (`file`/`notAnImage`). Three pictures of this size at once took up to 382 MB when measured, and the server has 512 MB.
+- C9. An uploaded picture may have at most 6 megapixels and 10,000 pixels on a side. The phone sends at most 2048 by 2048, which is 4.2. A larger one is refused like a file that is not a picture (`file`/`notAnImage`). Only JPEG is accepted, because the phone sends nothing else.
+  - Memory, measured on the arm64 image: five waves of 60 requests at once, each with a progressive JPEG of 8 to 10 MB and 6 megapixels, took at most 316 MB. The server has 512 MB.
+  - This depends on `MALLOC_MMAP_THRESHOLD_` in the Dockerfile. Without it, the memory allocator keeps large buffers for each thread, and the same load took up to 708 MB. Fewer turns did not help.
 - C10. When the sender of a declined request blocks the person who declined it, the declined request stays and is marked as withdrawn. Otherwise the sender could block, unblock and ask again. Every other block deletes the friendship or request.
 - C11. The person who used an invite code may enter it again until it expires, because the first answer can be lost. This only shows the profile again, and only while the two are friends.
 - C12. The deletion log also holds removed comments, whether their writer, the post's author or the operator removed them.
