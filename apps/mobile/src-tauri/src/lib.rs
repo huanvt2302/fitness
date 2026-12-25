@@ -56,11 +56,14 @@ pub fn run() {
     }
 }
 
-/// Opens the interface again in a process that a run kept alive.
+/// Opens the interface in a new Android screen: after a run kept the process alive, or when Android recreates
+/// the screen. The old screen can still exist then, so each one needs its own window label.
 #[cfg(target_os = "android")]
 fn reopen_window(app: &tauri::AppHandle, activity_id: i32) {
     let Some(config) = app.config().app.windows.first() else { return };
-    let window = tauri::WebviewWindowBuilder::from_config(app, config)
+    let mut config = config.clone();
+    config.label = format!("main-{activity_id}");
+    let window = tauri::WebviewWindowBuilder::from_config(app, &config)
         .and_then(|builder| builder.activity_id(activity_id).build());
     if let Err(error) = window {
         eprintln!("the window could not open again: {error}");

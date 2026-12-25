@@ -3,7 +3,7 @@
   "identifier": "spike",
   "description": "Phase 0 experiment, removed with task T051.",
   "windows": [
-    "main"
+    "main", "main-*"
   ],
   "permissions": [
     "allow-spike-reminders"

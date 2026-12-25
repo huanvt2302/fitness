@@ -3,7 +3,7 @@
   "identifier": "main",
   "description": "Exactly the commands the interface uses.",
   "windows": [
-    "main"
+    "main", "main-*"
   ],
   "permissions": [
     "core:event:allow-listen",
