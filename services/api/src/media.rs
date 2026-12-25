@@ -2,7 +2,7 @@ use std::{io::Cursor, time::Duration};
 
 use axum::{
     Json, Router,
-    extract::{Path, State, rejection::JsonRejection},
+    extract::{State, rejection::JsonRejection},
     http::{StatusCode, header},
     response::IntoResponse,
     routing::{delete, get, post},
@@ -10,6 +10,7 @@ use axum::{
 use fitness_contracts::rest::{CreateUploadRequest, MediaInfo, MediaLink, UploadLink};
 use image::{DynamicImage, ImageDecoder, ImageFormat, ImageReader, codecs::jpeg::JpegEncoder};
 use sqlx::PgConnection;
+use tokio::sync::Semaphore;
 use uuid::Uuid;
 
 use crate::{
@@ -17,19 +18,24 @@ use crate::{
     error::ApiError,
     jobs::{Job, enqueue},
     limits::Limit,
-    shared::Member,
+    shared::{Member, Path},
     store::Store,
 };
 
 const MAX_BYTES: u32 = 10 * 1024 * 1024;
 const MAX_INPUT_SIDE: u32 = 10_000;
-const MAX_DECODED_BYTES: u64 = 256 * 1024 * 1024;
+/// The phone sends at most 2048 by 2048. Three pictures of this size at once were measured to take up to
+/// 382 MB, and the server has 512 MB.
+const MAX_INPUT_PIXELS: u64 = 6_000_000;
 const STORED_SIDE: u32 = 2048;
 const JPEG_QUALITY: u8 = 85;
 const UPLOAD_VALID: Duration = Duration::from_secs(5 * 60);
 pub const LINK_VALID: Duration = Duration::from_secs(60);
 /// Long after the row of a stored picture has been written, or has failed to be written.
 const CHECK_STORED_AFTER: Duration = Duration::from_secs(60 * 60);
+
+/// Pictures that are processed at the same time.
+static TURNS: Semaphore = Semaphore::const_new(3);
 
 pub fn routes() -> Router<App> {
     Router::new()
@@ -106,47 +112,49 @@ async fn find(db: &mut PgConnection, id: Uuid, owner: Uuid) -> Result<Upload, Ap
 }
 
 /// Stores a new picture made from the uploaded one. Metadata such as the location is not copied.
+///
+/// No database connection is held while storage or the processor is busy. Two requests may therefore do the
+/// same work, and the one that saves its row first wins.
 pub async fn complete(
     State(app): State<App>,
     Member(viewer): Member,
     Path(id): Path<Uuid>,
 ) -> Result<Json<MediaInfo>, ApiError> {
     let store = app.store.as_ref().ok_or(ApiError::Unavailable)?;
-    let mut db = app.db.acquire().await?;
-    if let Upload::Ready(info) = find(&mut db, id, viewer).await? {
-        return Ok(Json(info));
-    }
-    let key = format!("media/{}.jpg", Uuid::new_v4());
-    // Committed before the file exists. If this request stops halfway, the job removes the file.
-    let cleanup = Job::DeleteObject { key: key.clone(), only_if_unused: true };
-    enqueue(&mut db, &cleanup, CHECK_STORED_AFTER).await?;
-    drop(db);
-    // The lock makes a repeated request wait and then return the first result.
-    let mut tx = app.db.begin().await?;
-    sqlx::query("SELECT 1 FROM post_media WHERE id = $1 FOR UPDATE").bind(id).execute(&mut *tx).await?;
-    let upload_key = match find(&mut tx, id, viewer).await? {
+    let find = async || find(&mut *app.db.acquire().await?, id, viewer).await;
+    let upload_key = match find().await? {
         Upload::Ready(info) => return Ok(Json(info)),
         Upload::Waiting { key } => key,
     };
-    let bytes =
-        store.get(&upload_key, MAX_BYTES as usize).await?.ok_or(ApiError::Invalid("file", "notUploaded"))?;
-    let picture = tokio::task::spawn_blocking(move || clean_picture(&bytes))
-        .await
-        .map_err(|_| ApiError::Storage("picture processing stopped".to_owned()))?;
+    let Some(picture) = process(store, &upload_key, clean_picture).await? else {
+        // Never sent, or deleted by another request that has just finished with it.
+        return result_so_far(find().await?);
+    };
     let Some(picture) = picture else {
-        sqlx::query("UPDATE post_media SET status = 'REJECTED', updated_at = now() WHERE id = $1")
-            .bind(id)
-            .execute(&mut *tx)
-            .await?;
-        tx.commit().await?;
-        discard(store, &upload_key).await;
-        return Err(ApiError::Invalid("file", "notAnImage"));
+        let rejected = sqlx::query(
+            "UPDATE post_media SET status = 'REJECTED', updated_at = now()
+             WHERE id = $1 AND status = 'AWAITING_UPLOAD'",
+        )
+        .bind(id)
+        .execute(&app.db)
+        .await?;
+        if rejected.rows_affected() == 1 {
+            discard(store, &upload_key).await;
+        }
+        return result_so_far(find().await?);
     };
     let size = i32::try_from(picture.bytes.len()).map_err(|_| ApiError::TooLarge)?;
+    let key = format!("media/{}.jpg", Uuid::new_v4());
+    // Committed before the file exists. If this request stops halfway or is not the first, the job removes
+    // the file.
+    let cleanup = Job::DeleteObject { key: key.clone(), only_if_unused: true };
+    enqueue(&mut *app.db.acquire().await?, &cleanup, CHECK_STORED_AFTER).await?;
     store.put(&key, "image/jpeg", picture.bytes).await?;
-    sqlx::query(
+    let mut tx = app.db.begin().await?;
+    let saved = sqlx::query(
         "UPDATE post_media SET status = 'READY', object_key = $2, content_type = 'image/jpeg',
-           byte_size = $3, width = $4, height = $5, updated_at = now() WHERE id = $1",
+           byte_size = $3, width = $4, height = $5, updated_at = now()
+         WHERE id = $1 AND status = 'AWAITING_UPLOAD'",
     )
     .bind(id)
     .bind(&key)
@@ -155,13 +163,48 @@ pub async fn complete(
     .bind(picture.height)
     .execute(&mut *tx)
     .await?;
+    if saved.rows_affected() == 0 {
+        drop(tx);
+        return result_so_far(find().await?);
+    }
+    forget_upload(&mut tx, id).await?;
     tx.commit().await?;
     discard(store, &upload_key).await;
     Ok(Json(MediaInfo { media_id: id, width: picture.width, height: picture.height }))
 }
 
-fn upload_key(id: Uuid) -> String {
+/// What another request made of the upload in the meantime. For a rejected one, [`find`] gave an error already.
+fn result_so_far(upload: Upload) -> Result<Json<MediaInfo>, ApiError> {
+    match upload {
+        Upload::Ready(info) => Ok(Json(info)),
+        Upload::Waiting { .. } => Err(ApiError::Invalid("file", "notUploaded")),
+    }
+}
+
+/// Downloads a file and works on it when it is its turn. `None` when there is no file.
+pub(crate) async fn process<T: Send + 'static>(
+    store: &Store,
+    key: &str,
+    work: fn(&[u8]) -> T,
+) -> Result<Option<T>, ApiError> {
+    let stopped = |_| ApiError::Storage("picture processing stopped".to_owned());
+    let turn = TURNS.acquire().await.map_err(|_| ApiError::Unavailable)?;
+    let Some(bytes) = store.get(key, MAX_BYTES as usize).await? else { return Ok(None) };
+    let result = tokio::task::spawn_blocking(move || {
+        // The work goes on when the caller has gone, so the turn ends with the work and not with the request.
+        let _turn = turn;
+        work(&bytes)
+    });
+    result.await.map(Some).map_err(stopped)
+}
+
+pub(crate) fn upload_key(id: Uuid) -> String {
     format!("uploads/{id}")
+}
+
+/// The upload link may still be valid, so the original can arrive again after it was deleted or used.
+pub(crate) async fn forget_upload(db: &mut PgConnection, id: Uuid) -> Result<(), ApiError> {
+    enqueue(db, &Job::DeleteObject { key: upload_key(id), only_if_unused: true }, UPLOAD_VALID * 2).await
 }
 
 /// Deletes a picture that no post uses.
@@ -187,9 +230,7 @@ async fn remove(
         .fetch_one(&mut *tx)
         .await?;
     enqueue(&mut tx, &Job::DeleteObject { key, only_if_unused: true }, Duration::ZERO).await?;
-    // The upload link may still be valid, so a file can arrive after this request.
-    let original = Job::DeleteObject { key: upload_key(id), only_if_unused: true };
-    enqueue(&mut tx, &original, UPLOAD_VALID * 2).await?;
+    forget_upload(&mut tx, id).await?;
     tx.commit().await?;
     Ok(StatusCode::NO_CONTENT)
 }
@@ -214,8 +255,7 @@ pub async fn link(
     Ok(([(header::CACHE_CONTROL, "no-store")], Json(link)))
 }
 
-/// The original may hold a location, so a failure is logged for follow-up. A storage rule also removes
-/// everything under `uploads/` after one day.
+/// The original may hold a location, so it goes at once. If this fails, a job does it later.
 async fn discard(store: &Store, key: &str) {
     if let Err(error) = store.delete(key).await {
         tracing::error!(%error, "an original upload was not deleted");
@@ -237,15 +277,20 @@ fn clean_picture(bytes: &[u8]) -> Option<Picture> {
     let mut limits = image::Limits::default();
     limits.max_image_width = Some(MAX_INPUT_SIDE);
     limits.max_image_height = Some(MAX_INPUT_SIDE);
-    limits.max_alloc = Some(MAX_DECODED_BYTES);
     reader.limits(limits);
     let mut decoder = reader.into_decoder().ok()?;
+    // The decoder for JPEG keeps no limit of its own on memory, and a file of 40 bytes can hold a huge picture.
+    let (width, height) = decoder.dimensions();
+    if u64::from(width) * u64::from(height) > MAX_INPUT_PIXELS {
+        return None;
+    }
     let orientation = decoder.orientation().ok()?;
-    let mut picture = DynamicImage::from_decoder(decoder).ok()?;
-    picture.apply_orientation(orientation);
+    // Smaller first, because each of the other steps makes a copy.
+    let mut picture = DynamicImage::from(DynamicImage::from_decoder(decoder).ok()?.into_rgb8());
     if picture.width().max(picture.height()) > STORED_SIDE {
         picture = picture.resize(STORED_SIDE, STORED_SIDE, image::imageops::FilterType::Triangle);
     }
+    picture.apply_orientation(orientation);
     let picture = picture.into_rgb8();
     let mut out = Vec::new();
     picture.write_with_encoder(JpegEncoder::new_with_quality(&mut out, JPEG_QUALITY)).ok()?;

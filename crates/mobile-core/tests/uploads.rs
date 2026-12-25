@@ -326,3 +326,26 @@ async fn a_profile_picture_is_uploaded_and_its_draft_deleted() {
     phone.server.reply("DELETE /me/avatar", 200, common::fake::profile(user(1), "an"));
     assert_eq!(core.set_avatar(SetAvatarRequest { draft_id: None }).await.unwrap().avatar_version, None);
 }
+
+#[tokio::test]
+async fn several_waiting_posts_keep_their_delays() {
+    // An outage in the middle of the way: some requests work, and others do not.
+    for (step, status) in [("POST /posts", 502), ("POST /media/0", 504)] {
+        let (phone, core) = Phone::signed_in().await;
+        phone.server.with(|s| s.faults = vec![(step.into(), Fault::Before(status)); 1000]);
+        for _ in 0..3 {
+            publish(&phone, &core, None).await;
+        }
+        eventually("tried", async || phone.server.seen(step).len() >= 3).await;
+        for _ in 0..5 {
+            // What the interface asks in the meantime works, and is no reason to hurry either.
+            core.my_profile().await.unwrap();
+            tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        }
+        assert_eq!((phone.server.seen(step).len(), phone.server.seen("PUT /files").len()), (3, 3), "{step}");
+        phone.server.with(|s| s.faults.clear());
+        later(&phone, &core).await;
+        eventually("sent", async || is_sent(&core).await).await;
+        assert_eq!(posts(&phone), 3);
+    }
+}

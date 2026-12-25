@@ -352,26 +352,74 @@ test('a failed post shows the reason and can be sent again or deleted', async ()
   expect(app.asked('post_cancel')).toEqual([{ postId: 'd1' }]);
 });
 
-test('a waiting post is checked again until it is published', async () => {
+test('a waiting post is read again when Rust says that it changed, and never by itself', async () => {
   vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
   try {
     const app = await open('SIGNED_IN', { post_pending: () => [pending] });
     await page().findByText('Waiting for a connection');
+    const asked = app.asked('post_pending').length;
+    vi.advanceTimersByTime(30_000);
+    expect(app.asked('post_pending')).toHaveLength(asked);
+    app.replace({ post_pending: () => [{ ...pending, state: 'UPLOADING' }] });
+    app.tell('POSTS_CHANGED');
+    expect(await page().findByText('Sending')).toBeInTheDocument();
     app.replace({
       post_pending: () => [],
       feed_list: () => feed([post('d1', { author: an, caption: 'Morning run' })]),
     });
-    // Let the first check end, because a check is skipped while another one runs.
-    await new Promise((resolve) => setTimeout(resolve));
-    vi.advanceTimersByTime(3_000);
+    app.tell('POSTS_CHANGED');
     expect(await screen.findByText('Your post is published.')).toBeInTheDocument();
     expect(page().queryByText('Not sent yet')).toBeNull();
-    const asked = app.asked('post_pending').length;
-    vi.advanceTimersByTime(30_000);
-    expect(app.asked('post_pending')).toHaveLength(asked);
+    expect(page().getByText('Morning run')).toBeInTheDocument();
   } finally {
     vi.useRealTimers();
   }
+});
+
+test('a change during a check is not lost', async () => {
+  const release: ((list: PendingPost[]) => void)[] = [];
+  const app = await open('SIGNED_IN', {
+    post_pending: () => new Promise((resolve) => release.push(resolve)),
+  });
+  await waitFor(() => expect(release).toHaveLength(1));
+  app.tell('POSTS_CHANGED');
+  await new Promise((resolve) => setTimeout(resolve));
+  release[0]?.([]);
+  await waitFor(() => expect(release).toHaveLength(2));
+  release[1]?.([pending]);
+  expect(await page().findByText('Waiting for a connection')).toBeInTheDocument();
+});
+
+test('an answer that is older than the last change does not stay', async () => {
+  let sent: ((post: PendingPost) => void) | undefined;
+  const app = await open('SIGNED_IN', {
+    media_pick: () => draft,
+    post_publish: () => new Promise((resolve) => (sent = resolve)),
+  });
+  await tap('Share a photo');
+  await tap('Choose a photo');
+  await tap('Publish');
+  await waitFor(() => expect(app.asked('post_publish')).toHaveLength(1));
+  // The post is sent before the answer to `post_publish` arrives.
+  app.tell('POSTS_CHANGED');
+  await new Promise((resolve) => setTimeout(resolve));
+  sent?.(pending);
+  await title('Feed');
+  await waitFor(() => expect(page().queryByText('Not sent yet')).toBeNull());
+});
+
+test('only a missing camera is called a missing camera', async () => {
+  await open('SIGNED_IN', {
+    media_pick: () => fail('CAPABILITY_UNAVAILABLE'),
+    media_capture: () => fail('CAPABILITY_UNAVAILABLE'),
+  });
+  await tap('Share a photo');
+  await tap('Take a photo');
+  expect(await page().findByRole('alert')).toHaveTextContent('No camera app is available');
+  await tap('Choose a photo');
+  await waitFor(() =>
+    expect(page().getByRole('alert')).toHaveTextContent('This is not available right now.'),
+  );
 });
 
 test('when reading the feed again fails, trying again reads its first page', async () => {

@@ -5,10 +5,13 @@ mod common;
 
 use std::{sync::Arc, time::Duration};
 
-use axum::{Router, http::StatusCode};
+use axum::{
+    Router,
+    http::{Method, StatusCode},
+};
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use common::*;
-use fitness_api::{App, auth::Verifier, jobs::Worker, router};
+use fitness_api::{App, auth::Verifier, config::StorageConfig, jobs::Worker, router, store::Store};
 use image::{ExtendedColorType, ImageEncoder, codecs::jpeg::JpegEncoder};
 use serde_json::{Value, json};
 use sqlx::PgPool;
@@ -452,4 +455,239 @@ async fn people_being_deleted_and_too_many_uploads_are_refused(db: PgPool) {
         assert_eq!(call(&app, leaving, method, &path).await, StatusCode::UNAUTHORIZED, "{method} {path}");
     }
     assert_eq!(ask_upload(&app, leaving, Uuid::new_v4(), 10).await.0, StatusCode::UNAUTHORIZED);
+}
+
+/// A lossless WebP of one colour. Such a file has about 30 bytes, whatever the size of the picture.
+fn one_colour(width: u32, height: u32) -> Vec<u8> {
+    let mut bits = Vec::new();
+    let mut add = |value: u32, count: u32| bits.extend((0..count).map(|n| value >> n & 1));
+    add(width - 1, 14);
+    add(height - 1, 14);
+    add(0, 4); // no transparency, version 0
+    add(0, 3); // no transform, no colour cache, no groups
+    for colour in [90, 160, 30, 255] {
+        // A code with a single symbol of eight bits, so that a pixel takes no space.
+        add(0b101, 3);
+        add(colour, 8);
+    }
+    add(0b0001, 4); // the same for distances, with a symbol of one bit
+    let mut data = vec![0x2f];
+    data.extend(bits.chunks(8).map(|byte| byte.iter().rev().fold(0u8, |all, bit| all << 1 | *bit as u8)));
+    let size = data.len() as u32;
+    data.resize(data.len().next_multiple_of(2), 0);
+    let mut file = b"RIFF".to_vec();
+    file.extend((data.len() as u32 + 12).to_le_bytes());
+    file.extend(b"WEBPVP8L");
+    file.extend(size.to_le_bytes());
+    file.extend(data);
+    file
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn a_small_file_with_a_huge_picture_is_refused(db: PgPool) {
+    let app = app(&db);
+    let author = person(&db, "author").await;
+    let (_, status, info) = upload(&app, author, one_colour(64, 32)).await;
+    assert_eq!((status, &info["width"], &info["height"]), (StatusCode::OK, &json!(64), &json!(32)));
+    // One pixel row more than 6 megapixels, and the largest sides that were ever allowed.
+    for (width, height) in [(3000, 2001), (9990, 9990)] {
+        let file = one_colour(width, height);
+        assert!(file.len() < 50);
+        let (_, status, problem) = upload(&app, author, file).await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{width} x {height}: {problem}");
+        assert_eq!(problem["fields"], json!([{ "field": "file", "reason": "notAnImage" }]));
+    }
+    // Just within the limit. It is made smaller.
+    let (_, status, info) = upload(&app, author, one_colour(3000, 2000)).await;
+    assert_eq!((status, &info["width"], &info["height"]), (StatusCode::OK, &json!(2048), &json!(1365)));
+}
+
+/// Ten uploads and slow storage must not take the database connections of everyone else (C6).
+#[sqlx::test(migrations = "./migrations")]
+async fn many_pictures_at_once_do_not_stop_the_others(db: PgPool) {
+    let storage = FakeStorage::start(&db, picture(40, 20)).await;
+    let app = app_with(&db, storage.store());
+    let (author, reader) = (person(&db, "author").await, person(&db, "reader").await);
+    let mut requests = Vec::new();
+    for _ in 0..10 {
+        let id = Uuid::new_v4();
+        assert_eq!(ask_upload(&app, author, id, 100).await.0, StatusCode::CREATED);
+        let app = app.clone();
+        requests.push(tokio::spawn(async move {
+            call(&app, author, "POST", &format!("/media/{id}/complete")).await
+        }));
+    }
+    while storage.downloads() < 3 {
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    assert_eq!(storage.downloads(), 3, "pictures are processed at the same time");
+    let feed = tokio::time::timeout(Duration::from_secs(5), call(&app, reader, "GET", "/feed")).await;
+    assert_eq!(feed.expect("the feed answers meanwhile"), StatusCode::OK);
+    storage.open();
+    for request in requests {
+        assert_eq!(request.await.unwrap(), StatusCode::OK);
+    }
+}
+
+/// Another request finishes or deletes the upload while this one reads the original or stores its picture.
+#[sqlx::test(migrations = "./migrations")]
+async fn finishing_twice_keeps_the_first_result(db: PgPool) {
+    let storage = FakeStorage::start(&db, picture(40, 20)).await;
+    storage.open();
+    let app = app_with(&db, storage.store());
+    let author = person(&db, "author").await;
+    let finished =
+        "UPDATE post_media SET status = 'READY', object_key = 'media/first.jpg', width = 7, height = 9";
+    let deleted = "DELETE FROM post_media";
+    // The first request also deletes the original. Only a file that was stored needs a job.
+    for (method, answer, files) in [(Method::GET, StatusCode::NOT_FOUND, 0), (Method::PUT, StatusCode::OK, 1)]
+    {
+        for sql in [finished, deleted] {
+            sqlx::raw_sql("DELETE FROM jobs; DELETE FROM post_media").execute(&db).await.unwrap();
+            let id = Uuid::new_v4();
+            ask_upload(&app, author, id, 100).await;
+            storage.on(method.clone(), sql, answer);
+            let path = format!("/api/v1/media/{id}/complete");
+            let (status, info) = send(&app, "POST", &path, Some(&token(author)), None).await;
+            if sql == finished {
+                let first = json!({ "mediaId": id, "width": 7, "height": 9 });
+                assert_eq!((status, info), (StatusCode::OK, first), "{method}");
+                assert_eq!(key_of(&db, id).await, "media/first.jpg");
+            } else {
+                assert_eq!(status, StatusCode::NOT_FOUND, "{method} {info}");
+            }
+            // The file that nobody uses is left to its job.
+            let left: i64 = sqlx::query_scalar(
+                "SELECT count(*) FROM jobs
+                 WHERE payload->>'key' LIKE 'media/%' AND (payload->'onlyIfUnused')::bool",
+            )
+            .fetch_one(&db)
+            .await
+            .unwrap();
+            assert_eq!(left, files);
+        }
+    }
+}
+
+/// The original may hold a location. Its link still works for some minutes after the picture is finished.
+#[sqlx::test(migrations = "./migrations")]
+async fn an_original_that_is_sent_again_is_removed(db: PgPool) {
+    let app = app(&db);
+    let author = person(&db, "author").await;
+    for path in ["/api/v1/me/avatar", "/api/v1/posts"] {
+        let (id, bytes) = (Uuid::new_v4(), picture(40, 20));
+        let (_, link) = ask_upload(&app, author, id, bytes.len()).await;
+        let url = link["url"].as_str().unwrap();
+        assert_eq!(put(url, "image/jpeg", bytes.clone()).await, 200);
+        let complete = format!("/media/{id}/complete");
+        assert_eq!(call(&app, author, "POST", &complete).await, StatusCode::OK);
+        assert_eq!(put(url, "image/jpeg", bytes).await, 200);
+        let (method, body) = if path.ends_with("avatar") {
+            ("PUT", json!({ "mediaId": id }))
+        } else {
+            ("POST", json!({ "id": Uuid::new_v4(), "mediaIds": [id] }))
+        };
+        let (status, answer) = send(&app, method, path, Some(&token(author)), Some(body)).await;
+        assert!(status.is_success(), "{path} {answer}");
+        let original = format!("uploads/{id}");
+        assert!(stored(&original).await);
+        run_jobs(&db).await;
+        assert!(!stored(&original).await, "{path}");
+    }
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn a_path_that_is_not_an_id_gets_the_usual_answer(db: PgPool) {
+    let app = app(&db);
+    let author = person(&db, "author").await;
+    let id = Uuid::new_v4();
+    for (method, path) in [
+        ("GET", "/users/x".to_owned()),
+        ("PUT", "/blocks/x".to_owned()),
+        ("DELETE", "/media/x".to_owned()),
+        ("GET", "/posts/x".to_owned()),
+        ("GET", format!("/posts/{id}/media/x")),
+        ("GET", "/posts/x/comments".to_owned()),
+        ("DELETE", "/comments/%ff".to_owned()),
+    ] {
+        let path = format!("/api/v1{path}");
+        let (status, problem) = send(&app, method, &path, Some(&token(author)), None).await;
+        let expected = json!({ "title": "Bad Request", "status": 400, "code": "VALIDATION" });
+        assert_eq!((status, problem), (StatusCode::BAD_REQUEST, expected), "{method} {path}");
+        assert_eq!(send(&app, method, &path, None, None).await.0, StatusCode::UNAUTHORIZED);
+    }
+}
+
+/// The API talks to storage inside the server's network, where a phone cannot reach it (C5).
+#[sqlx::test(migrations = "./migrations")]
+async fn links_for_phones_use_the_public_address(db: PgPool) {
+    let author = person(&db, "author").await;
+    let with_public = |address: &str| {
+        let config = StorageConfig { public_endpoint: Some(address.into()), ..storage_config() };
+        app_with(&db, Store::new(&config).unwrap())
+    };
+    // The same storage under another name. The signature must fit that name.
+    let public = storage_config().endpoint.replace("127.0.0.1", "localhost");
+    let app = with_public(&public);
+    let (media, status, info) = upload(&app, author, picture(40, 20)).await;
+    assert_eq!(status, StatusCode::OK, "{info}");
+    let post = publish(&db, author, media, "ONLY_ME").await;
+    let path = format!("/api/v1/posts/{post}/media/{media}");
+    let (_, link) = send(&app, "GET", &path, Some(&token(author)), None).await;
+    let url = link["url"].as_str().unwrap();
+    assert!(url.starts_with(&public));
+    assert_eq!(fetch(url).await.0, 200);
+
+    // The API's own calls work even when it cannot reach the public address.
+    let app = with_public("https://pictures.example.test");
+    let (id, bytes) = (Uuid::new_v4(), picture(40, 20));
+    let (_, link) = ask_upload(&app, author, id, bytes.len()).await;
+    assert!(link["url"].as_str().unwrap().starts_with("https://pictures.example.test/"));
+    store().put(&format!("uploads/{id}"), "image/jpeg", bytes).await.unwrap();
+    assert_eq!(call(&app, author, "POST", &format!("/media/{id}/complete")).await, StatusCode::OK);
+}
+
+/// Reads the setting as the real program does.
+#[sqlx::test(migrations = "./migrations")]
+async fn the_public_address_is_a_setting(db: PgPool) {
+    let reported = person(&db, "reported").await;
+    sqlx::query("UPDATE profiles SET avatar_object_key = 'avatars/x.jpg' WHERE id = $1")
+        .bind(reported)
+        .execute(&db)
+        .await
+        .unwrap();
+    let report: Uuid = sqlx::query_scalar(
+        "INSERT INTO content_reports (target_kind, target_id, reason) VALUES ('USER', $1, 'SPAM') RETURNING id",
+    )
+    .bind(reported)
+    .fetch_one(&db)
+    .await
+    .unwrap();
+    let mut database: url::Url = std::env::var("DATABASE_URL").unwrap().parse().unwrap();
+    database.set_path(db.connect_options().get_database().unwrap());
+    let storage = storage_config();
+    for (public, expected) in [
+        (Some("https://pictures.example.test"), Some("https://pictures.example.test/")),
+        (Some(""), Some(storage.endpoint.as_str())),
+        (None, Some(storage.endpoint.as_str())),
+        (Some("no address"), None),
+    ] {
+        let mut program = std::process::Command::new(env!("CARGO_BIN_EXE_fitness-api"));
+        program.args(["reports", &report.to_string(), "--link"]).env_remove("S3_PUBLIC_ENDPOINT").envs([
+            ("DATABASE_URL", database.as_str()),
+            ("S3_ENDPOINT", &storage.endpoint),
+            ("S3_REGION", &storage.region),
+            ("S3_BUCKET", &storage.bucket),
+            ("S3_ACCESS_KEY", &storage.access_key),
+            ("S3_SECRET_KEY", &storage.secret_key),
+        ]);
+        if let Some(public) = public {
+            program.env("S3_PUBLIC_ENDPOINT", public);
+        }
+        let output = program.output().unwrap();
+        assert_eq!(output.status.success(), expected.is_some(), "{public:?}");
+        let text = String::from_utf8(output.stdout).unwrap();
+        assert!(expected.is_none_or(|start| text.starts_with(start)), "{public:?}");
+    }
 }

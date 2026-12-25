@@ -11,9 +11,12 @@ mod health_source;
 #[cfg(target_os = "android")]
 mod jni;
 mod media;
+#[cfg(test)]
+mod phone;
 mod photo_commands;
 mod run_commands;
 mod social_commands;
+mod watch;
 
 use tauri::{App, Manager, RunEvent, WebviewWindowBuilder};
 
@@ -38,6 +41,7 @@ pub fn run() {
             run_commands::run_finish,
             run_commands::run_recover,
             run_commands::run_watch,
+            watch::app_watch,
             social_commands::auth_sign_in_google,
             social_commands::auth_sign_out,
             social_commands::profile_create,
@@ -105,7 +109,7 @@ pub fn run() {
 fn setup(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
     let dir = app.path().app_data_dir()?;
     let core = tauri::async_runtime::block_on(core::get(&dir))?;
-    app.manage(run_commands::Watcher::default());
+    app.manage(watch::Watchers::default());
     app.manage(core.clone());
     android::start(app.handle(), core.clone());
     if let Some(window) = app.config().app.windows.first() {

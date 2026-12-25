@@ -1,20 +1,17 @@
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 
 use fitness_contracts::{
     ActiveRun, ErrorCode, RecoveryChoice, RunRecoverRequest, RunRequest, RunStartRequest,
 };
 use fitness_mobile_core::{Account, CoreError, MobileCore, runs::RunCommand};
-use tauri::{AppHandle, State, async_runtime::JoinHandle, ipc::Channel};
+use tauri::{AppHandle, State, ipc::Channel};
 use tauri_plugin_android_platform::{AndroidPlatformExt, PermissionResult};
 
 use crate::{
     commands::{Reply, failed},
     health_commands::platform_failed,
+    watch::Watchers,
 };
-
-/// The task that sends progress to the current page.
-#[derive(Default)]
-pub struct Watcher(Mutex<Option<JoinHandle<()>>>);
 
 #[tauri::command]
 pub async fn run_current(core: State<'_, MobileCore>) -> Reply<Option<ActiveRun>> {
@@ -84,12 +81,12 @@ pub async fn run_recover(
 #[tauri::command]
 pub fn run_watch(
     core: State<'_, MobileCore>,
-    watcher: State<'_, Watcher>,
+    watchers: State<'_, Watchers>,
     channel: Channel<Option<ActiveRun>>,
 ) {
     // Holds the account no longer than needed: it may be closed while the page still watches.
     let progress = core.account().map(|account| account.runs.subscribe());
-    let task = tauri::async_runtime::spawn(async move {
+    watchers.run.replace(async move {
         let Some(mut progress) = progress else {
             let _ = channel.send(None);
             return;
@@ -101,10 +98,6 @@ pub fn run_watch(
             }
         }
     });
-    let previous = watcher.0.lock().unwrap_or_else(|e| e.into_inner()).replace(task);
-    if let Some(previous) = previous {
-        previous.abort();
-    }
 }
 
 async fn ask_permissions(app: &AppHandle) -> Reply<()> {

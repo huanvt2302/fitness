@@ -12,8 +12,7 @@
 
   const action = new Action();
 
-  const retry = (postId: string) =>
-    action.run(async () => posts.setPending(await call('post_retry', { postId })));
+  const retry = (postId: string) => action.run(() => posts.setPending(call('post_retry', { postId })));
 
   async function cancel(postId: string) {
     const text = [t('pending.cancel.text')];

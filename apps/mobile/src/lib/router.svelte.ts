@@ -50,6 +50,7 @@ class Router {
   stop() {
     removeEventListener('popstate', this.#popped);
     this.stack = [entry({ name: 'feed' })];
+    this.#going?.finish();
     this.#going = undefined;
   }
 
@@ -73,7 +74,11 @@ class Router {
     return done;
   };
 
-  home = () => this.back(this.stack.length - 1);
+  /** A step back that is still on its way ends first, because it can stop above the first screen. */
+  home = async () => {
+    await this.#going?.done;
+    await this.back(this.stack.length - 1);
+  };
 
   /** The feed is always the first step, so back leads there from every other tab. */
   async tab(name: TabName) {

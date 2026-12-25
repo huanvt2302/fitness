@@ -1,6 +1,6 @@
 import { Channel, invoke } from '@tauri-apps/api/core';
 
-import type { ActiveRun, Commands, IpcError } from './bindings';
+import type { ActiveRun, AppEvent, Commands, IpcError } from './bindings';
 
 export type * from './bindings';
 
@@ -43,4 +43,10 @@ export function call<K extends Name>(name: K, ...args: Args<K>): Promise<Command
 export async function watchRun(update: (run: ActiveRun | null) => void): Promise<void> {
   const channel = new Channel<ActiveRun | null>(update);
   await send('run_watch', { channel });
+}
+
+/** Calls `update` when something changed without the interface. Rust replaces an earlier watcher. */
+export async function watchApp(update: (event: AppEvent) => void): Promise<void> {
+  const channel = new Channel<AppEvent>(update);
+  await send('app_watch', { channel });
 }

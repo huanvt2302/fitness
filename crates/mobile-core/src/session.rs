@@ -1,6 +1,9 @@
 //! Sign-in with Google, the session and sign-out. The access token stays in memory.
 
-use std::{sync::Arc, time::Duration};
+use std::{
+    sync::{Arc, atomic::Ordering::SeqCst},
+    time::Duration,
+};
 
 use aws_lc_rs::{
     digest,
@@ -8,7 +11,6 @@ use aws_lc_rs::{
 };
 use fitness_contracts::{MyProfile, SessionState};
 use serde::{Deserialize, Serialize};
-use tokio::sync::OwnedMutexGuard;
 use uuid::Uuid;
 
 use crate::{
@@ -16,6 +18,7 @@ use crate::{
     accounts::{self, Step},
     api::{Call, Grant, Http, Proof, RefreshError},
     core::View,
+    deletion::Answer,
 };
 
 pub const SECRET: &str = "session";
@@ -109,6 +112,7 @@ impl MobileCore {
         if let Err(error) = &profile
             && error.names("account", "deleting")
         {
+            self.settle_deletion(grant.user.id);
             return profile.map(|_| SessionState::SignedOut);
         }
         let account = self.open_account(grant.user.id).await?;
@@ -126,18 +130,40 @@ impl MobileCore {
         self.session_state(&account).await
     }
 
+    /// The account of this person is being deleted. If the request came from this phone, its records go too.
+    fn settle_deletion(&self, user: Uuid) {
+        // A run can keep the account open. Then the question stays for the next sign-in.
+        let is_open = self.account().is_some_and(|account| account.id == user);
+        if !is_open && accounts::deletion_asked(&self.0.dir, user) {
+            self.log("delete the records", accounts::erase_records(&self.0.dir, user));
+        }
+    }
+
     /// Ends the session on this phone, with or without a connection. Fitness records stay.
     pub async fn sign_out(&self) -> Result<(), CoreError> {
         let platform = self.platform().await?;
         let _gate = self.0.gate.lock().await;
         let account = self.account();
-        let mut access = None;
+        let (mut access, mut notice) = (None, None);
         if let Some(account) = &account {
             account.runs.seal().await?;
             access = tokio::time::timeout(FAREWELL, self.usable_token(account.id, None))
                 .await
                 .ok()
                 .and_then(Result::ok);
+            if let Some(access) = &access
+                && accounts::is_unanswered(&self.0.dir, account.id)
+            {
+                // The last chance to learn the answer with this session.
+                match tokio::time::timeout(FAREWELL, self.request_deletion(account, access)).await {
+                    Ok(Answer::Accepted) => {
+                        self.erase(account, access).await;
+                        return Ok(());
+                    }
+                    Ok(Answer::Refused(_)) => notice = Some(Notice::DeletionRefused),
+                    Ok(Answer::Unknown(_)) | Err(_) => {}
+                }
+            }
             if let Err(error) = accounts::write_task(&self.0.dir, account.id, Step::SignOut) {
                 account.runs.unseal().await;
                 return Err(error);
@@ -146,12 +172,15 @@ impl MobileCore {
         let mut done = self.clear_session().await;
         if let Some(account) = &account {
             done &= self.close(account, Step::SignOut).await;
+        } else {
+            // It could not be opened, or nobody was signed in.
+            done &= self.log("close the account", accounts::forget_active(&self.0.dir));
         }
-        if done {
+        if done && account.is_some() {
             // Otherwise the next start repeats the cleaning.
             self.log("clear the task", accounts::clear_task(&self.0.dir));
         }
-        self.session_changed(None);
+        self.session_changed(notice);
         if let (Some(access), Ok(http)) = (access, self.http()) {
             self.revoke(http, &access).await;
         }
@@ -206,12 +235,10 @@ impl MobileCore {
 
     async fn usable_token(&self, user: Uuid, refused: Option<&str>) -> Result<String, TokenError> {
         // Whoever waits here gets the token that the one before has renewed.
-        let slot = self.0.session.clone().lock_owned().await;
-        let Slot::Open(session) = &*slot else { return Err(CoreError::Unauthenticated.into()) };
-        if session.user != user {
-            return Err(CoreError::Unauthenticated.into());
-        }
-        if session.saved
+        let turn = self.0.renewing.clone().lock_owned().await;
+        if let Slot::Open(session) = &*self.0.session.lock().await
+            && session.user == user
+            && session.saved
             && let Some(token) = session.valid_token(self.0.clock.mono_ms())
             && refused != Some(token.as_str())
         {
@@ -219,26 +246,59 @@ impl MobileCore {
         }
         // In its own task: a caller that stops waiting must not lose a renewed session.
         let core = self.clone();
-        tokio::spawn(async move { core.renew(slot).await })
-            .await
-            .map_err(|_| CoreError::Unexpected("renewal stopped"))?
+        tokio::spawn(async move {
+            let _turn = turn;
+            core.renew(user).await
+        })
+        .await
+        .map_err(|_| CoreError::Unexpected("renewal stopped"))?
     }
 
-    async fn renew(&self, mut slot: OwnedMutexGuard<Slot>) -> Result<String, TokenError> {
-        let Slot::Open(session) = &mut *slot else { return Err(CoreError::Unauthenticated.into()) };
+    async fn renew(&self, user: Uuid) -> Result<String, TokenError> {
         let now = self.0.clock.mono_ms();
-        // A session that could not be saved the last time is new. Only saving it is left.
-        if session.saved || session.valid_token(now).is_none() {
-            match self.http()?.refresh(&session.refresh_token).await {
-                Ok(grant) if grant.user.id == session.user => *session = Session::new(grant, now),
-                Ok(_) => return Err(CoreError::Unexpected("another person's session").into()),
-                Err(RefreshError::Temporary(error)) => return Err(error.into()),
+        let old = match &mut *self.0.session.lock().await {
+            Slot::Open(session) if session.user == user => {
+                if !session.saved && session.valid_token(now).is_some() {
+                    // It could not be saved the last time. Only that is left.
+                    return self.save_and_use(session).await;
+                }
+                session.refresh_token.clone()
+            }
+            _ => return Err(CoreError::Unauthenticated.into()),
+        };
+        // The session is not locked now, so that signing out does not wait for a bad connection.
+        let http = self.http()?;
+        let answer = http.refresh(&old).await;
+        let mut slot = self.0.session.lock().await;
+        match &mut *slot {
+            Slot::Open(session) if session.refresh_token == old => match answer {
+                Ok(grant) if grant.user.id == user => {
+                    *session = Session::new(grant, now);
+                    self.save_and_use(session).await
+                }
+                Ok(_) => Err(CoreError::Unexpected("another person's session").into()),
+                Err(RefreshError::Temporary(error)) => Err(error.into()),
                 Err(RefreshError::Ended) => {
                     self.empty(&mut slot).await;
-                    return Err(TokenError::Ended);
+                    Err(TokenError::Ended)
                 }
+            },
+            current => {
+                // Signed out or signed in again meanwhile, so nobody will use the renewed session.
+                let token = match current {
+                    Slot::Open(session) if session.user == user => session.valid_token(now).cloned(),
+                    _ => None,
+                };
+                drop(slot);
+                if let Ok(grant) = answer {
+                    self.revoke(http, &grant.access_token).await;
+                }
+                Ok(token.ok_or(CoreError::Unauthenticated)?)
             }
         }
+    }
+
+    async fn save_and_use(&self, session: &mut Session) -> Result<String, TokenError> {
         self.save(session).await?;
         session.access_token.clone().ok_or(CoreError::Unexpected("no token").into())
     }
@@ -274,6 +334,11 @@ impl MobileCore {
         let mut slot = self.0.session.lock().await;
         if !matches!(*slot, Slot::Unknown) {
             return Ok(());
+        }
+        if self.0.unopened.load(SeqCst) {
+            // Until this works, the stored session stays as it is.
+            self.set_account(accounts::open_last(&self.0.dir, &self.0.clock).await?);
+            self.0.unopened.store(false, SeqCst);
         }
         let platform = self.0.platform.get().ok_or(CoreError::Vault)?;
         let text = platform.vault.load(SECRET).await.map_err(|_| CoreError::Vault)?;
@@ -320,8 +385,7 @@ impl MobileCore {
             if !matches!(&*slot, Slot::Open(session) if session.user == account.id) {
                 return;
             }
-            let task = accounts::read_task(&self.0.dir);
-            let ours = task.is_some_and(|t| t.account == account.id && t.step == Step::DeletionSent);
+            let ours = accounts::deletion_asked(&self.0.dir, account.id);
             let step = if ours { Step::DeletionAccepted } else { Step::SignOut };
             self.log("save the task", accounts::write_task(&self.0.dir, account.id, step));
             self.empty(&mut slot).await;
@@ -369,7 +433,12 @@ impl MobileCore {
         let nonce = random_hex()?;
         let hashed = hex(digest::digest(&digest::SHA256, nonce.as_bytes()).as_ref());
         match platform.identity.google_token(client, &hashed).await {
-            Ok(token) => Ok(token.map(|token| Proof { token, nonce, issuer: None })),
+            Ok(token) => Ok(token.map(|token| Proof {
+                token,
+                nonce,
+                #[cfg(debug_assertions)]
+                dev_issuer: None,
+            })),
             Err(IdentityError::Unavailable) => Err(CoreError::Unavailable("google", "unavailable")),
             Err(IdentityError::Failed) => Err(CoreError::Unexpected("Google sign-in")),
         }
@@ -382,7 +451,7 @@ fn dev_proof(dir: &std::path::Path, issuer: &str) -> Option<Proof> {
     let text = std::fs::read_to_string(dir.join("dev-id-token")).ok()?;
     let mut lines = text.lines().map(str::trim);
     let (token, nonce) = (lines.next()?.to_owned(), lines.next()?.to_owned());
-    Some(Proof { token, nonce, issuer: Some(issuer.to_owned()) })
+    Some(Proof { token, nonce, dev_issuer: Some(issuer.to_owned()) })
 }
 
 fn random_hex() -> Result<String, CoreError> {

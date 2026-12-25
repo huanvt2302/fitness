@@ -8,6 +8,7 @@ import { call, type MediaDraft } from './ipc';
 export class Draft {
   picture = $state.raw<MediaDraft | null>(null);
   action = new Action();
+  #from = $state<'media_pick' | 'media_capture'>();
   #closed = false;
 
   constructor() {
@@ -18,14 +19,14 @@ export class Draft {
   }
 
   get errorText(): string | undefined {
-    const code = this.action.error?.code;
-    if (code === 'VALIDATION') return t('compose.unreadable');
-    return code === 'CAPABILITY_UNAVAILABLE' ? t('compose.noCamera') : undefined;
+    const missing = this.action.error?.code === 'CAPABILITY_UNAVAILABLE';
+    return missing && this.#from === 'media_capture' ? t('compose.noCamera') : undefined;
   }
 
   /** Closing Android's picker answers `null` and changes nothing. */
   choose = (from: 'media_pick' | 'media_capture') =>
     this.action.run(async () => {
+      this.#from = from;
       const chosen = await call(from);
       if (!chosen) return;
       this.discard();

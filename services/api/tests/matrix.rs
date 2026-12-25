@@ -990,6 +990,10 @@ async fn declined_looks_pending_through_every_story(db: PgPool) {
     assert_eq!(play(&db, &author_blocks).await, ["NONE", "NONE"]);
     let sender_blocks = [(Pending, "PUT", "/blocks/{author}"), (Pending, "DELETE", "/blocks/{author}")];
     assert_eq!(play(&db, &sender_blocks).await, ["NONE", "NONE"]);
+    let [block, unblock] = sender_blocks;
+    assert_eq!(play(&db, &[block, unblock, SEND, CANCEL, SEND]).await, ["REQUEST_RECEIVED", "NONE"]);
+    assert_eq!(play(&db, &[block, unblock, AUTHOR_ASKS]).await, ["REQUEST_SENT", "REQUEST_SENT"]);
+    assert_eq!(play(&db, &[CANCEL, block, unblock, SEND, AUTHOR_ASKS]).await, ["FRIEND", "FRIEND"]);
 }
 
 /// The person who declined is not asked again, whatever the sender does.
@@ -997,15 +1001,38 @@ async fn declined_looks_pending_through_every_story(db: PgPool) {
 async fn a_declined_request_never_comes_back(db: PgPool) {
     let world = World::new(&db, Declined, "FRIENDS", true).await;
     let (author, viewer) = (world.target.person, world.viewer.unwrap());
-    for method in ["POST", "DELETE", "POST", "POST", "DELETE", "DELETE"] {
-        let path = format!("/friend-requests/{author}");
+    let mut blocked = false;
+    for (method, kind) in [
+        ("POST", "friend-requests"),
+        ("DELETE", "friend-requests"),
+        ("POST", "friend-requests"),
+        ("POST", "friend-requests"),
+        ("DELETE", "friend-requests"),
+        ("DELETE", "friend-requests"),
+        ("PUT", "blocks"),
+        ("PUT", "blocks"),
+        ("DELETE", "blocks"),
+        ("POST", "friend-requests"),
+        ("PUT", "blocks"),
+        ("DELETE", "blocks"),
+        ("DELETE", "blocks"),
+        ("DELETE", "friend-requests"),
+        ("POST", "friend-requests"),
+    ] {
+        let path = format!("/{kind}/{author}");
         assert_eq!(world.ask(Some(viewer), method, &path, Value::Null).await.status, 200);
+        if kind == "blocks" {
+            blocked = method == "PUT";
+        }
         for filter in ["RECEIVED", "SENT", "FRIENDS"] {
             let list = world.get(author, &format!("/people?filter={filter}")).await;
-            assert!(list.status == 200 && !list.contains(viewer), "{method}, {filter}: {list:?}");
+            assert!(list.status == 200 && !list.contains(viewer), "{method} {kind}, {filter}: {list:?}");
+        }
+        if blocked {
+            continue;
         }
         let profile = world.get(author, &format!("/users/{viewer}")).await;
-        assert_eq!(relationship(&profile.body), "NONE", "{method}: {profile:?}");
+        assert_eq!(relationship(&profile.body), "NONE", "{method} {kind}: {profile:?}");
     }
     finish(world.problems.take());
 }

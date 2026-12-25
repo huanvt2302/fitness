@@ -5,7 +5,7 @@ use std::time::Duration;
 use axum::{
     Json, Router,
     extract::{
-        Path, Query, State,
+        Query, State,
         rejection::{JsonRejection, QueryRejection},
     },
     http::{StatusCode, header},
@@ -26,7 +26,7 @@ use crate::{
     App,
     error::ApiError,
     limits::Limit,
-    shared::{CARD, Cursor, MAX_PAGE_SIZE, Member, PAGE_SIZE, activities, card},
+    shared::{CARD, Cursor, MAX_PAGE_SIZE, Member, PAGE_SIZE, Path, activities, card},
 };
 
 const SEARCH_RESULTS: i64 = 20;
@@ -339,6 +339,16 @@ impl Pair {
         .await
     }
 
+    /// Hides a declined request from its sender. The row stays, so that asking again does not reach the person
+    /// who declined.
+    async fn withdraw(&mut self) -> Result<(), ApiError> {
+        self.run(
+            "UPDATE friendships SET withdrawn_at = COALESCE(withdrawn_at, now()), updated_at = now()
+             WHERE user_low = LEAST($1, $2) AND user_high = GREATEST($1, $2)",
+        )
+        .await
+    }
+
     /// Saves, and answers with the relationship as it is now.
     async fn finish(mut self) -> Result<Json<Relationship>, ApiError> {
         let sql = format!("SELECT {RELATION} FROM profiles u {WITH_FRIENDSHIP} WHERE u.id = $2");
@@ -390,14 +400,7 @@ async fn cancel(State(app): State<App>, Member(viewer): Member, Path(other): Pat
     let mut pair = Pair::lock_visible(&app, viewer, other).await?;
     match pair.link().await? {
         Some(link) if link.mine && link.status == "PENDING" => pair.separate().await?,
-        // Kept, so that asking again does not reach the person who declined.
-        Some(link) if link.mine && link.status == "DECLINED" => {
-            pair.run(
-                "UPDATE friendships SET withdrawn_at = COALESCE(withdrawn_at, now()), updated_at = now()
-                 WHERE user_low = LEAST($1, $2) AND user_high = GREATEST($1, $2)",
-            )
-            .await?;
-        }
+        Some(link) if link.mine && link.status == "DECLINED" => pair.withdraw().await?,
         _ => {}
     }
     pair.finish().await
@@ -471,7 +474,11 @@ async fn block(State(app): State<App>, Member(viewer): Member, Path(other): Path
     if !pair.visible {
         return Err(ApiError::NotFound);
     }
-    pair.separate().await?;
+    match pair.link().await? {
+        // Otherwise blocking and unblocking would let the sender ask the same person again.
+        Some(link) if link.mine && link.status == "DECLINED" => pair.withdraw().await?,
+        _ => pair.separate().await?,
+    }
     pair.run("INSERT INTO blocked_users (blocker_id, blocked_id) VALUES ($1, $2)").await?;
     pair.finish().await
 }

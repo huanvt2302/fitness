@@ -2,7 +2,8 @@
 //!
 //! `account-<id>.db` holds an account's records. `social/<id>/` holds its drafts and saved pictures, and exists
 //! while the account may have social data. `active-account` names the open account. `unfinished-task` names
-//! work that must be completed if the app stops in the middle of it.
+//! work that must be completed if the app stops in the middle of it. `account-<id>.deletion-asked` exists while
+//! the answer to a request to delete that account is unknown.
 
 use std::{
     collections::HashMap,
@@ -47,7 +48,7 @@ pub enum Step {
     /// The session ended by itself. Unsent posts stay for the same account.
     SessionEnded,
     SignOut,
-    /// The server's answer to the request is not known yet.
+    /// The server's answer to the request is not known yet. The session that sent it asks again.
     DeletionSent,
     /// The server deletes the account, so its records on this phone go too.
     DeletionAccepted,
@@ -173,21 +174,32 @@ async fn wipe_others(dir: &Path, keep: Uuid) -> Result<(), CoreError> {
     Ok(())
 }
 
+/// Records that cannot be opened must not keep other people out. In that case only the files are deleted, and an
+/// empty folder stays, so that the next sign-in tries again.
 async fn wipe_closed(dir: &Path, id: Uuid) -> Result<(), CoreError> {
     let folder = social_folder(dir, id);
     if !Storage::file(dir, id).exists() {
         return Ok(files::remove_folder(&folder)?);
     }
-    let storage = Storage::open(dir, id).await?;
-    let result = wipe_social(&storage, &folder).await;
-    storage.close().await;
-    result
+    let wiped = async {
+        let storage = Storage::open(dir, id).await?;
+        let result = wipe_social(&storage, &folder).await;
+        storage.close().await;
+        result
+    };
+    if let Err(error) = wiped.await {
+        tracing::error!(%error, "unsent posts stay in records that cannot be opened");
+        files::remove_folder(&folder)?;
+        std::fs::create_dir_all(&folder)?;
+    }
+    Ok(())
 }
 
-fn erase_records(dir: &Path, id: Uuid) -> Result<(), CoreError> {
+pub fn erase_records(dir: &Path, id: Uuid) -> Result<(), CoreError> {
     files::remove_folder(&social_folder(dir, id))?;
     let file = Storage::file(dir, id);
-    for part in [beside(&file, "-wal"), beside(&file, "-shm"), file] {
+    // The question goes last. Until then, this can be repeated.
+    for part in [beside(&file, "-wal"), beside(&file, "-shm"), file, question(dir, id)] {
         files::remove(&part)?;
     }
     Ok(files::sync_folder(&Storage::file(dir, id))?)
@@ -245,17 +257,55 @@ pub fn clear_task(dir: &Path) -> Result<(), CoreError> {
     Ok(files::sync_folder(&file)?)
 }
 
+fn question(dir: &Path, id: Uuid) -> PathBuf {
+    dir.join(format!("account-{id}.deletion-asked"))
+}
+
+/// True while the server may have accepted a request from this phone to delete the account. Unlike the task, this
+/// outlives the session, so that a later sign-in can still settle it.
+pub fn deletion_asked(dir: &Path, id: Uuid) -> bool {
+    question(dir, id).exists()
+}
+
+/// True if the present session sent the request, so that it asks again.
+pub fn is_unanswered(dir: &Path, id: Uuid) -> bool {
+    read_task(dir).is_some_and(|task| task.account == id && task.step == Step::DeletionSent)
+}
+
+/// Call before the request is sent.
+pub fn ask_deletion(dir: &Path, id: Uuid) -> Result<(), CoreError> {
+    write_task(dir, id, Step::DeletionSent)?;
+    Ok(files::write_whole(&question(dir, id), b"")?)
+}
+
+pub fn deletion_refused(dir: &Path, id: Uuid) -> Result<(), CoreError> {
+    files::remove(&question(dir, id))?;
+    clear_task(dir)
+}
+
+/// The server knows of no deletion, so a request from an earlier session did not arrive. One from the present
+/// session can still be on its way.
+pub fn not_deleting(dir: &Path, id: Uuid) -> Result<(), CoreError> {
+    if !deletion_asked(dir, id) || is_unanswered(dir, id) {
+        return Ok(());
+    }
+    Ok(files::remove(&question(dir, id))?)
+}
+
+pub fn forget_active(dir: &Path) -> Result<(), CoreError> {
+    Ok(files::remove(&dir.join(ACTIVE))?)
+}
+
 /// Finishes cleaning that was interrupted, then opens the account named by `active-account`.
 pub async fn open_last(dir: &Path, clock: &Arc<dyn Clock>) -> Result<Option<Arc<Account>>, CoreError> {
-    std::fs::create_dir_all(dir)?;
     match read_task(dir) {
         Some(Task { account, step: Step::SignOut }) => {
             wipe_closed(dir, account).await?;
-            files::remove(&dir.join(ACTIVE))?;
+            forget_active(dir)?;
         }
         Some(Task { account, step: Step::DeletionAccepted }) => {
             erase_records(dir, account)?;
-            files::remove(&dir.join(ACTIVE))?;
+            forget_active(dir)?;
         }
         _ => {}
     }
@@ -304,7 +354,7 @@ impl MobileCore {
             return false;
         }
         self.set_account(None);
-        done &= self.log("close the account", files::remove(&self.0.dir.join(ACTIVE)));
+        done &= self.log("close the account", forget_active(&self.0.dir));
         account.storage.close().await;
         if step == Step::DeletionAccepted {
             done &= self.log("delete the records", erase_records(&self.0.dir, account.id));

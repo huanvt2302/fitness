@@ -4,12 +4,24 @@
   import { Action } from './lib/action.svelte';
   import ErrorBox from './lib/components/ErrorBox.svelte';
   import Loading from './lib/components/Loading.svelte';
+  import { watchApp, type AppEvent } from './lib/ipc';
+  import { posts } from './lib/posts.svelte';
   import { router } from './lib/router.svelte';
   import { session } from './lib/session.svelte';
   import Shell from './Shell.svelte';
 
   const starting = new Action();
-  const load = () => starting.run(() => session.load());
+  const load = () =>
+    starting.run(async () => {
+      // First, so that no change is missed between the two.
+      await watchApp(changed);
+      await session.load();
+    });
+
+  function changed(event: AppEvent) {
+    if (event === 'POSTS_CHANGED') posts.pendingChanged();
+    else void session.follow(event);
+  }
 
   onMount(() => {
     router.start();

@@ -69,8 +69,9 @@ impl Call {
 pub struct Proof {
     pub token: String,
     pub nonce: String,
-    /// Another issuer than Google. Only debug builds set it.
-    pub issuer: Option<String>,
+    /// The local test issuer instead of Google.
+    #[cfg(debug_assertions)]
+    pub dev_issuer: Option<String>,
 }
 
 /// A new session. It has no `Debug`, so that its tokens cannot be printed.
@@ -123,8 +124,10 @@ impl Http {
     }
 
     pub async fn sign_in(&self, proof: &Proof) -> Result<Grant, CoreError> {
-        let body = match &proof.issuer {
-            None => json!({ "provider": "google", "id_token": proof.token, "nonce": proof.nonce }),
+        let body = json!({ "provider": "google", "id_token": proof.token, "nonce": proof.nonce });
+        #[cfg(debug_assertions)]
+        let body = match &proof.dev_issuer {
+            None => body,
             Some(issuer) => json!({ "provider": issuer, "issuer": issuer, "client_id": "dev-client",
                 "id_token": proof.token, "nonce": proof.nonce }),
         };

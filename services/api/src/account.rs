@@ -23,13 +23,12 @@ use crate::{
     error::ApiError,
     jobs::{Job, enqueue},
     limits::Limit,
+    media::{forget_upload, process},
     shared::{Member, activities, activity_text, visibility, visibility_text},
 };
 
 const AVATAR_SIDE: u32 = 512;
 const AVATAR_QUALITY: u8 = 85;
-/// Stored pictures are JPEG files of at most 2048 pixels a side, far below this.
-const MAX_PICTURE_BYTES: usize = 10 * 1024 * 1024;
 const UNUSED_AFTER: Duration = Duration::from_secs(60 * 60);
 
 pub fn routes() -> Router<App> {
@@ -167,11 +166,11 @@ async fn set_avatar(
     let Some(source) = usable_media(&app, viewer, media_id).await? else {
         return already_set(&app, viewer, media_id).await;
     };
-    let bytes = store.get(&source, MAX_PICTURE_BYTES).await?.ok_or(NOT_READY)?;
-    let square = tokio::task::spawn_blocking(move || square_picture(&bytes))
-        .await
-        .map_err(|_| ApiError::Storage("picture processing stopped".to_owned()))?
-        .ok_or(NOT_READY)?;
+    let Some(square) = process(store, &source, square_picture).await? else {
+        // The same request arrived twice, and the first one has used up the picture.
+        return already_set(&app, viewer, media_id).await;
+    };
+    let square = square.ok_or(NOT_READY)?;
     let key = format!("avatars/{}.jpg", Uuid::new_v4());
     // Saved first, so that the file is removed even if the server stops before the profile names it.
     let cleanup = Job::DeleteObject { key: key.clone(), only_if_unused: true };
@@ -223,6 +222,8 @@ async fn attach_avatar(app: &App, viewer: Uuid, media: Uuid, key: &str) -> Resul
     for key in [Some(source), old].into_iter().flatten() {
         enqueue(&mut tx, &Job::DeleteObject { key, only_if_unused: false }, Duration::ZERO).await?;
     }
+    // Without the media row, nothing else would remember the original.
+    forget_upload(&mut tx, media).await?;
     tx.commit().await?;
     Ok(true)
 }
@@ -269,7 +270,13 @@ async fn save_avatar(
 /// The middle of the picture. The stored file has no metadata, and none is added.
 fn square_picture(bytes: &[u8]) -> Option<Vec<u8>> {
     let picture = ImageReader::with_format(Cursor::new(bytes), ImageFormat::Jpeg).decode().ok()?;
-    let square = picture.resize_to_fill(AVATAR_SIDE, AVATAR_SIDE, FilterType::Triangle).into_rgb8();
+    let (width, height) = (picture.width(), picture.height());
+    let side = width.min(height);
+    // Cut first. `resize_to_fill` would make a narrow picture enormous before cutting it.
+    let square = picture
+        .crop_imm((width - side) / 2, (height - side) / 2, side, side)
+        .resize_exact(AVATAR_SIDE, AVATAR_SIDE, FilterType::Triangle)
+        .into_rgb8();
     let mut out = Vec::new();
     square.write_with_encoder(JpegEncoder::new_with_quality(&mut out, AVATAR_QUALITY)).ok()?;
     Some(out)

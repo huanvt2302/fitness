@@ -6,7 +6,7 @@ use common::{
     fake::{Fault, post},
     user,
 };
-use fitness_contracts::{ErrorCode, IpcError, PageRequest, PostRequest, UserToggleRequest};
+use fitness_contracts::{ErrorCode, IpcError, PageRequest, PostRequest, UserRequest, UserToggleRequest};
 use fitness_mobile_core::MobileCore;
 
 const POST: &str = "00000000-0000-0000-0000-0000000000aa";
@@ -107,4 +107,46 @@ async fn blocking_and_deleting_remove_copies_from_the_phone() {
     core.delete_post(PostRequest { post_id: POST.parse().unwrap() }).await.unwrap();
     phone.server.cut().await;
     assert_eq!(code(&core, &path).await, ErrorCode::Offline);
+}
+
+#[tokio::test]
+async fn blocking_also_removes_pictures_of_older_posts() {
+    let (phone, core, path) = with_post().await;
+    core.picture(&path).await.unwrap();
+    // The post is not on the first page any more.
+    phone.server.with(|s| s.posts.clear());
+    core.feed(PageRequest::default()).await.unwrap();
+    phone.server.reply(
+        &format!("DELETE /friends/{}", user(2)),
+        200,
+        serde_json::json!({ "kind": "NONE", "isCloseFriend": false }),
+    );
+    core.remove_friend(UserRequest { user_id: user(2) }).await.unwrap();
+    phone.server.cut().await;
+    assert_eq!(code(&core, &path).await, ErrorCode::Offline);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 8)]
+async fn a_picture_that_is_saved_twice_at_once_is_never_empty() {
+    let (phone, core) = Phone::signed_in().await;
+    let end = JPEG.len() - 2;
+    let big = [&JPEG[..end], &vec![7; 100_000], &JPEG[end..]].concat();
+    let link = serde_json::json!({ "url": format!("{}/files/a", phone.server.url), "expiresInSeconds": 60 });
+    phone.server.with(|s| s.files.insert("/files/a".into(), big.clone()));
+    phone.server.reply(&format!("GET /users/{}/avatar", user(5)), 200, link);
+    for version in 0..60 {
+        let path = format!("/avatar/{}/{}", user(5), user(version));
+        let views: Vec<_> = (0..12)
+            .map(|i| {
+                let (core, path) = (core.clone(), path.clone());
+                tokio::spawn(async move {
+                    tokio::time::sleep(std::time::Duration::from_micros(i * 700)).await;
+                    core.picture(&path).await.unwrap().len()
+                })
+            })
+            .collect();
+        for view in views {
+            assert_eq!(view.await.unwrap(), big.len());
+        }
+    }
 }

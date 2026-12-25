@@ -173,7 +173,7 @@ async fn every_route_follows_the_same_rule_for_every_viewer(db: PgPool) {
                 ("PUT", path("/reaction"), Some(json!({ "kind": "FIRE" })), either(OK)),
                 ("DELETE", path("/reaction"), None, either(OK)),
                 ("PUT", path("/hidden"), None, not_own(DONE)),
-                ("DELETE", path("/hidden"), None, either(DONE)),
+                ("DELETE", path("/hidden"), None, not_own(DONE)),
                 ("POST", "/reports".into(), Some(report("POST", post)), not_own(DONE)),
                 ("POST", "/reports".into(), Some(report("COMMENT", said)), not_own(DONE)),
                 ("PATCH", path(""), Some(json!({ "caption": "Changed" })), only_author(OK)),
@@ -328,6 +328,10 @@ async fn wrong_posts_are_refused(db: PgPool) {
     assert_eq!(status, INVALID);
     let (status, problem) = call(&app, other, "POST", "/posts", Some(new_post(taken, foreign))).await;
     assert_eq!((status, problem.get("fields")), (CONFLICT, None));
+    // The same after that post was deleted (C7).
+    sqlx::query("UPDATE posts SET deleted_at = now() WHERE id = $1").bind(taken).execute(&db).await.unwrap();
+    let again = call(&app, other, "POST", "/posts", Some(new_post(taken, foreign))).await;
+    assert_eq!(again, (status, problem));
     // The failed attempts did not use up the pictures.
     for (person, media) in [(author, free), (other, foreign)] {
         let long = json!({ "id": Uuid::new_v4(), "mediaIds": [media], "caption": "ă".repeat(1000) });

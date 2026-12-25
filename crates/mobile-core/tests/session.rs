@@ -290,3 +290,36 @@ async fn the_same_person_can_return_during_a_run() {
     core.account().unwrap().runs.start(420).await.unwrap();
     phone.draft(&core).await;
 }
+
+#[tokio::test]
+async fn signing_out_does_not_wait_for_a_slow_renewal() {
+    let (phone, core) = Phone::signed_in().await;
+    phone.clock.advance(3600);
+    phone.server.fault("POST /token?grant_type=refresh_token", Fault::Slow(8_000));
+    let started = std::time::Instant::now();
+    core.sign_out().await.unwrap();
+    assert!(started.elapsed().as_millis() < 7_000, "{:?}", started.elapsed());
+    assert_eq!((state(&core).await, phone.vault.text().as_str()), (SessionState::SignedOut, "{}"));
+    // The session that arrives too late is ended and not kept.
+    eventually("ended", async || phone.server.with(|s| s.ended.clone()) == ["access-2"]).await;
+    assert_eq!((state(&core).await, phone.vault.text().as_str()), (SessionState::SignedOut, "{}"));
+}
+
+#[tokio::test]
+async fn confirming_during_a_slow_renewal_keeps_the_new_session() {
+    let (phone, core) = Phone::signed_in().await;
+    allow_list(&phone);
+    phone.clock.advance(3600);
+    phone.server.fault("POST /token?grant_type=refresh_token", Fault::Slow(300));
+    let waiting = tokio::spawn({
+        let core = core.clone();
+        async move { core.list_people(friends()).await }
+    });
+    eventually("renewing", async || phone.server.seen("POST /token?grant_type=refresh").len() == 1).await;
+    assert!(core.delete_content().await.unwrap());
+    waiting.await.unwrap().unwrap();
+    // The confirmed session answered it, and the renewed one was ended.
+    assert_eq!(phone.server.seen("GET /people")[0].token.as_deref(), Some("access-2"));
+    eventually("ended", async || phone.server.with(|s| s.ended.clone()) == ["access-3"]).await;
+    assert!(phone.vault.text().contains("refresh-2"), "saved");
+}

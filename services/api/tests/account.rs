@@ -12,7 +12,7 @@ use std::{
 use axum::{
     Json, Router,
     extract::{Path, State},
-    http::{HeaderMap, StatusCode},
+    http::{HeaderMap, Method, StatusCode},
     routing::delete,
 };
 use common::*;
@@ -47,11 +47,14 @@ async fn run(db: &PgPool, sql: &'static str) {
     sqlx::raw_sql(sql).execute(db).await.unwrap();
 }
 
-/// A stored picture whose left, middle and right thirds have different colors.
 async fn ready_media(db: &PgPool, owner: Uuid) -> (Uuid, String) {
-    let (width, height) = (900u32, 300u32);
+    ready_media_of(db, owner, 900, 300).await
+}
+
+/// A stored picture whose left, middle and right thirds have different colors.
+async fn ready_media_of(db: &PgPool, owner: Uuid, width: u32, height: u32) -> (Uuid, String) {
     let pixels: Vec<u8> = (0..width * height)
-        .flat_map(|n| match n % width / 300 {
+        .flat_map(|n| match n % width * 3 / width {
             0 => [250, 0, 0],
             1 => [0, 250, 0],
             _ => [0, 0, 250],
@@ -317,7 +320,33 @@ async fn a_picture_becomes_a_square_and_the_old_one_goes(db: PgPool) {
     assert!(exists(&used_key).await);
 }
 
+/// The server must not build a picture of a million pixels in width from a line of 2048.
+#[sqlx::test(migrations = "./migrations")]
+async fn a_very_narrow_picture_costs_little(db: PgPool) {
+    let app = app(&db);
+    let me = person(&db, "viewer").await;
+    for (width, height) in [(2048, 1), (1, 2048)] {
+        let (media, _) = ready_media_of(&db, me, width, height).await;
+        let request = call(&app, me, "PUT", "/me/avatar", Some(json!({ "mediaId": media })));
+        let answer = tokio::time::timeout(Duration::from_secs(20), request).await;
+        assert_eq!(answer.expect("it is done at once").0, OK, "{width} x {height}");
+        let link = call(&app, me, "GET", &format!("/users/{me}/avatar"), None).await.1;
+        let bytes = reqwest::get(link["url"].as_str().unwrap()).await.unwrap().bytes().await.unwrap();
+        assert_eq!(image::load_from_memory(&bytes).unwrap().into_rgb8().dimensions(), (512, 512));
+    }
+}
+
 // Deleting
+
+/// Afterwards the sign-in user may be erased (C4).
+async fn an_hour_later(db: &PgPool) {
+    run(
+        db,
+        "UPDATE jobs SET created_at = created_at - interval '1 hour', run_after = now()
+         WHERE kind = 'ERASE_ACCOUNT'",
+    )
+    .await;
+}
 
 fn old_token(user: Uuid, age: i64) -> String {
     let mut claims = claims(user);
@@ -440,9 +469,25 @@ async fn an_account_disappears_at_once_and_is_erased_in_order(db: PgPool) {
         .unwrap();
     assert!(!visible);
 
-    // The sign-in service fails. The files are gone already, the profile is not, and it is tried again.
+    // Files and texts go at once. The sign-in user stays for an hour, so that a phone that did not hear the
+    // answer can still ask and learn about it.
     let service = SignInService::start().await;
     let worker = worker(&db, &service);
+    worker.tick().await;
+    assert!(!exists(&my_key).await && !exists(&avatar_key).await);
+    assert_eq!(count(&db, "SELECT count(*) FROM posts").await, 1);
+    let waits = "SELECT count(*) FROM jobs WHERE kind = 'ERASE_ACCOUNT' AND attempts = 0
+        AND run_after BETWEEN created_at + interval '1 hour' AND created_at + interval '1 hour 2 seconds'";
+    assert_eq!(count(&db, waits).await, 1);
+    run(&db, "UPDATE jobs SET run_after = now()").await;
+    worker.tick().await;
+    assert!(service.asked().is_empty());
+    assert_eq!(count(&db, waits).await, 1);
+    let (status, problem) = call(&app, me, "GET", "/me", None).await;
+    assert_eq!((status, &problem["fields"]), (StatusCode::CONFLICT, &deleting));
+
+    // Then the sign-in service fails. The profile stays, and it is tried again.
+    an_hour_later(&db).await;
     let account = "SELECT attempts::bigint FROM jobs WHERE kind = 'ERASE_ACCOUNT'";
     for (n, (status, body)) in
         [(500, json!({})), (401, json!({})), (404, json!({ "message": "no such page" }))]
@@ -456,7 +501,6 @@ async fn an_account_disappears_at_once_and_is_erased_in_order(db: PgPool) {
         assert_eq!(count(&db, "SELECT count(*) FROM jobs WHERE run_after > now() + interval '50 seconds' AND kind = 'ERASE_ACCOUNT'").await, 1);
         run(&db, "UPDATE jobs SET run_after = now() WHERE kind = 'ERASE_ACCOUNT'").await;
     }
-    assert!(!exists(&my_key).await && !exists(&avatar_key).await);
     assert_eq!(count(&db, "SELECT count(*) FROM profiles").await, 2);
 
     // The user is gone. The profile stays a day, so that an old token cannot create it again.
@@ -505,6 +549,9 @@ async fn an_account_without_a_profile_can_be_deleted(db: PgPool) {
     assert_eq!(call(&app, me, "GET", "/me", None).await.0, StatusCode::CONFLICT);
     let service = SignInService::start().await;
     worker(&db, &service).tick().await;
+    assert!(service.asked().is_empty());
+    an_hour_later(&db).await;
+    worker(&db, &service).tick().await;
     assert_eq!(service.asked(), [me]);
     // The token still works for an hour, but it cannot create a profile.
     assert_eq!(call(&app, me, "POST", "/me", Some(new_profile("again"))).await.0, StatusCode::CONFLICT);
@@ -548,10 +595,8 @@ async fn jobs_wait_for_missing_settings_and_failing_storage(db: PgPool) {
     due().await;
     let broken = Store::new(&StorageConfig {
         endpoint: "http://127.0.0.1:1".into(),
-        region: "us-east-1".into(),
-        bucket: "media".into(),
-        access_key: "a".into(),
         secret_key: "secret-value".into(),
+        ..storage_config()
     })
     .unwrap();
     Worker::new(db.clone(), Some(broken), Some(service.admin()), None).tick().await;
@@ -562,6 +607,7 @@ async fn jobs_wait_for_missing_settings_and_failing_storage(db: PgPool) {
     assert!(service.asked().is_empty() && exists(&key).await);
 
     // Without the admin settings, files go and the rest waits.
+    an_hour_later(&db).await;
     Worker::new(db.clone(), Some(store()), None, None).tick().await;
     assert_eq!(state().await, (1, true, None));
     assert!(!exists(&key).await);
@@ -723,6 +769,8 @@ async fn deletions_are_logged_and_can_be_repeated(db: PgPool) {
     lines.sort_unstable();
     assert_eq!(lines, [format!("ACCOUNT {me}"), format!("CONTENT {writer}"), format!("POST {single}")]);
     assert!(text.starts_with("cut short\n"));
+    an_hour_later(&db).await;
+    worker(&db, &service).tick().await;
     assert_eq!(service.asked(), [me]);
 
     // The backup brings everything back. `newer` was written after the content was deleted.
@@ -749,6 +797,91 @@ async fn deletions_are_logged_and_can_be_repeated(db: PgPool) {
     // Repeating them does not log them with a new time.
     Worker::new(db.clone(), Some(store()), Some(service.admin()), Some(path.clone())).tick().await;
     assert_eq!(std::fs::read_to_string(&path).unwrap(), text);
+    an_hour_later(&db).await;
+    worker(&db, &service).tick().await;
     assert_eq!(service.asked(), [me, me]);
     std::fs::remove_file(path).unwrap();
+}
+
+/// The upload link is still valid when the account's files are erased.
+#[sqlx::test(migrations = "./migrations")]
+async fn an_upload_that_arrives_after_the_erasure_is_removed(db: PgPool) {
+    let app = app(&db);
+    let me = person(&db, "leaving").await;
+    let media = Uuid::new_v4();
+    let body = json!({ "id": media, "contentType": "image/jpeg", "byteSize": 3 });
+    let (_, link) = call(&app, me, "POST", "/media/uploads", Some(body)).await;
+    assert_eq!(call(&app, me, "POST", "/me/deletion", None).await.0, NO_CONTENT);
+    let service = SignInService::start().await;
+    worker(&db, &service).tick().await;
+    let request = reqwest::Client::new().put(link["url"].as_str().unwrap());
+    let sent = request.header("content-type", "image/jpeg").body(vec![1, 2, 3]).send().await.unwrap();
+    assert_eq!(sent.status(), 200);
+    run(&db, "UPDATE jobs SET run_after = now()").await;
+    worker(&db, &service).tick().await;
+    assert!(!exists(&format!("uploads/{media}")).await);
+}
+
+async fn delete_files(db: &PgPool, count: usize) {
+    let mut conn = db.acquire().await.unwrap();
+    for _ in 0..count {
+        let job = Job::DeleteObject { key: format!("media/{}.jpg", Uuid::new_v4()), only_if_unused: false };
+        enqueue(&mut conn, &job, Duration::ZERO).await.unwrap();
+    }
+}
+
+/// Storage that does not answer costs 30 seconds each time, so one failure must be enough for one round.
+#[sqlx::test(migrations = "./migrations")]
+async fn failing_storage_does_not_hold_up_other_work(db: PgPool) {
+    let app = app(&db);
+    let (me, other) = (person(&db, "viewer").await, person(&db, "other").await);
+    delete_files(&db, 4).await;
+    let (id, _) = post(&db, me, other).await;
+    assert_eq!(call(&app, me, "DELETE", &format!("/posts/{id}"), None).await.0, NO_CONTENT);
+    let storage = FakeStorage::start(&db, Vec::new()).await;
+    storage.on(Method::DELETE, "SELECT 1", StatusCode::SERVICE_UNAVAILABLE);
+    let worker = Worker::new(db.clone(), Some(storage.store()), None, None);
+    let tries = "SELECT sum(attempts) FROM jobs WHERE kind = 'DELETE_OBJECT'";
+    for round in 1..=2 {
+        worker.tick().await;
+        assert_eq!(count(&db, tries).await, round);
+        assert_eq!(count(&db, "SELECT count(*) FROM posts WHERE caption IS NULL").await, 1);
+    }
+    // The four files and the one of the post are still to be deleted, however often it has failed (C8).
+    storage.on(Method::DELETE, "SELECT 1", StatusCode::NO_CONTENT);
+    run(&db, "UPDATE jobs SET run_after = now(), attempts = 500").await;
+    worker.tick().await;
+    assert_eq!(count(&db, "SELECT count(*) FROM jobs").await, 0);
+}
+
+/// A deletion that is accepted during a long round is logged before the next job.
+#[sqlx::test(migrations = "./migrations")]
+async fn a_long_round_still_logs_new_deletions(db: PgPool) {
+    delete_files(&db, 2).await;
+    let storage = FakeStorage::start(&db, Vec::new()).await;
+    let accept = "INSERT INTO jobs (kind, payload)
+        VALUES ('ERASE_CONTENT', jsonb_build_object('id', gen_random_uuid()))";
+    storage.on(Method::DELETE, accept, StatusCode::NO_CONTENT);
+    let path = log_file();
+    Worker::new(db.clone(), Some(storage.store()), None, Some(path.clone())).tick().await;
+    assert_eq!(std::fs::read_to_string(&path).unwrap_or_default().lines().count(), 2);
+    assert_eq!(count(&db, "SELECT count(*) FROM jobs").await, 0);
+    std::fs::remove_file(path).unwrap();
+}
+
+/// The first of two equal requests uses up the picture while the second one waits for its turn.
+#[sqlx::test(migrations = "./migrations")]
+async fn a_repeated_avatar_whose_file_is_gone_gets_the_first_result(db: PgPool) {
+    let storage = FakeStorage::start(&db, Vec::new()).await;
+    let app = app_with(&db, storage.store());
+    let me = person(&db, "viewer").await;
+    let (media, _) = ready_media(&db, me).await;
+    let set = async || call(&app, me, "PUT", "/me/avatar", Some(json!({ "mediaId": media }))).await;
+    storage.on(Method::GET, "SELECT 1", StatusCode::NOT_FOUND);
+    assert_eq!(set().await.0, StatusCode::UNPROCESSABLE_ENTITY);
+    let used = "UPDATE profiles SET avatar_object_key = 'avatars/first.jpg',
+        avatar_version = (SELECT id FROM post_media)";
+    storage.on(Method::GET, used, StatusCode::NOT_FOUND);
+    let (status, profile) = set().await;
+    assert_eq!((status, &profile["avatarVersion"]), (OK, &json!(media)));
 }

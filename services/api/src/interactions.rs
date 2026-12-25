@@ -3,7 +3,7 @@
 use axum::{
     Json, Router,
     extract::{
-        Path, Query, State,
+        Query, State,
         rejection::{JsonRejection, QueryRejection},
     },
     http::StatusCode,
@@ -21,7 +21,7 @@ use crate::{
     error::ApiError,
     limits::Limit,
     posts::{PageQuery, Window, one, visible_author},
-    shared::{CARD, Cursor, Member, card},
+    shared::{CARD, Cursor, Member, Path, card},
 };
 
 macro_rules! writer_shown {

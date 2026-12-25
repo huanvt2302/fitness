@@ -5,6 +5,7 @@ import { expect } from 'vitest';
 import App from '../App.svelte';
 import { useLanguage } from '../lib/i18n';
 import type {
+  AppEvent,
   Commands,
   ErrorCode,
   FieldError,
@@ -79,12 +80,14 @@ type Handlers = {
   ) => Commands[K]['response'] | Promise<Commands[K]['response']>;
 };
 export type Call = { name: string; request: unknown };
+type Watcher = { onmessage: (event: AppEvent) => void };
 
 const empty = { items: [], nextCursor: null };
 
 /** Opens the app with a mocked core. `calls` lists what the interface asked for. */
 export async function open(state: SessionState, handlers: Handlers = {}) {
   const calls: Call[] = [];
+  let watcher: Watcher | undefined;
   const all: Handlers = {
     app_status: () => ({ appVersion: '9.8.7', schemaVersion: 3, session: state }),
     settings_update: (value) => value,
@@ -101,6 +104,7 @@ export async function open(state: SessionState, handlers: Handlers = {}) {
   };
   mockIPC(async (name, args) => {
     const request = (args as { request?: unknown }).request;
+    if (name === 'app_watch') watcher = (args as { channel: Watcher }).channel;
     calls.push({ name, request });
     const handler = all[name as Name] as ((request: unknown) => unknown) | undefined;
     return handler ? handler(request) : null;
@@ -111,6 +115,11 @@ export async function open(state: SessionState, handlers: Handlers = {}) {
     calls,
     asked: (name: Name) => calls.filter((call) => call.name === name).map((call) => call.request),
     replace: (more: Handlers) => Object.assign(all, more),
+    /** What Rust sends by itself. */
+    tell: (event: AppEvent) => {
+      if (!watcher) throw new Error('nothing watches');
+      watcher.onmessage(event);
+    },
   };
 }
 

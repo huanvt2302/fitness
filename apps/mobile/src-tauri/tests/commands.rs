@@ -2,8 +2,8 @@
 
 use std::collections::BTreeSet;
 
-/// Not in the bindings, because it answers through a channel.
-const WITHOUT_BINDING: &str = "run_watch";
+/// Not in the bindings, because they answer through a channel.
+const WITHOUT_BINDING: [&str; 2] = ["run_watch", "app_watch"];
 
 fn between<'a>(text: &'a str, start: &str, end: &str) -> &'a str {
     let (_, rest) = text.split_once(start).unwrap_or_else(|| panic!("{start:?} is missing"));
@@ -21,7 +21,7 @@ fn names<'a>(items: impl Iterator<Item = &'a str>) -> BTreeSet<String> {
 fn bindings() -> BTreeSet<String> {
     let commands = between(include_str!("../../src/lib/ipc/bindings.ts"), "export type Commands = {", "\n};");
     let mut all = names(commands.lines().filter_map(|line| line.split_once(": {")).map(|(name, _)| name));
-    all.insert(WITHOUT_BINDING.to_owned());
+    all.extend(WITHOUT_BINDING.map(str::to_owned));
     all
 }
 

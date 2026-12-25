@@ -1,12 +1,16 @@
 //! Shared by the API tests. They need the services in `compose.test.yml`. Each test gets its own database.
 #![allow(clippy::unwrap_used, clippy::expect_used, dead_code)]
 
-use std::sync::Arc;
+use std::sync::{
+    Arc, Mutex,
+    atomic::{AtomicUsize, Ordering},
+};
 
 use axum::{
     Router,
-    body::{Body, to_bytes},
-    http::{Request, StatusCode},
+    body::{Body, Bytes, to_bytes},
+    extract::State,
+    http::{Method, Request, StatusCode},
 };
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use fitness_api::{App, auth::Verifier, config::StorageConfig, router, store::Store};
@@ -14,6 +18,7 @@ use jsonwebtoken::{Algorithm, EncodingKey, Header, encode};
 use p256::{elliptic_curve::sec1::ToSec1Point, pkcs8::EncodePrivateKey};
 use serde_json::{Value, json};
 use sqlx::PgPool;
+use tokio::sync::Semaphore;
 use tower::ServiceExt;
 use uuid::Uuid;
 
@@ -43,24 +48,96 @@ pub fn token(user: Uuid) -> String {
     token_with(7, &claims(user))
 }
 
-pub fn store() -> Store {
-    Store::new(&StorageConfig {
+pub fn storage_config() -> StorageConfig {
+    StorageConfig {
         endpoint: std::env::var("TEST_S3_ENDPOINT").unwrap_or_else(|_| "http://127.0.0.1:55900".into()),
+        public_endpoint: None,
         region: "us-east-1".into(),
         bucket: "media".into(),
         access_key: "test-access".into(),
         secret_key: "test-secret".into(),
-    })
-    .unwrap()
+    }
+}
+
+pub fn store() -> Store {
+    Store::new(&storage_config()).unwrap()
+}
+
+/// Stands in for storage, to make it slow or broken, or to change something in the middle of a request.
+pub struct FakeStorage {
+    db: PgPool,
+    url: String,
+    /// The answer to every download.
+    file: Vec<u8>,
+    /// A download waits here until the test opens it.
+    gate: Semaphore,
+    downloads: AtomicUsize,
+    /// What happens for requests with this method: a change in the database, then this status.
+    event: Mutex<Option<(Method, &'static str, StatusCode)>>,
+}
+
+impl FakeStorage {
+    pub async fn start(db: &PgPool, file: Vec<u8>) -> Arc<Self> {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let storage = Arc::new(Self {
+            db: db.clone(),
+            url: format!("http://{}", listener.local_addr().unwrap()),
+            file,
+            gate: Semaphore::new(0),
+            downloads: AtomicUsize::new(0),
+            event: Mutex::default(),
+        });
+        let router = Router::new().fallback(answer_as_storage).with_state(storage.clone());
+        tokio::spawn(async move { axum::serve(listener, router).await });
+        storage
+    }
+
+    pub fn open(&self) {
+        self.gate.add_permits(1000);
+    }
+
+    pub fn downloads(&self) -> usize {
+        self.downloads.load(Ordering::SeqCst)
+    }
+
+    pub fn on(&self, method: Method, sql: &'static str, status: StatusCode) {
+        *self.event.lock().unwrap() = Some((method, sql, status));
+    }
+
+    pub fn store(&self) -> Store {
+        Store::new(&StorageConfig { endpoint: self.url.clone(), ..storage_config() }).unwrap()
+    }
+}
+
+async fn answer_as_storage(
+    State(storage): State<Arc<FakeStorage>>,
+    method: Method,
+    _body: Bytes,
+) -> (StatusCode, Vec<u8>) {
+    let event = storage.event.lock().unwrap().clone();
+    if let Some((_, sql, status)) = event.filter(|event| event.0 == method) {
+        sqlx::raw_sql(sql).execute(&storage.db).await.unwrap();
+        return (status, Vec::new());
+    }
+    if method != Method::GET {
+        return (StatusCode::OK, Vec::new());
+    }
+    storage.downloads.fetch_add(1, Ordering::SeqCst);
+    storage.gate.acquire().await.unwrap().forget();
+    (StatusCode::OK, storage.file.clone())
 }
 
 pub fn app(db: &PgPool) -> Router {
+    app_with(db, store())
+}
+
+pub fn app_with(db: &PgPool, store: Store) -> Router {
     let public = key(7).public_key().to_sec1_point(false);
     let part = |bytes: &[u8]| URL_SAFE_NO_PAD.encode(bytes);
     let jwks = json!({ "keys": [{ "kty": "EC", "crv": "P-256", "kid": "test", "alg": "ES256",
         "x": part(public.x().unwrap()), "y": part(public.y().unwrap()) }] });
     let verifier = Verifier::fixed(ISSUER, serde_json::from_value(jwks).unwrap());
-    router(App { db: db.clone(), store: Some(store()), verifier: Arc::new(verifier), limits: Arc::default() })
+    router(App { db: db.clone(), store: Some(store), verifier: Arc::new(verifier), limits: Arc::default() })
 }
 
 pub async fn send(

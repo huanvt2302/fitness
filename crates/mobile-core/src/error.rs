@@ -23,7 +23,7 @@ pub enum CoreError {
     #[error(transparent)]
     Health(#[from] HealthError),
     #[error("storage: {0}")]
-    Storage(#[from] sqlx::Error),
+    Storage(#[source] sqlx::Error),
     #[error("migration: {0}")]
     Migration(#[from] sqlx::migrate::MigrateError),
     #[error("file: {0}")]
@@ -47,6 +47,16 @@ pub enum CoreError {
     Refused { status: u16, code: ErrorCode, fields: Vec<FieldError> },
     #[error("unexpected answer: {0}")]
     Unexpected(&'static str),
+}
+
+impl From<sqlx::Error> for CoreError {
+    fn from(error: sqlx::Error) -> Self {
+        match error {
+            // Only signing out closes a database. A command that was still using it learns just that.
+            sqlx::Error::PoolClosed => Self::Unauthenticated,
+            error => Self::Storage(error),
+        }
+    }
 }
 
 impl CoreError {

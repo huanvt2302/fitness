@@ -253,3 +253,90 @@ async fn two_quick_taps_sign_in_once() {
     assert_eq!(*phone.diary.0.lock().unwrap(), ["opened 1"]);
     assert_eq!(phone.server.with(|s| s.ended.len()), 1);
 }
+
+fn damage(dir: &Path, id: Uuid) -> Vec<u8> {
+    for suffix in ["-wal", "-shm"] {
+        let _ = fs::remove_file(db(dir, id, suffix));
+    }
+    let good = fs::read(db(dir, id, "")).unwrap();
+    fs::write(db(dir, id, ""), vec![9; 40_960]).unwrap();
+    good
+}
+
+#[tokio::test]
+async fn the_app_starts_when_the_records_cannot_be_opened() {
+    let (phone, core) = Phone::signed_in().await;
+    let account = core.account().unwrap();
+    account.storage.create_activity(activity(), NOW).await.unwrap();
+    account.storage.close().await;
+    drop((core, account));
+    let dir = phone.dir.path();
+    let good = damage(dir, user(1));
+
+    let core = phone.start().await;
+    assert!(core.account().is_none());
+    for _ in 0..2 {
+        assert_eq!(IpcError::from(core.app_status("1").await.unwrap_err()).code, ErrorCode::Storage);
+        assert_eq!(IpcError::from(core.sign_in_google().await.unwrap_err()).code, ErrorCode::Storage);
+    }
+    // Nothing was deleted: neither the file nor the session.
+    assert_eq!(fs::read(db(dir, user(1), "")).unwrap(), vec![9; 40_960]);
+    assert!(phone.vault.text().contains("refresh-"));
+    // The reason is gone, for example because the phone has room again.
+    fs::write(db(dir, user(1), ""), good).unwrap();
+    assert_eq!(core.app_status("1").await.unwrap().session, SessionState::SignedIn);
+    assert_eq!(records(&core).await, 1);
+
+    // Signing out works too, and is remembered.
+    core.account().unwrap().storage.close().await;
+    drop(core);
+    damage(dir, user(1));
+    let core = phone.start().await;
+    core.sign_out().await.unwrap();
+    assert_eq!(phone.start().await.app_status("1").await.unwrap().session, SessionState::SignedOut);
+    assert!(db(dir, user(1), "").exists());
+}
+
+#[tokio::test]
+async fn damaged_records_of_one_person_do_not_keep_others_out() {
+    let (phone, core) = Phone::signed_in().await;
+    let dir = phone.dir.path();
+    phone.server.fault("POST /media/uploads", Fault::Before(500));
+    publish(&phone, &core, "unsent").await;
+    eventually("first try", async || !phone.server.seen("POST /media/uploads").is_empty()).await;
+    phone.clock.advance(3600);
+    phone.server.with(|s| s.refresh.clear());
+    assert!(core.my_profile().await.is_err());
+    // SQLite removes the journal when the last connection closes.
+    eventually("closed", async || !db(dir, user(1), "-wal").exists()).await;
+    let good = damage(dir, user(1));
+
+    phone.google_gives(Ok(Some(2)));
+    core.sign_in_google().await.unwrap();
+    assert_eq!(core.account().unwrap().id, user(2));
+    assert!(phone.files_with("JFIF").is_empty());
+    assert_eq!(fs::read(db(dir, user(1), "")).unwrap(), vec![9; 40_960]);
+    core.sign_out().await.unwrap();
+    // As soon as the file can be opened again, the unsent post goes from there too.
+    fs::write(db(dir, user(1), ""), good).unwrap();
+    core.sign_in_google().await.unwrap();
+    assert!(phone.files_with("unsent").is_empty());
+
+    // An interrupted sign-out of damaged records can finish.
+    core.sign_out().await.unwrap();
+    damage(dir, user(1));
+    let task = serde_json::json!({ "account": user(1), "step": "SIGN_OUT" });
+    fs::write(dir.join("unfinished-task"), task.to_string()).unwrap();
+    let core = phone.start().await;
+    assert_eq!(core.app_status("1").await.unwrap().session, SessionState::SignedOut);
+    assert!(!phone.has_task());
+}
+
+#[tokio::test]
+async fn a_command_that_outlives_its_account_is_told_that_nobody_is_signed_in() {
+    let (_phone, core) = Phone::signed_in().await;
+    let account = core.account().unwrap();
+    core.sign_out().await.unwrap();
+    let error = account.storage.schema_version().await.unwrap_err();
+    assert_eq!(IpcError::from(error).code, ErrorCode::Unauthenticated);
+}

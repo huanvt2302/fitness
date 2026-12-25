@@ -3,6 +3,8 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { afterEach, expect, test } from 'vitest';
 
 import App from './App.svelte';
+import type { SessionState } from './lib/ipc';
+import { router } from './lib/router.svelte';
 import {
   answer,
   button,
@@ -97,4 +99,86 @@ test('an account that is being deleted signs the person out', async () => {
   });
   expect(await screen.findByText('This account is being deleted.')).toBeInTheDocument();
   expect(await button('Continue with Google')).toBeInTheDocument();
+});
+
+/** An open app whose session Rust can change by itself. */
+async function openWatched(state: SessionState, handlers: Parameters<typeof open>[1] = {}) {
+  let session = state;
+  const app = await open(state, {
+    app_status: () => ({ appVersion: '1', schemaVersion: null, session }),
+    ...handlers,
+  });
+  return { ...app, change: (next: SessionState) => (session = next) };
+}
+
+test.each([
+  ['SESSION_ENDED', /Your session has ended/],
+  ['ACCOUNT_DELETING', 'This account is being deleted.'],
+] as const)('%s leaves the open screen at once and says why', async (event, text) => {
+  const app = await openWatched('SIGNED_IN');
+  await tab('Profile');
+  await tap('Settings');
+  await title('Settings');
+  app.change('SIGNED_OUT');
+  app.tell(event);
+  expect(await button('Continue with Google')).toBeInTheDocument();
+  expect(await screen.findByText(text)).toBeInTheDocument();
+  expect(router.stack).toHaveLength(1);
+});
+
+test('the reason Rust gives wins over the guess from a failed command', async () => {
+  const app = await openWatched('SIGNED_IN', { friends_list: () => fail('UNAUTHENTICATED') });
+  app.change('SIGNED_OUT');
+  await tab('Friends');
+  app.tell('ACCOUNT_DELETING');
+  expect(await screen.findByText('This account is being deleted.')).toBeInTheDocument();
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(screen.getByText('This account is being deleted.')).toBeInTheDocument();
+  expect(screen.queryByText(/Your session has ended/)).toBeNull();
+});
+
+test('a session that ends while a screen closes still leaves only the first screen', async () => {
+  const app = await openWatched('SIGNED_IN');
+  await tab('Profile');
+  await tap('Settings');
+  await title('Settings');
+  await tap('Delete my content');
+  await title('Delete my content');
+  app.change('SIGNED_OUT');
+  void router.back();
+  app.tell('SESSION_ENDED');
+  expect(await button('Continue with Google')).toBeInTheDocument();
+  expect(router.stack).toHaveLength(1);
+});
+
+test('a refused deletion is explained and changes nothing else', async () => {
+  const app = await openWatched('SIGNED_IN');
+  await tab('Friends');
+  await title('Friends');
+  app.tell('DELETION_REFUSED');
+  expect(await screen.findByText(/Your account was not deleted/)).toBeInTheDocument();
+  await title('Friends');
+});
+
+test('a change that Rust reports before the answer to its command counts once', async () => {
+  let answered = () => {};
+  const app = await openWatched('SIGNED_IN', {
+    auth_sign_out: () =>
+      new Promise((resolve) => {
+        answered = () => resolve(null);
+      }),
+  });
+  await tab('Profile');
+  await tap('Settings');
+  await tap('Sign out');
+  await answer('Sign out');
+  await waitFor(() => expect(app.asked('auth_sign_out')).toHaveLength(1));
+  app.change('SIGNED_OUT');
+  app.tell('SESSION_CHANGED');
+  await button('Continue with Google');
+  await tap('Terms');
+  await title('Terms');
+  answered();
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  await title('Terms');
 });

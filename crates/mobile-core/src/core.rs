@@ -11,7 +11,7 @@ use std::{
 };
 
 use async_trait::async_trait;
-use fitness_contracts::{AppStatus, SessionState};
+use fitness_contracts::{AppEvent, AppStatus, SessionState};
 use serde::de::DeserializeOwned;
 use thiserror::Error;
 use tokio::sync::{Mutex, Notify, watch};
@@ -102,6 +102,16 @@ pub enum Notice {
     DeletionRefused,
 }
 
+impl From<Notice> for AppEvent {
+    fn from(notice: Notice) -> Self {
+        match notice {
+            Notice::SessionEnded => Self::SessionEnded,
+            Notice::AccountDeleting => Self::AccountDeleting,
+            Notice::DeletionRefused => Self::DeletionRefused,
+        }
+    }
+}
+
 /// Counts changes. A new number means "ask again", so a missed update does no harm.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Changes {
@@ -129,8 +139,12 @@ pub(crate) struct Inner {
     pub platform: OnceLock<Platform>,
     started: watch::Sender<bool>,
     account: RwLock<Option<Arc<Account>>>,
+    /// The last account could not be opened, for example because the phone is full.
+    pub unopened: AtomicBool,
     view: StdMutex<View>,
-    pub session: Arc<Mutex<Slot>>,
+    pub session: Mutex<Slot>,
+    /// Held while a token is looked up or renewed, so that only one renewal runs.
+    pub renewing: Arc<Mutex<()>>,
     /// Held while an account is opened, closed or erased.
     pub gate: Mutex<()>,
     changes: watch::Sender<Changes>,
@@ -150,9 +164,14 @@ pub(crate) fn locked<T>(mutex: &StdMutex<T>) -> MutexGuard<'_, T> {
 
 impl MobileCore {
     /// Opens the account that was used last, without a window, a connection or the secret storage. Android
-    /// services need nothing more. The interface also calls [`Self::start`].
+    /// services need nothing more. The interface also calls [`Self::start`]. Records that cannot be opened do
+    /// not stop the app: every command then tries again, and fails with the reason.
     pub async fn open(dir: &Path, clock: Arc<dyn Clock>, settings: BuildSettings) -> Result<Self, CoreError> {
-        let account = accounts::open_last(dir, &clock).await?;
+        std::fs::create_dir_all(dir)?;
+        let opened = accounts::open_last(dir, &clock).await;
+        if let Err(error) = &opened {
+            tracing::error!(%error, "the records could not be opened");
+        }
         let http = match (&settings.api_url, &settings.auth_url) {
             (Some(api), Some(auth)) => {
                 Http::new(api, auth).inspect_err(|error| tracing::error!(%error, "addresses not usable")).ok()
@@ -166,9 +185,11 @@ impl MobileCore {
             http,
             platform: OnceLock::new(),
             started: watch::Sender::new(false),
-            account: RwLock::new(account),
+            unopened: AtomicBool::new(opened.is_err()),
+            account: RwLock::new(opened.unwrap_or_default()),
             view: StdMutex::new(View::Unknown),
-            session: Arc::new(Mutex::new(Slot::Unknown)),
+            session: Mutex::new(Slot::Unknown),
+            renewing: Arc::default(),
             gate: Mutex::new(()),
             changes: watch::Sender::new(Changes::default()),
             wake: Arc::new(Notify::new()),
@@ -204,7 +225,7 @@ impl MobileCore {
     /// `open` has cleaned the files. The secret storage is reachable only now.
     async fn finish_cleaning(&self, platform: &Platform) {
         let step = accounts::read_task(&self.0.dir).map(|task| task.step);
-        if !matches!(step, Some(Step::SignOut | Step::DeletionAccepted)) {
+        if self.0.unopened.load(SeqCst) || !matches!(step, Some(Step::SignOut | Step::DeletionAccepted)) {
             return;
         }
         if platform.vault.delete(crate::session::SECRET).await.is_ok() {
@@ -251,20 +272,37 @@ impl MobileCore {
     }
 
     pub async fn app_status(&self, app_version: &str) -> Result<AppStatus, CoreError> {
-        let (schema_version, session) = match self.signed_in().await {
-            Ok(account) => {
-                (Some(account.storage.schema_version().await?), self.session_state(&account).await?)
-            }
+        let (schema_version, session) = match self.open_state().await {
+            Ok((version, session)) => (Some(version), session),
+            // Also when the account was closed in the middle of it.
             Err(CoreError::Unauthenticated) => (None, SessionState::SignedOut),
             Err(error) => return Err(error),
         };
         Ok(AppStatus { app_version: app_version.to_owned(), schema_version, session })
     }
 
+    async fn open_state(&self) -> Result<(i64, SessionState), CoreError> {
+        let account = self.signed_in().await?;
+        Ok((account.storage.schema_version().await?, self.session_state(&account).await?))
+    }
+
     /// Hints that the state changed by itself.
     #[must_use]
     pub fn changes(&self) -> watch::Receiver<Changes> {
         self.0.changes.subscribe()
+    }
+
+    /// The notice that the interface has not shown yet. Each is given once, also to an interface that opens
+    /// after it was made. Look at the start and after every change.
+    #[must_use]
+    pub fn take_notice(&self) -> Option<Notice> {
+        let mut notice = None;
+        self.0.changes.send_if_modified(|c| {
+            notice = c.notice.take();
+            // Taking it is not news.
+            false
+        });
+        notice
     }
 
     pub(crate) fn session_changed(&self, notice: Option<Notice>) {
@@ -322,7 +360,10 @@ impl MobileCore {
     ) -> Result<T, CoreError> {
         let result = self.try_call(account, &call).await;
         match &result {
-            Err(error) if error.is_offline() => self.0.offline.store(true, SeqCst),
+            // Only a phone without a connection. After any other failure the delays of waiting posts count:
+            // one route can fail for long while the others work.
+            Err(CoreError::Offline { maybe_sent: false }) => self.0.offline.store(true, SeqCst),
+            Err(CoreError::Offline { .. }) => {}
             Err(error) if error.names("account", "deleting") => self.account_is_deleting(account).await,
             Err(CoreError::Unauthenticated) => {}
             _ => {

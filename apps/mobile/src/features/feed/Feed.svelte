@@ -17,7 +17,6 @@
   import PendingPosts from './PendingPosts.svelte';
   import PostList from './PostList.svelte';
 
-  const CHECK_PENDING_MS = 3_000;
   /** After a longer break the feed is read again, because access may have changed. */
   const STALE_MS = 5 * 60_000;
 
@@ -40,8 +39,9 @@
 
   const empty = $derived(pager.loaded && !pager.cursor && !posts.visible(pager.items, true).length);
 
+  /** A change that is reported during a check needs another check. */
   const loadPending = () =>
-    waiting.run(async () => {
+    waiting.runLast(async () => {
       const gone = await posts.loadPending();
       if (!gone.length) return;
       await pager.reload();
@@ -64,11 +64,8 @@
     untrack(refresh);
   });
 
-  // Rust sends no message about uploads, so the list is read again while something is on its way.
   $effect(() => {
-    if (!posts.sending) return;
-    const timer = setInterval(() => !document.hidden && void loadPending(), CHECK_PENDING_MS);
-    return () => clearInterval(timer);
+    if (posts.reports) untrack(() => void loadPending());
   });
 </script>
 

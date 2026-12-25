@@ -1,7 +1,7 @@
 import { mockIPC, clearMocks } from '@tauri-apps/api/mocks';
 import { afterEach, expect, expectTypeOf, test } from 'vitest';
 
-import { call, CommandError, type AppStatus } from '.';
+import { call, CommandError, watchApp, type AppEvent, type AppStatus } from '.';
 
 afterEach(clearMocks);
 
@@ -36,4 +36,20 @@ test('hides an unexpected error', async () => {
   mockIPC(() => Promise.reject('stack trace'));
   const error = (await call('app_status').catch((e: unknown) => e)) as CommandError;
   expect(error.detail.code).toBe('INTERNAL');
+});
+
+test('hands on every event of the core', async () => {
+  let channel: { id: number } | undefined;
+  mockIPC((name, args) => {
+    if (name === 'app_watch') channel = (args as { channel: { id: number } }).channel;
+    return null;
+  });
+  const events: AppEvent[] = [];
+  await watchApp((event) => events.push(event));
+  const { runCallback } = (
+    window as unknown as { __TAURI_INTERNALS__: { runCallback: (id: number, data: unknown) => void } }
+  ).__TAURI_INTERNALS__;
+  runCallback(channel?.id ?? 0, { index: 0, message: 'POSTS_CHANGED' });
+  runCallback(channel?.id ?? 0, { index: 1, message: 'SESSION_ENDED' });
+  expect(events).toEqual(['POSTS_CHANGED', 'SESSION_ENDED']);
 });

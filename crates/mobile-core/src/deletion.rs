@@ -11,7 +11,7 @@ use crate::{
 };
 
 /// What the answer to a deletion request means for the phone.
-enum Answer {
+pub enum Answer {
     Accepted,
     /// Certainly not accepted.
     Refused(CoreError),
@@ -67,15 +67,14 @@ impl MobileCore {
     /// Repeats a request whose answer was lost. A server that did not get the first one refuses this one,
     /// because the sign-in is no longer recent.
     pub(crate) async fn repeat_deletion(&self) {
-        let task = accounts::read_task(&self.0.dir).filter(|task| task.step == Step::DeletionSent);
-        let (Some(task), Ok(account)) = (task, self.signed_in().await) else { return };
-        if task.account != account.id {
+        let Ok(account) = self.signed_in().await else { return };
+        if !accounts::is_unanswered(&self.0.dir, account.id) {
             return;
         }
         let Ok(access) = self.token(&account, None).await else { return };
         let _gate = self.0.gate.lock().await;
         // Another command may have settled it while this one waited.
-        let waiting = accounts::read_task(&self.0.dir).is_some_and(|t| t.step == Step::DeletionSent);
+        let waiting = accounts::is_unanswered(&self.0.dir, account.id);
         if !waiting || self.account().is_none() || account.runs.seal().await.is_err() {
             return;
         }
@@ -87,35 +86,34 @@ impl MobileCore {
         account.runs.unseal().await;
     }
 
-    async fn request_deletion(&self, account: &Arc<Account>, access: &str) -> Answer {
+    /// Only a 403 answers an earlier request with "no". A failure to send this one says nothing about it.
+    pub(crate) async fn request_deletion(&self, account: &Arc<Account>, access: &str) -> Answer {
         let dir = &self.0.dir;
-        let http = match self.http() {
-            Ok(http) => http,
-            Err(error) => return Answer::Refused(error),
-        };
-        if let Err(error) = accounts::write_task(dir, account.id, Step::DeletionSent) {
-            return Answer::Refused(error);
-        }
-        let error = match http.api::<()>(&Call::post("/me/deletion"), access).await {
+        let asked_before = accounts::deletion_asked(dir, account.id);
+        let error = match self.send_deletion(account, access).await {
             Ok(()) => {
                 self.log("save the task", accounts::write_task(dir, account.id, Step::DeletionAccepted));
                 return Answer::Accepted;
             }
             Err(error) => error,
         };
-        let refused = match &error {
-            CoreError::Offline { maybe_sent } => !maybe_sent,
-            error => error.status() == Some(403),
-        };
-        if !refused {
+        let refused = error.status() == Some(403);
+        let never_left = matches!(error, CoreError::Offline { maybe_sent: false } | CoreError::File(_));
+        if !refused && (asked_before || !never_left) {
             return Answer::Unknown(error);
         }
-        self.log("clear the task", accounts::clear_task(dir));
-        Answer::Refused(if error.is_offline() { error } else { nothing_deleted() })
+        self.log("clear the task", accounts::deletion_refused(dir, account.id));
+        Answer::Refused(if refused { nothing_deleted() } else { error })
+    }
+
+    async fn send_deletion(&self, account: &Account, access: &str) -> Result<(), CoreError> {
+        let http = self.http()?;
+        accounts::ask_deletion(&self.0.dir, account.id)?;
+        http.api(&Call::post("/me/deletion"), access).await
     }
 
     /// The caller holds the gate and has sealed the runs.
-    async fn erase(&self, account: &Arc<Account>, access: &str) {
+    pub(crate) async fn erase(&self, account: &Arc<Account>, access: &str) {
         let mut done = self.clear_session().await;
         done &= self.close(account, Step::DeletionAccepted).await;
         if done {

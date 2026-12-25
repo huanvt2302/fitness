@@ -7,13 +7,14 @@ class Posts {
   /** Lists read again when this changes. */
   version = $state(0);
   pending = $state.raw<PendingPost[]>([]);
+  /** Counts the changes of unsent posts that Rust reported. The feed reads them again. */
+  reports = $state(0);
   #latest = new SvelteMap<string, Post>();
   #removed = new SvelteSet<string>();
   #hidden = new SvelteSet<string>();
 
-  sending = $derived(this.pending.some((post) => post.state === 'WAITING' || post.state === 'UPLOADING'));
-
   changed = () => void this.version++;
+  pendingChanged = () => void this.reports++;
 
   /** A copy saved on the phone never replaces what the server said later. */
   keepSaved(post: Post) {
@@ -54,8 +55,13 @@ class Posts {
     return before.map((post) => post.postId).filter((id) => !now.some((post) => post.postId === id));
   }
 
-  setPending(post: PendingPost) {
+  /** Shows the answer of a command at once. */
+  async setPending(command: Promise<PendingPost>) {
+    const before = this.reports;
+    const post = await command;
     this.pending = [...this.pending.filter((item) => item.postId !== post.postId), post];
+    // A change reported in the meantime can be newer than the answer.
+    if (this.reports !== before) this.pendingChanged();
   }
 
   dropPending(id: string) {

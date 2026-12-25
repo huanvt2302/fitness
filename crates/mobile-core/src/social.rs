@@ -17,7 +17,7 @@ use serde::{Serialize, de::DeserializeOwned};
 use uuid::Uuid;
 
 use crate::{
-    Account, CoreError, MobileCore, Storage,
+    Account, CoreError, MobileCore, Storage, accounts,
     api::{Call, Http},
     core::locked,
     files, pictures,
@@ -163,6 +163,7 @@ impl MobileCore {
             Err(error) if is_missing(error) => true,
             Err(_) => return Ok(()),
         };
+        self.log("forget a deletion request", accounts::not_deleting(&self.0.dir, account.id));
         let had_none = self.session_state(account).await? == SessionState::NeedsProfile;
         if let Ok(profile) = result {
             cache(storage, PROFILE, profile, now).await?;
@@ -350,28 +351,14 @@ impl MobileCore {
 
     async fn forget_person(&self, account: &Arc<Account>, id: Uuid) -> Result<(), CoreError> {
         account.delete_pictures(&pictures::avatar_prefix(id))?;
-        self.forget_posts(account, |post| post.author.id == id).await
+        // A saved picture does not say whose post it belongs to. The others can be downloaded again.
+        account.delete_pictures(pictures::POST)?;
+        self.change_feed(account, |posts| posts.retain(|post| post.author.id != id)).await
     }
 
     pub(crate) async fn forget_post(&self, account: &Arc<Account>, id: Uuid) -> Result<(), CoreError> {
-        // Its picture can be saved without the post being on the first page.
         account.delete_pictures(&pictures::post_prefix(id))?;
-        self.forget_posts(account, |post| post.id == id).await
-    }
-
-    /// Removes posts from the saved feed, with their pictures.
-    async fn forget_posts(
-        &self,
-        account: &Arc<Account>,
-        gone: impl Fn(&Post) -> bool,
-    ) -> Result<(), CoreError> {
-        let mut removed = Vec::new();
-        self.change_feed(account, |posts| {
-            removed.extend(posts.iter().filter(|post| gone(post)).map(|post| post.id));
-            posts.retain(|post| !gone(post));
-        })
-        .await?;
-        removed.iter().try_for_each(|id| account.delete_pictures(&pictures::post_prefix(*id)))
+        self.change_feed(account, |posts| posts.retain(|post| post.id != id)).await
     }
 
     async fn change_feed(
@@ -420,8 +407,12 @@ impl MobileCore {
         result
     }
 
+    /// A comment that is gone already counts as deleted.
     pub async fn delete_comment(&self, request: CommentRequest) -> Result<(), CoreError> {
-        self.ask(Call::delete(format!("/comments/{}", request.comment_id))).await
+        match self.ask::<()>(Call::delete(format!("/comments/{}", request.comment_id))).await {
+            Err(error) if !is_missing(&error) => Err(error),
+            _ => Ok(()),
+        }
     }
 
     pub async fn report(&self, request: ReportRequest) -> Result<(), CoreError> {

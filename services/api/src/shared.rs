@@ -1,11 +1,12 @@
 //! Small parts that several modules use.
 
 use axum::{
-    extract::FromRequestParts,
+    extract::{self, FromRequestParts},
     http::{Method, request::Parts},
 };
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use fitness_contracts::{ActivityKind, PostVisibility, UserCard};
+use serde::de::DeserializeOwned;
 use sqlx::{PgPool, Row, postgres::PgRow};
 use uuid::Uuid;
 
@@ -32,6 +33,18 @@ impl FromRequestParts<App> for Member {
         .fetch_one(&app.db)
         .await?;
         if active { Ok(Self(id)) } else { Err(ApiError::Unauthenticated) }
+    }
+}
+
+/// Like the one of axum, but a path with something else than an ID gets the usual kind of answer.
+pub struct Path<T>(pub T);
+
+impl<T: DeserializeOwned + Send, S: Send + Sync> FromRequestParts<S> for Path<T> {
+    type Rejection = ApiError;
+
+    async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, ApiError> {
+        let path = extract::Path::from_request_parts(parts, state).await;
+        path.map(|extract::Path(value)| Self(value)).map_err(|_| ApiError::Malformed)
     }
 }
 

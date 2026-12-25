@@ -29,6 +29,7 @@ const en = {
   'field.account.notDeleted': 'The server refused the deletion. Nothing was deleted. Try again.',
   'field.account.deleting': 'This account is being deleted.',
   'field.run.unfinished': 'A run is not finished. Finish or discard it in the Activity tab first.',
+  'field.file.notAnImage': 'This file cannot be used as a picture. Choose another one.',
   'field.mediaIds.notReady': 'The picture could not be used. Choose it again.',
 };
 
@@ -63,6 +64,7 @@ const vi: Record<keyof typeof en, string> = {
   'field.account.deleting': 'Tài khoản này đang được xóa.',
   'field.run.unfinished':
     'Có một buổi chạy chưa kết thúc. Hãy kết thúc hoặc bỏ buổi chạy trong mục Tập luyện trước.',
+  'field.file.notAnImage': 'Không dùng được tệp này làm ảnh. Hãy chọn ảnh khác.',
   'field.mediaIds.notReady': 'Không dùng được ảnh này. Hãy chọn lại ảnh.',
 };
 

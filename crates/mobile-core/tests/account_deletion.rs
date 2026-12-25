@@ -8,7 +8,9 @@ use common::{
     fake::{Fault, post},
     user,
 };
-use fitness_contracts::{ErrorCode, IpcError, PageRequest, PublishRequest, SessionState, UploadState};
+use fitness_contracts::{
+    AppEvent, ErrorCode, IpcError, PageRequest, PublishRequest, SessionState, UploadState,
+};
 use fitness_mobile_core::{CoreError, IdentityError, MobileCore, Notice, Storage};
 use serde_json::json;
 
@@ -199,4 +201,114 @@ async fn deleting_content_also_drops_waiting_posts() {
     assert_eq!(ipc(core.feed(PageRequest::default()).await.unwrap_err()).0, ErrorCode::Offline);
     assert_eq!(state(&core).await, SessionState::SignedIn);
     assert_eq!(phone.server.with(|s| s.posts.len()), 0);
+}
+
+/// The person asked for the deletion, and the server's answer was lost.
+async fn unanswered(accepted: bool) -> (Phone, MobileCore) {
+    let (phone, core) = Phone::signed_in().await;
+    phone.server.fault("POST /me/deletion", if accepted { Fault::After } else { Fault::Before(502) });
+    assert_eq!(ipc(core.delete_account().await.unwrap_err()).0, ErrorCode::Offline);
+    (phone, core)
+}
+
+async fn a_moment() {
+    tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+}
+
+#[tokio::test]
+async fn a_repeat_that_never_left_says_nothing_about_the_first_request() {
+    let (phone, core) = unanswered(true).await;
+    phone.server.cut().await;
+    core.resume().await;
+    a_moment().await;
+    assert_eq!((phone.has_task(), core.changes().borrow().notice), (true, None));
+    // The same when the person tries again, or when the phone cannot save the task.
+    assert_eq!(ipc(core.delete_account().await.unwrap_err()).0, ErrorCode::Offline);
+    let blocker = phone.dir.path().join("unfinished-task.part");
+    std::fs::create_dir(&blocker).unwrap();
+    core.resume().await;
+    a_moment().await;
+    assert_eq!((phone.has_task(), core.changes().borrow().notice), (true, None));
+    std::fs::remove_dir(&blocker).unwrap();
+
+    phone.server.connect().await;
+    core.resume().await;
+    eventually("erased", async || files_of(&phone, 1).is_empty() && !phone.has_task()).await;
+    assert_eq!(state(&core).await, SessionState::SignedOut);
+}
+
+#[tokio::test]
+async fn signing_out_first_settles_an_unanswered_deletion() {
+    let (phone, core) = unanswered(true).await;
+    core.sign_out().await.unwrap();
+    assert_eq!((files_of(&phone, 1), phone.has_task()), (Vec::<PathBuf>::new(), false));
+    assert_eq!((state(&core).await, phone.vault.text().as_str()), (SessionState::SignedOut, "{}"));
+
+    // Refused: the records stay, and the person learns it.
+    let (phone, core) = unanswered(false).await;
+    phone.server.fault("POST /me/deletion", Fault::Problem(403, "UNAUTHENTICATED", "", ""));
+    core.sign_out().await.unwrap();
+    assert!(!files_of(&phone, 1).is_empty() && !phone.has_task());
+    assert_eq!(state(&core).await, SessionState::SignedOut);
+    assert_eq!(core.changes().borrow().notice, Some(Notice::DeletionRefused));
+}
+
+#[tokio::test]
+async fn an_unanswered_deletion_is_settled_by_the_next_sign_in() {
+    for signs_out in [true, false] {
+        let (phone, core) = unanswered(true).await;
+        if signs_out {
+            phone.server.cut().await;
+            core.sign_out().await.unwrap();
+            phone.server.connect().await;
+        } else {
+            phone.server.with(|s| s.refresh.clear());
+            phone.clock.advance(3600);
+            assert!(core.my_profile().await.is_err());
+            eventually("closed", async || core.account().is_none()).await;
+        }
+        assert!(!files_of(&phone, 1).is_empty());
+        // Another person in between changes nothing.
+        phone.google_gives(Ok(Some(2)));
+        core.sign_in_google().await.unwrap();
+        core.sign_out().await.unwrap();
+        assert!(!files_of(&phone, 1).is_empty());
+
+        phone.google_gives(Ok(Some(1)));
+        assert_eq!(ipc(core.sign_in_google().await.unwrap_err()).1, "account/deleting");
+        assert_eq!(files_of(&phone, 1), Vec::<PathBuf>::new(), "signs out: {signs_out}");
+        assert!(!files_of(&phone, 2).is_empty());
+    }
+}
+
+#[tokio::test]
+async fn a_deletion_that_never_arrived_is_forgotten_at_the_next_sign_in() {
+    let (phone, core) = unanswered(false).await;
+    phone.server.cut().await;
+    core.sign_out().await.unwrap();
+    phone.server.connect().await;
+    let before = requests(&phone);
+    assert_eq!(core.sign_in_google().await.unwrap(), Some(SessionState::SignedIn));
+    core.resume().await;
+    a_moment().await;
+    assert_eq!(requests(&phone), before);
+    // Later the account is deleted on another phone. That does not reach the records here.
+    phone.server.with(|s| s.deleting.insert(user(1)));
+    assert!(core.my_profile().await.is_err());
+    eventually("closed", async || core.account().is_none() && !phone.has_task()).await;
+    assert!(!files_of(&phone, 1).is_empty());
+}
+
+#[tokio::test]
+async fn a_notice_is_given_once_and_waits_for_the_interface() {
+    let (phone, core) = unanswered(false).await;
+    drop(core);
+    let core = phone.start().await;
+    eventually("refused", async || !phone.has_task()).await;
+    eventually("said", async || core.changes().borrow().notice.is_some()).await;
+    // An interface that opens only now still gets it.
+    let changes = core.changes();
+    assert_eq!(core.take_notice().map(AppEvent::from), Some(AppEvent::DeletionRefused));
+    assert_eq!(core.take_notice(), None);
+    assert!(!changes.has_changed().unwrap());
 }

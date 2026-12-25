@@ -244,3 +244,21 @@ async fn nothing_works_while_signed_out() {
     assert_eq!(ipc(core.delete_account().await.unwrap_err()).0, ErrorCode::Unauthenticated);
     assert!(phone.server.with(|s| s.seen.is_empty()));
 }
+
+#[tokio::test]
+async fn a_comment_that_is_gone_already_counts_as_deleted() {
+    let (phone, core) = Phone::signed_in().await;
+    let id = user(7);
+    // The first answer was lost, so the second request finds nothing.
+    phone.server.fault("DELETE /comments", Fault::Before(502));
+    assert_eq!(
+        ipc(core.delete_comment(CommentRequest { comment_id: id }).await.unwrap_err()).0,
+        ErrorCode::Offline
+    );
+    core.delete_comment(CommentRequest { comment_id: id }).await.unwrap();
+    // A refusal, or a 404 from something in between, is still an error.
+    phone.server.fault("DELETE /comments", Fault::Problem(403, "PERMISSION_DENIED", "", ""));
+    assert!(core.delete_comment(CommentRequest { comment_id: id }).await.is_err());
+    phone.server.fault("DELETE /comments", Fault::Before(404));
+    assert!(core.delete_comment(CommentRequest { comment_id: id }).await.is_err());
+}

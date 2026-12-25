@@ -16,6 +16,7 @@ use crate::{
     account::{is_being_deleted, lock_person, mark_deleted, remove_content},
     auth::AuthAdmin,
     error::ApiError,
+    media::{forget_upload, upload_key},
     store::Store,
 };
 
@@ -26,6 +27,8 @@ const LAST_RETRY_SECONDS: i64 = 24 * 60 * 60;
 const WAIT_FOR_SETTINGS_SECONDS: i64 = 5 * 60;
 /// Longer than any token lives, so that an old one cannot create the profile again.
 const KEEP_PROFILE_SECONDS: i64 = 24 * 60 * 60;
+/// A phone that did not hear that its deletion was accepted can still sign in and learn it.
+const KEEP_SIGN_IN_SECONDS: i64 = 60 * 60;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Job {
@@ -35,7 +38,7 @@ pub enum Job {
     EraseContent(Uuid),
     /// Deletes one stored file. With `only_if_unused`, only when no row names it.
     DeleteObject { key: String, only_if_unused: bool },
-    /// Files and content first, then the sign-in user, then the profile.
+    /// Files and content first, then the sign-in user after an hour, then the profile after a day.
     EraseAccount(Uuid),
 }
 
@@ -80,6 +83,8 @@ pub enum JobError {
 
 enum Outcome {
     Done,
+    /// Files and texts are gone. The sign-in user follows after so many seconds.
+    ContentErased(i64),
     /// The sign-in user is gone. The profile follows later.
     SignInErased,
     /// Settings are missing. This is not a failure of the job.
@@ -119,9 +124,7 @@ impl Worker {
 
     /// One round. A failing part does not keep the others from running.
     pub async fn tick(&self) {
-        if let Err(error) = self.log_deletions().await {
-            tracing::error!(%error, "deletions could not be logged, so their erasure waits");
-        }
+        self.log().await;
         if let Err(error) = sweep(&self.db).await {
             tracing::error!(%error, "expired rows were not removed");
         }
@@ -130,25 +133,38 @@ impl Worker {
         }
     }
 
+    async fn log(&self) {
+        if let Err(error) = self.log_deletions().await {
+            tracing::error!(%error, "deletions could not be logged, so their erasure waits");
+        }
+    }
+
     async fn run_due(&self) -> Result<(), JobError> {
-        while self.run_next().await? {}
+        let mut skipped = Vec::new();
+        while self.run_next(&mut skipped).await? {
+            // A round can be long, and accepted deletions must not wait for its end to be logged.
+            self.log().await;
+        }
         Ok(())
     }
 
-    /// Runs one due job and holds its row meanwhile. False when nothing is due.
-    async fn run_next(&self) -> Result<bool, JobError> {
+    /// Runs one due job and holds its row meanwhile. False when nothing is due. When a service fails, the
+    /// kinds of jobs that need it are `skipped` for this round, because each may wait 30 seconds for it.
+    async fn run_next(&self, skipped: &mut Vec<&'static str>) -> Result<bool, JobError> {
         let mut tx = self.db.begin().await?;
-        let row: Option<(i64, String, String, i16)> = sqlx::query_as(
-            "SELECT id, kind, payload::text, attempts FROM jobs
-             WHERE run_after <= now() AND (kind = 'DELETE_OBJECT' OR payload ? 'logged')
+        let row: Option<(i64, String, String, i16, i64)> = sqlx::query_as(
+            "SELECT id, kind, payload::text, attempts, extract(epoch FROM now() - created_at)::bigint
+             FROM jobs
+             WHERE run_after <= now() AND (kind = 'DELETE_OBJECT' OR payload ? 'logged') AND kind <> ALL($1)
              ORDER BY run_after, id LIMIT 1 FOR UPDATE SKIP LOCKED",
         )
+        .bind(&*skipped)
         .fetch_optional(&mut *tx)
         .await?;
-        let Some((id, kind, payload, attempts)) = row else { return Ok(false) };
+        let Some((id, kind, payload, attempts, age)) = row else { return Ok(false) };
         // Apart from the row's own transaction, so that a failure can still be noted there.
         let mut work = tx.begin().await?;
-        let result = self.perform(&mut work, &kind, &payload).await;
+        let result = self.perform(&mut work, &kind, &payload, age).await;
         match &result {
             Ok(_) => work.commit().await?,
             Err(_) => work.rollback().await?,
@@ -157,6 +173,7 @@ impl Worker {
             Ok(Outcome::Done) => {
                 sqlx::query("DELETE FROM jobs WHERE id = $1").bind(id).execute(&mut *tx).await?;
             }
+            Ok(Outcome::ContentErased(wait)) => postpone(&mut tx, id, 0, wait, None).await?,
             Ok(Outcome::SignInErased) => {
                 sqlx::query(
                     "UPDATE jobs SET payload = payload || '{\"signInErased\": true}', attempts = 0,
@@ -171,6 +188,13 @@ impl Worker {
             Err(error) => {
                 let attempts = attempts.saturating_add(1);
                 tracing::error!(kind, attempts, %error, "a job failed and will be tried again");
+                match error {
+                    JobError::Api(ApiError::Storage(_)) => {
+                        skipped.extend(["DELETE_OBJECT", "ERASE_ACCOUNT"]);
+                    }
+                    JobError::SignIn(_) => skipped.push("ERASE_ACCOUNT"),
+                    _ => {}
+                }
                 postpone(&mut tx, id, attempts, retry_seconds(attempts), Some(error.to_string())).await?;
             }
         }
@@ -178,7 +202,14 @@ impl Worker {
         Ok(true)
     }
 
-    async fn perform(&self, db: &mut PgConnection, kind: &str, payload: &str) -> Result<Outcome, JobError> {
+    /// `age` is the number of seconds since the job was made.
+    async fn perform(
+        &self,
+        db: &mut PgConnection,
+        kind: &str,
+        payload: &str,
+        age: i64,
+    ) -> Result<Outcome, JobError> {
         let payload: serde_json::Value = serde_json::from_str(payload).map_err(|_| JobError::Unknown)?;
         let id = || payload["id"].as_str().and_then(|id| id.parse::<Uuid>().ok()).ok_or(JobError::Unknown);
         match kind {
@@ -188,7 +219,7 @@ impl Worker {
                 let key = payload["key"].as_str().ok_or(JobError::Unknown)?;
                 self.delete_object(db, key, payload["onlyIfUnused"] == true).await
             }
-            "ERASE_ACCOUNT" => self.erase_account(id()?, payload["signInErased"] == true).await,
+            "ERASE_ACCOUNT" => self.erase_account(id()?, payload["signInErased"] == true, age).await,
             _ => Err(JobError::Unknown),
         }
     }
@@ -208,7 +239,7 @@ impl Worker {
     }
 
     /// Starts from what still exists, so that it may stop anywhere and run again. Each step is saved at once.
-    async fn erase_account(&self, person: Uuid, sign_in_erased: bool) -> Result<Outcome, JobError> {
+    async fn erase_account(&self, person: Uuid, sign_in_erased: bool, age: i64) -> Result<Outcome, JobError> {
         if !self.erase_files(person).await? {
             return Ok(Outcome::Waiting);
         }
@@ -218,6 +249,9 @@ impl Worker {
             return erase_profile(&mut db, person).await.map(|()| Outcome::Done);
         }
         drop(db);
+        if age < KEEP_SIGN_IN_SECONDS {
+            return Ok(Outcome::ContentErased(KEEP_SIGN_IN_SECONDS - age));
+        }
         let Some(admin) = &self.admin else {
             if !self.warned_admin.swap(true, Ordering::Relaxed) {
                 tracing::warn!("accounts wait for erasure: AUTH_ADMIN_URL and AUTH_ADMIN_TOKEN are not set");
@@ -249,11 +283,16 @@ impl Worker {
             store.delete(&key).await?;
             store.delete(&upload_key(id)).await?;
             // An upload that finished in between has a new key, and its row stays for the next attempt.
+            let mut tx = self.db.begin().await?;
             sqlx::query("DELETE FROM post_media WHERE id = $1 AND object_key = $2")
                 .bind(id)
                 .bind(&key)
-                .execute(&self.db)
+                .execute(&mut *tx)
                 .await?;
+            if key == upload_key(id) {
+                forget_upload(&mut tx, id).await?;
+            }
+            tx.commit().await?;
         }
         if let Some(key) = avatar {
             store.delete(&key).await?;
@@ -334,10 +373,6 @@ async fn postpone(
     .execute(db)
     .await?;
     Ok(())
-}
-
-fn upload_key(media: Uuid) -> String {
-    format!("uploads/{media}")
 }
 
 async fn is_used(db: &mut PgConnection, key: &str) -> Result<bool, JobError> {

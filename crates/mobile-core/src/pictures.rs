@@ -39,8 +39,11 @@ impl Address {
     }
 }
 
+/// How the names of all saved post pictures start.
+pub const POST: &str = "post-";
+
 pub fn post_prefix(post: Uuid) -> String {
-    format!("post-{post}-")
+    format!("{POST}{post}-")
 }
 
 pub fn avatar_prefix(user: Uuid) -> String {

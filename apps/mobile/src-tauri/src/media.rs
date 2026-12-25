@@ -56,66 +56,11 @@ fn response(status: StatusCode, kind: &'static str, body: Vec<u8>) -> Response<V
 
 #[cfg(test)]
 mod tests {
-    use std::sync::Arc;
-
-    use async_trait::async_trait;
-    use fitness_mobile_core::{
-        Account, AccountObserver, BuildSettings, IdentityError, IdentitySource, Platform, SecretVault,
-        SystemClock, VaultError,
-    };
+    use fitness_mobile_core::BuildSettings;
     use uuid::Uuid;
 
     use super::*;
-
-    const PERSON: Uuid = Uuid::from_u128(7);
-    /// 1 by 1 pixel, only the parts that the core checks.
-    const JPEG: [u8; 26] = [
-        0xFF, 0xD8, 0xFF, 0xC0, 0, 11, 8, 0, 1, 0, 1, 1, 1, 0x11, 0, 0xFF, 0xDA, 0, 6, 1, 1, 0, 0, 1, 0xFF,
-        0xD9,
-    ];
-
-    /// A phone on which `PERSON` signed in earlier, or nobody.
-    struct Phone {
-        signed_in: bool,
-    }
-
-    #[async_trait]
-    impl SecretVault for Phone {
-        async fn store(&self, _: &str, _: &str) -> Result<(), VaultError> {
-            Ok(())
-        }
-        async fn load(&self, _: &str) -> Result<Option<String>, VaultError> {
-            let session = format!(r#"{{"user":"{PERSON}","refresh_token":"invented"}}"#);
-            Ok(self.signed_in.then_some(session))
-        }
-        async fn delete(&self, _: &str) -> Result<(), VaultError> {
-            Ok(())
-        }
-    }
-
-    #[async_trait]
-    impl IdentitySource for Phone {
-        async fn google_token(&self, _: &str, _: &str) -> Result<Option<String>, IdentityError> {
-            Ok(None)
-        }
-        async fn forget(&self) -> Result<(), IdentityError> {
-            Ok(())
-        }
-    }
-
-    #[async_trait]
-    impl AccountObserver for Phone {
-        async fn account_opened(&self, _: &Arc<Account>) {}
-        async fn account_closed(&self, _: Uuid) {}
-    }
-
-    async fn core(dir: &std::path::Path, signed_in: bool) -> MobileCore {
-        std::fs::write(dir.join("active-account"), PERSON.to_string()).unwrap();
-        let core = MobileCore::open(dir, Arc::new(SystemClock), BuildSettings::default()).await.unwrap();
-        let phone = Arc::new(Phone { signed_in });
-        core.start(Platform { vault: phone.clone(), identity: phone.clone(), observer: phone }).await;
-        core
-    }
+    use crate::phone::{JPEG, core};
 
     fn get(uri: &str) -> Request<Vec<u8>> {
         Request::get(uri).body(Vec::new()).unwrap()
@@ -130,7 +75,7 @@ mod tests {
     #[tokio::test]
     async fn a_draft_is_shown_to_its_owner_only_at_its_exact_address() {
         let dir = tempfile::TempDir::new().unwrap();
-        let core = core(dir.path(), true).await;
+        let core = core(dir.path(), true, BuildSettings::default()).await;
         let file = dir.path().join("prepared.jpg");
         std::fs::write(&file, JPEG).unwrap();
         let id = core.accept_picture(&file).await.unwrap().draft_id;
@@ -165,7 +110,7 @@ mod tests {
         let id = Uuid::from_u128(1);
         for signed_in in [true, false] {
             let dir = tempfile::TempDir::new().unwrap();
-            let core = core(dir.path(), signed_in).await;
+            let core = core(dir.path(), signed_in, BuildSettings::default()).await;
             for path in [format!("post/{id}/{id}"), format!("avatar/{id}/{id}"), format!("draft/{id}")] {
                 let uri = format!("media://localhost/{path}");
                 assert_hidden(&picture(&core, &get(&uri)).await, &uri);

@@ -35,7 +35,10 @@ pub struct AuthAdminConfig {
 
 #[derive(Clone)]
 pub struct StorageConfig {
+    /// Where the API itself reaches storage.
     pub endpoint: String,
+    /// The address in links for phones, when it is another one.
+    pub public_endpoint: Option<String>,
     pub region: String,
     pub bucket: String,
     pub access_key: String,
@@ -52,10 +55,17 @@ impl Config {
             } else {
                 None
             },
-            storage: if any_set(&["S3_ENDPOINT", "S3_REGION", "S3_BUCKET", "S3_ACCESS_KEY", "S3_SECRET_KEY"])
-            {
+            storage: if any_set(&[
+                "S3_ENDPOINT",
+                "S3_PUBLIC_ENDPOINT",
+                "S3_REGION",
+                "S3_BUCKET",
+                "S3_ACCESS_KEY",
+                "S3_SECRET_KEY",
+            ]) {
                 Some(StorageConfig {
                     endpoint: required("S3_ENDPOINT")?,
+                    public_endpoint: required("S3_PUBLIC_ENDPOINT").ok(),
                     region: required("S3_REGION")?,
                     bucket: required("S3_BUCKET")?,
                     access_key: required("S3_ACCESS_KEY")?,

@@ -4,10 +4,15 @@ use std::{
     fs::{self, File},
     io::{self, ErrorKind, Write},
     path::Path,
+    sync::{Mutex, PoisonError},
 };
+
+/// Two writers of one file would share its `.part` file, and one could publish what the other has begun.
+static WRITING: Mutex<()> = Mutex::new(());
 
 /// Replaces the file as a whole. A reader sees the old or the new content, never a part.
 pub fn write_whole(path: &Path, bytes: &[u8]) -> io::Result<()> {
+    let _writing = WRITING.lock().unwrap_or_else(PoisonError::into_inner);
     let part = path.with_extension("part");
     let written = File::create(&part).and_then(|mut file| {
         file.write_all(bytes)?;

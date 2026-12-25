@@ -7,6 +7,8 @@ const en = {
   'auth.refused': 'Google sign-in did not work. Try again.',
   'auth.ended': 'Your session has ended. Sign in again. Your workouts are still on this phone.',
   'auth.deleting': 'This account is being deleted.',
+  'auth.deletionRefused':
+    'Your account was not deleted, because the server refused it. All your data is still here. You can try again in Settings.',
   'auth.appearance': 'Language and theme',
   'auth.terms': 'Terms',
   'new.title': 'Create your profile',
@@ -56,6 +58,8 @@ const vi: Record<keyof typeof en, string> = {
   'auth.refused': 'Đăng nhập bằng Google không thành công. Hãy thử lại.',
   'auth.ended': 'Phiên đăng nhập đã hết. Hãy đăng nhập lại. Các buổi tập vẫn còn trên điện thoại này.',
   'auth.deleting': 'Tài khoản này đang được xóa.',
+  'auth.deletionRefused':
+    'Tài khoản của bạn chưa bị xóa vì máy chủ từ chối yêu cầu. Mọi dữ liệu vẫn còn. Bạn có thể thử lại trong Cài đặt.',
   'auth.appearance': 'Ngôn ngữ và giao diện',
   'auth.terms': 'Điều khoản',
   'new.title': 'Tạo hồ sơ của bạn',

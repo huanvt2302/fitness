@@ -1,6 +1,7 @@
 /// Each needs a permission in `capabilities/`. Anything else is refused.
 const COMMANDS: &[&str] = &[
     "app_status",
+    "app_watch",
     "activity_create",
     "activity_list",
     "health_status",

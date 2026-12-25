@@ -1,6 +1,8 @@
 import { afterEach, expect, test } from 'vitest';
 
 import { messages, parts, pickLocale, plural, t, translateKey, useLanguage } from '.';
+import { describe } from '../errors';
+import type { IpcError } from '../ipc';
 
 afterEach(() => useLanguage('EN'));
 
@@ -49,4 +51,16 @@ test('an unknown key shows a general message', () => {
   expect(translateKey('error.storage')).toBe(messages.en['error.storage']);
   expect(translateKey('error.new')).toBe(messages.en['error.internal']);
   expect(translateKey('toString')).toBe(messages.en['error.internal']);
+});
+
+test('an unreadable picture has its own text in both languages', () => {
+  const error: IpcError = {
+    code: 'VALIDATION',
+    messageKey: 'error.validation',
+    retryable: false,
+    fields: [{ field: 'file', reason: 'notAnImage' }],
+  };
+  expect(describe(error)).toMatch(/cannot be used as a picture/);
+  useLanguage('VI');
+  expect(describe(error)).toMatch(/Không dùng được tệp này/);
 });

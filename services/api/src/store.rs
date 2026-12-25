@@ -14,28 +14,38 @@ const OWN_CALL: Duration = Duration::from_secs(60);
 
 #[derive(Clone)]
 pub struct Store {
+    /// For the API's own calls.
     bucket: Bucket,
+    /// For links that phones open. The address is part of a signature, so it cannot be changed later.
+    public: Bucket,
     credentials: Credentials,
     http: reqwest::Client,
 }
 
 impl Store {
     pub fn new(config: &StorageConfig) -> Result<Self, ConfigError> {
-        let endpoint = config.endpoint.parse().map_err(|_| ConfigError("S3_ENDPOINT"))?;
-        let bucket = Bucket::new(endpoint, UrlStyle::Path, config.bucket.clone(), config.region.clone())
-            .map_err(|_| ConfigError("S3_BUCKET"))?;
+        let bucket_at = |address: &str, setting: &'static str| {
+            let endpoint = address.parse().map_err(|_| ConfigError(setting))?;
+            Bucket::new(endpoint, UrlStyle::Path, config.bucket.clone(), config.region.clone())
+                .map_err(|_| ConfigError("S3_BUCKET"))
+        };
+        let bucket = bucket_at(&config.endpoint, "S3_ENDPOINT")?;
+        let public = match &config.public_endpoint {
+            Some(address) => bucket_at(address, "S3_PUBLIC_ENDPOINT")?,
+            None => bucket.clone(),
+        };
         let http = reqwest::Client::builder()
             .timeout(Duration::from_secs(30))
             .build()
             .map_err(|_| ConfigError("S3_ENDPOINT"))?;
         let credentials = Credentials::new(&config.access_key, &config.secret_key);
-        Ok(Self { bucket, credentials, http })
+        Ok(Self { bucket, public, credentials, http })
     }
 
     /// Type and size are part of the signature, so storage refuses anything else.
     #[must_use]
     pub fn upload_url(&self, key: &str, content_type: &str, size: u32, valid: Duration) -> String {
-        let mut action = self.bucket.put_object(Some(&self.credentials), key);
+        let mut action = self.public.put_object(Some(&self.credentials), key);
         action.headers_mut().insert("content-type", content_type.to_owned());
         action.headers_mut().insert("content-length", size.to_string());
         action.sign(valid).into()
@@ -43,7 +53,7 @@ impl Store {
 
     #[must_use]
     pub fn read_url(&self, key: &str, valid: Duration) -> String {
-        let mut action = self.bucket.get_object(Some(&self.credentials), key);
+        let mut action = self.public.get_object(Some(&self.credentials), key);
         action.query_mut().insert("response-cache-control", "private, no-store");
         action.sign(valid).into()
     }

@@ -5,7 +5,7 @@ use std::{ops::RangeInclusive, time::Duration};
 use axum::{
     Json, Router,
     extract::{
-        Path, Query, State,
+        Query, State,
         rejection::{JsonRejection, QueryRejection},
     },
     http::StatusCode,
@@ -26,7 +26,9 @@ use crate::{
     interactions::{COMMENT_SHOWN, WRITER_SHOWN},
     jobs::{Job, enqueue},
     limits::Limit,
-    shared::{CARD, Cursor, MAX_PAGE_SIZE, Member, PAGE_SIZE, card, is_visible, visibility, visibility_text},
+    shared::{
+        CARD, Cursor, MAX_PAGE_SIZE, Member, PAGE_SIZE, Path, card, is_visible, visibility, visibility_text,
+    },
 };
 
 /// The years 1970 to 9999. PostgreSQL would answer other times in a made-up cursor with an error.
@@ -347,14 +349,17 @@ async fn refusal(db: &PgPool, viewer: Uuid, id: Uuid) -> ApiError {
     }
 }
 
+/// One's own posts cannot be hidden, and so not shown again either.
+async fn not_own(db: &PgPool, viewer: Uuid, id: Uuid) -> Result<(), ApiError> {
+    if visible_author(db, viewer, id).await? == viewer { Err(ApiError::Conflict) } else { Ok(()) }
+}
+
 async fn hide(
     State(app): State<App>,
     Member(viewer): Member,
     Path(id): Path<Uuid>,
 ) -> Result<StatusCode, ApiError> {
-    if visible_author(&app.db, viewer, id).await? == viewer {
-        return Err(ApiError::Conflict);
-    }
+    not_own(&app.db, viewer, id).await?;
     sqlx::query("INSERT INTO hidden_posts (user_id, post_id) VALUES ($1, $2) ON CONFLICT DO NOTHING")
         .bind(viewer)
         .bind(id)
@@ -368,7 +373,7 @@ async fn unhide(
     Member(viewer): Member,
     Path(id): Path<Uuid>,
 ) -> Result<StatusCode, ApiError> {
-    visible_author(&app.db, viewer, id).await?;
+    not_own(&app.db, viewer, id).await?;
     sqlx::query("DELETE FROM hidden_posts WHERE user_id = $1 AND post_id = $2")
         .bind(viewer)
         .bind(id)
