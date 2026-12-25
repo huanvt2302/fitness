@@ -1,12 +1,12 @@
 # Device Compatibility
 
-No device has been tested. A row is added only after a test, with its date and evidence. Nothing here may be described as supported while its status is Unverified.
+A row is added only after a test, with its date and evidence. Nothing here may be described as supported while its status is Unverified.
 
 ## Phones
 
 | Manufacturer | Model | Android | App build | Install | Reminders | Run, screen off | Result | Date |
 |---|---|---|---|---|---|---|---|---|
-| None tested | | | | | | | Unverified | |
+| OPPO | Find X8 (CPH2651) | 17 | e1a1de0, optimized | Installs and starts without a crash | Not tested | Not tested | Unverified | 2026-12-25 |
 
 ## Watches through Health Connect
 

@@ -13,4 +13,4 @@ Phase 0 uses a small part of the [proposed schema](../../docs/DATABASE_SCHEMA.md
 
 Validation and state rules are those of the shared schema and the state machine in [ARCHITECTURE.md](../../docs/ARCHITECTURE.md#state-machines).
 
-Because no version has been released, Phase 0 migrations may be rewritten before Phase 1. After that, a merged migration is never edited.
+Because no version has been released, the Phase 0 SQLite migration may be rewritten before Phase 1. The PostgreSQL migration is on the production server since 2026-12-25 and is not edited any more. After that, a merged migration is never edited.

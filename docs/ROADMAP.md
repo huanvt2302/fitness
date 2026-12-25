@@ -100,7 +100,7 @@ These need the product owner. Work proceeds on the recommendation where it can b
 | D1 | Install the missing tools, initialize Spec Kit and create a git repository | Approved by the owner on 2026-12-25 and done. See [quickstart.md](../specs/001-project-foundation/quickstart.md) | Done |
 | D2 | Oldest supported Android version | Approved 2026-12-25: Android 9 (API 28), the oldest that can run Health Connect; target API 37 | Done |
 | D3 | Permanent Android application ID | Approved 2026-12-25: `vn.fluxion.fitnesscircle`. It cannot change after the first Play release | Done |
-| D4 | Phones and watches available for testing | At least one Samsung or Xiaomi phone and one watch, since emulators cannot prove battery behavior | Phase 4; S5 and S6 are complete only on emulators |
+| D4 | Phones and watches available for testing | An OPPO Find X8 is connected since 2026-12-25; no watch yet. At least one Samsung or Xiaomi phone and one watch, since emulators cannot prove battery behavior | Phase 4; S5 and S6 are complete only on emulators |
 | D5 | Hosting | Owner chose their own Mac mini for production on 2026-12-25. API and PostgreSQL run there ([PRODUCTION_SERVER.md](PRODUCTION_SERVER.md)). Still open: sign-in (Supabase Auth proposed) and photo storage (Cloudflare R2 proposed) | Phase 1 |
 | D6 | Route display | Draw the route shape without map tiles. Tiles would send users' locations to a map provider and may cost money | Phase 4 |
 | D7 | Reminder timing | Inexact alarms, with no special permission. S7 measured delays of up to about 8 minutes in deep sleep | Phase 2 |

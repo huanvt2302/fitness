@@ -1,6 +1,6 @@
 # Production Server
 
-Status: database prepared on 2026-12-25. The API is not deployed, because it does not exist yet. Nothing is public.
+Status: the Phase 0 API and its first migration were deployed on 2026-12-25 with the owner's approval. It listens only on the server itself. Nothing is public.
 
 ## Host
 
@@ -16,14 +16,25 @@ Folder on the server: `~/project/fitness-prod`
 | `fitness_migrator` | Owns the schema and runs migrations |
 | `fitness_api` | Reads and writes rows; cannot change the schema |
 | Passwords | Generated on the server in `.env`, readable only by the owner |
+| API | `fitness-api:<commit>`, on `127.0.0.1:8090`, read-only file system, 512 MB memory limit |
+| Sign-in and photo storage | Not configured (D5). Until then every private request is refused |
 | Backup | At start and every 24 hours, kept 14 days in `backups/` on the same disk |
 
 ## Rules
 
 - Other projects on the server are not changed.
 - The API will use its own hostname under fluxion.vn. `api.fluxion.vn` belongs to another project.
-- The API network currently has no internet access. The API container gets a second network when it is deployed, for token keys and photo storage.
+- The database network has no internet access. Only the API also has a second network, for token keys and photo storage.
 - Deployment and any change to the Cloudflare tunnel need the owner's approval.
+
+## Deploy a new version
+
+1. Build with `docker build -f services/api/Dockerfile -t fitness-api:<commit> .` on a Mac with Apple silicon, and copy it with `docker save` and `docker load`.
+2. Save a backup with `pg_dump`.
+3. Set `API_VERSION` in `.env`, then run `docker compose run --rm migrate` and `docker compose up -d --wait api`.
+4. Check `http://127.0.0.1:8090/health` on the server.
+
+To go back, set the earlier `API_VERSION` and start the API again. Migrations are not undone, so each one must also work with the version before it.
 
 ## Before real users
 
