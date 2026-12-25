@@ -45,6 +45,7 @@ async fn main() -> Result<(), Box<dyn Error>> {
         db: PgPoolOptions::new().max_connections(10).connect(&config.database_url).await?,
         store: config.storage.as_ref().map(Store::new).transpose()?,
         verifier: Arc::new(verifier),
+        limits: Arc::default(),
     };
     let listener = tokio::net::TcpListener::bind(&config.bind).await?;
     tracing::info!(address = %listener.local_addr()?, "ready");

@@ -1,0 +1,125 @@
+//! Small parts that several modules use.
+
+use axum::{extract::FromRequestParts, http::request::Parts};
+use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
+use fitness_contracts::{ActivityKind, PostVisibility, UserCard};
+use sqlx::{PgPool, Row, postgres::PgRow};
+use uuid::Uuid;
+
+use crate::{App, auth::Viewer, error::ApiError};
+
+pub const PAGE_SIZE: i64 = 20;
+pub const MAX_PAGE_SIZE: i64 = 50;
+
+/// A signed-in person with a profile that is not being deleted.
+#[derive(Debug, Clone, Copy)]
+pub struct Member(pub Uuid);
+
+impl FromRequestParts<App> for Member {
+    type Rejection = ApiError;
+
+    async fn from_request_parts(parts: &mut Parts, app: &App) -> Result<Self, ApiError> {
+        let Viewer(id) = Viewer::from_request_parts(parts, app).await?;
+        let active: bool = sqlx::query_scalar(
+            "SELECT EXISTS (SELECT 1 FROM profiles WHERE id = $1 AND deletion_requested_at IS NULL)",
+        )
+        .bind(id)
+        .fetch_one(&app.db)
+        .await?;
+        if active { Ok(Self(id)) } else { Err(ApiError::Unauthenticated) }
+    }
+}
+
+/// Columns for [`card`], from `profiles` under the alias `u`.
+pub const CARD: &str = "u.id AS card_id, u.username AS card_username, u.display_name AS card_name, \
+                        u.avatar_version AS card_avatar";
+
+pub fn card(row: &PgRow) -> Result<UserCard, sqlx::Error> {
+    Ok(UserCard {
+        id: row.try_get("card_id")?,
+        username: row.try_get("card_username")?,
+        display_name: row.try_get("card_name")?,
+        avatar_version: row.try_get("card_avatar")?,
+    })
+}
+
+/// True when `viewer` may know that `person` exists: the profile is active and neither blocked the other.
+/// A blocker still sees people on their own blocked list through `/people`.
+pub async fn is_visible(db: &PgPool, viewer: Uuid, person: Uuid) -> Result<bool, sqlx::Error> {
+    sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM profiles WHERE id = $2 AND deletion_requested_at IS NULL)
+            AND NOT is_blocked($1, $2)",
+    )
+    .bind(viewer)
+    .bind(person)
+    .fetch_one(db)
+    .await
+}
+
+/// A page position: a time in microseconds and an ID that breaks ties.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Cursor {
+    pub micros: i64,
+    pub id: Uuid,
+}
+
+impl Cursor {
+    #[must_use]
+    pub fn encode(self) -> String {
+        URL_SAFE_NO_PAD.encode(format!("{}.{}", self.micros, self.id))
+    }
+
+    pub fn decode(text: Option<&str>) -> Result<Option<Self>, ApiError> {
+        let Some(text) = text else { return Ok(None) };
+        let parse = || {
+            let bytes = URL_SAFE_NO_PAD.decode(text).ok()?;
+            let (micros, id) = std::str::from_utf8(&bytes).ok()?.split_once('.')?;
+            Some(Self { micros: micros.parse().ok()?, id: id.parse().ok()? })
+        };
+        parse().map(Some).ok_or(ApiError::Malformed)
+    }
+}
+
+#[must_use]
+pub fn visibility_text(value: PostVisibility) -> &'static str {
+    match value {
+        PostVisibility::OnlyMe => "ONLY_ME",
+        PostVisibility::Friends => "FRIENDS",
+        PostVisibility::CloseFriends => "CLOSE_FRIENDS",
+    }
+}
+
+/// An unknown value reads as the most private one.
+#[must_use]
+pub fn visibility(text: &str) -> PostVisibility {
+    match text {
+        "FRIENDS" => PostVisibility::Friends,
+        "CLOSE_FRIENDS" => PostVisibility::CloseFriends,
+        _ => PostVisibility::OnlyMe,
+    }
+}
+
+#[must_use]
+pub fn activity_text(kind: ActivityKind) -> &'static str {
+    fitness_domain::ActivityType::from(kind).as_str()
+}
+
+/// Leaves out values this version does not know.
+#[must_use]
+pub fn activities(texts: &[String]) -> Vec<ActivityKind> {
+    texts.iter().filter_map(|text| fitness_domain::ActivityType::parse(text)).map(Into::into).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn cursor_round_trip() {
+        let cursor = Cursor { micros: 1_798_000_000_123_456, id: Uuid::from_u128(7) };
+        assert_eq!(Cursor::decode(Some(&cursor.encode())).unwrap_or_default(), Some(cursor));
+        for bad in ["", "x", "MS4y", "!!"] {
+            assert!(Cursor::decode(Some(bad)).is_err(), "{bad}");
+        }
+    }
+}

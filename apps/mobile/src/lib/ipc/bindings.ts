@@ -8,8 +8,12 @@ export type IpcError = { code: ErrorCode,
  */
 messageKey: string, retryable: boolean, fields: Array<FieldError>, };
 export type Page<T> = { items: Array<T>, nextCursor: string | null, };
-export type SessionState = "SIGNED_OUT" | "SIGNED_IN";
-export type AppStatus = { appVersion: string, schemaVersion: number, session: SessionState, };
+export type SessionState = "SIGNED_OUT" | "NEEDS_PROFILE" | "SIGNED_IN";
+export type AppStatus = { appVersion: string, 
+/**
+ * `null` while signed out, because no account's database is open.
+ */
+schemaVersion: number | null, session: SessionState, };
 export type ActivityType = "GYM" | "RUNNING" | "WALKING" | "CYCLING" | "SWIMMING" | "OTHER";
 export type DataSource = "MANUAL" | "TIMER" | "GYM" | "GPS" | "HEALTH_CONNECT";
 export type CreateActivityRequest = { activityType: ActivityType, title: string | null, startedAtMs: number, endedAtMs: number, utcOffsetMinutes: number, activeMs: number, distanceM: number | null, notes: string | null, };
@@ -42,6 +46,80 @@ export type RunStartRequest = { utcOffsetMinutes: number, };
 export type RunRequest = { sessionId: string, };
 export type RecoveryChoice = "RESUME" | "SAVE" | "DISCARD";
 export type RunRecoverRequest = { sessionId: string, choice: RecoveryChoice, };
+export type CodePurpose = "VERIFY_EMAIL" | "RESET_PASSWORD";
+export type Credentials = { email: string, password: string, };
+export type CodeRequest = { email: string, purpose: CodePurpose, };
+export type VerifyEmailRequest = { email: string, code: string, };
+export type ResetPasswordRequest = { email: string, code: string, newPassword: string, };
+export type PasswordConfirmation = { password: string, };
+export type PostVisibility = "ONLY_ME" | "FRIENDS" | "CLOSE_FRIENDS";
+export type CreateProfileRequest = { username: string, displayName: string, 
+/**
+ * `YYYY-MM-DD`
+ */
+birthDate: string, acceptsTerms: boolean, };
+export type MyProfile = { id: string, username: string, displayName: string, bio: string | null, preferredActivities: Array<ActivityType>, 
+/**
+ * Changes with every new picture. `null` when there is none.
+ */
+avatarVersion: string | null, searchable: boolean, defaultVisibility: PostVisibility, };
+export type UpdateProfileRequest = { displayName: string | null, bio: string | null, preferredActivities: Array<ActivityType> | null, searchable: boolean | null, defaultVisibility: PostVisibility | null, };
+export type SetAvatarRequest = { draftId: string | null, };
+export type UserCard = { id: string, username: string, displayName: string, avatarVersion: string | null, };
+export type RelationshipKind = "MYSELF" | "NONE" | "REQUEST_SENT" | "REQUEST_RECEIVED" | "FRIEND" | "BLOCKED";
+export type Relationship = { kind: RelationshipKind, 
+/**
+ * The signed-in person put them on their close-friends list. The other person never learns this.
+ */
+isCloseFriend: boolean, };
+export type Person = { user: UserCard, relationship: Relationship, };
+export type UserProfile = { user: UserCard, relationship: Relationship, bio: string | null, preferredActivities: Array<ActivityType>, };
+export type UserRequest = { userId: string, };
+export type UserPageRequest = { userId: string, cursor: string | null, };
+export type SearchRequest = { query: string, };
+export type PeopleFilter = "FRIENDS" | "CLOSE_FRIENDS" | "RECEIVED" | "SENT" | "BLOCKED";
+export type PeopleRequest = { filter: PeopleFilter, cursor: string | null, };
+export type RespondRequest = { userId: string, accept: boolean, };
+export type UserToggleRequest = { userId: string, on: boolean, };
+export type Invite = { code: string, expiresAtMs: number, };
+export type InviteCodeRequest = { code: string, };
+export type ReactionKind = "CHEER" | "STRONG" | "FIRE" | "HEART";
+export type ReactionCount = { kind: ReactionKind, count: number, };
+export type PostMedia = { mediaId: string, width: number, height: number, };
+export type Post = { id: string, author: UserCard, caption: string | null, 
+/**
+ * Only the author receives this. Others must not learn who is on the close-friends list.
+ */
+visibility: PostVisibility | null, media: Array<PostMedia>, publishedAtMs: number, reactions: Array<ReactionCount>, myReaction: ReactionKind | null, commentCount: number, };
+export type PageRequest = { cursor: string | null, };
+export type PostRequest = { postId: string, };
+export type PostToggleRequest = { postId: string, on: boolean, };
+export type PublishRequest = { draftId: string, caption: string | null, visibility: PostVisibility | null, };
+export type UpdatePostRequest = { postId: string, caption: string | null, visibility: PostVisibility | null, };
+export type UploadState = "WAITING" | "UPLOADING" | "FAILED" | "PUBLISHED";
+export type PendingPost = { postId: string, caption: string | null, visibility: PostVisibility, state: UploadState, 
+/**
+ * A translation key, when `state` is `FAILED`.
+ */
+errorKey: string | null, };
+export type Feed = { items: Array<Post>, nextCursor: string | null, 
+/**
+ * Set when the phone is offline and shows the last saved page.
+ */
+savedAtMs: number | null, };
+export type MediaDraft = { draftId: string, width: number, height: number, };
+export type DraftRequest = { draftId: string, };
+export type Comment = { id: string, author: UserCard, body: string, createdAtMs: number, canDelete: boolean, };
+export type CommentPageRequest = { postId: string, cursor: string | null, };
+export type CreateCommentRequest = { postId: string, body: string, };
+export type CommentRequest = { commentId: string, };
+export type SetReactionRequest = { postId: string, kind: ReactionKind | null, };
+export type ReportTarget = "USER" | "POST" | "COMMENT";
+export type ReportReason = "HARASSMENT" | "SEXUAL" | "VIOLENCE" | "SELF_HARM" | "SPAM" | "PRIVACY" | "OTHER";
+export type ReportRequest = { targetKind: ReportTarget, targetId: string, reason: ReportReason, details: string | null, };
+export type Language = "SYSTEM" | "EN" | "VI";
+export type Theme = "SYSTEM" | "LIGHT" | "DARK";
+export type Settings = { language: Language, theme: Theme, };
 
 export type Commands = {
   app_status: { request: null; response: AppStatus };
@@ -56,4 +134,47 @@ export type Commands = {
   run_resume: { request: RunRequest; response: ActiveRun };
   run_finish: { request: RunRequest; response: ActiveRun };
   run_recover: { request: RunRecoverRequest; response: ActiveRun };
+  auth_sign_up: { request: Credentials; response: SessionState };
+  auth_sign_in: { request: Credentials; response: SessionState };
+  auth_request_code: { request: CodeRequest; response: null };
+  auth_verify_email: { request: VerifyEmailRequest; response: SessionState };
+  auth_reset_password: { request: ResetPasswordRequest; response: SessionState };
+  auth_sign_out: { request: null; response: null };
+  profile_create: { request: CreateProfileRequest; response: MyProfile };
+  profile_me: { request: null; response: MyProfile };
+  profile_update: { request: UpdateProfileRequest; response: MyProfile };
+  profile_set_avatar: { request: SetAvatarRequest; response: MyProfile };
+  profile_get: { request: UserRequest; response: UserProfile };
+  friends_search: { request: SearchRequest; response: Array<Person> };
+  friends_list: { request: PeopleRequest; response: Page<Person> };
+  friends_request: { request: UserRequest; response: Relationship };
+  friends_respond: { request: RespondRequest; response: Relationship };
+  friends_cancel: { request: UserRequest; response: Relationship };
+  friends_remove: { request: UserRequest; response: Relationship };
+  friends_set_close: { request: UserToggleRequest; response: Relationship };
+  friends_set_blocked: { request: UserToggleRequest; response: Relationship };
+  invite_create: { request: null; response: Invite };
+  invite_accept: { request: InviteCodeRequest; response: UserProfile };
+  media_pick: { request: null; response: MediaDraft | null };
+  media_capture: { request: null; response: MediaDraft | null };
+  media_discard: { request: DraftRequest; response: null };
+  feed_list: { request: PageRequest; response: Feed };
+  post_list: { request: UserPageRequest; response: Page<Post> };
+  post_get: { request: PostRequest; response: Post };
+  post_publish: { request: PublishRequest; response: PendingPost };
+  post_pending: { request: null; response: Array<PendingPost> };
+  post_retry: { request: PostRequest; response: PendingPost };
+  post_cancel: { request: PostRequest; response: null };
+  post_update: { request: UpdatePostRequest; response: Post };
+  post_delete: { request: PostRequest; response: null };
+  post_set_hidden: { request: PostToggleRequest; response: null };
+  comment_list: { request: CommentPageRequest; response: Page<Comment> };
+  comment_create: { request: CreateCommentRequest; response: Comment };
+  comment_delete: { request: CommentRequest; response: null };
+  reaction_set: { request: SetReactionRequest; response: Post };
+  report_create: { request: ReportRequest; response: null };
+  settings_get: { request: null; response: Settings };
+  settings_update: { request: Settings; response: Settings };
+  account_delete_content: { request: PasswordConfirmation; response: null };
+  account_delete: { request: PasswordConfirmation; response: null };
 };

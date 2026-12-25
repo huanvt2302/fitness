@@ -2,7 +2,10 @@
 //! `cargo run -p fitness-contracts --bin export-types` generates the TypeScript version.
 
 pub mod rest;
+pub mod social;
 pub mod typescript;
+
+pub use social::*;
 
 use fitness_domain::{ActivityType, DataSource, ValidationError};
 use serde::{Deserialize, Serialize};
@@ -95,6 +98,8 @@ pub struct Page<T> {
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum SessionState {
     SignedOut,
+    /// Signed in, but the profile is not created yet.
+    NeedsProfile,
     SignedIn,
 }
 
@@ -102,7 +107,8 @@ pub enum SessionState {
 #[serde(rename_all = "camelCase")]
 pub struct AppStatus {
     pub app_version: String,
-    pub schema_version: i64,
+    /// `null` while signed out, because no account's database is open.
+    pub schema_version: Option<i64>,
     pub session: SessionState,
 }
 
@@ -325,8 +331,11 @@ mod tests {
 
     #[test]
     fn status_and_page_shape() {
-        let status =
-            AppStatus { app_version: "0.1.0".into(), schema_version: 1, session: SessionState::SignedOut };
+        let status = AppStatus {
+            app_version: "0.1.0".into(),
+            schema_version: Some(1),
+            session: SessionState::SignedOut,
+        };
         let page = Page { items: vec![status], next_cursor: None };
         assert_eq!(
             serde_json::to_value(page).unwrap(),

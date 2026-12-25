@@ -1,118 +1,18 @@
 //! Needs the services in `compose.test.yml`. Each test gets its own empty database.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
+mod common;
+
 use std::{sync::Arc, time::Duration};
 
-use axum::{
-    Router,
-    body::{Body, to_bytes},
-    http::{Request, StatusCode},
-};
+use axum::{Router, http::StatusCode};
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
-use fitness_api::{App, auth::Verifier, config::StorageConfig, router, store::Store};
+use common::*;
+use fitness_api::{App, auth::Verifier, router};
 use image::{ExtendedColorType, ImageEncoder, codecs::jpeg::JpegEncoder};
-use jsonwebtoken::{Algorithm, EncodingKey, Header, encode};
-use p256::{elliptic_curve::sec1::ToSec1Point, pkcs8::EncodePrivateKey};
 use serde_json::{Value, json};
 use sqlx::PgPool;
-use tower::ServiceExt;
 use uuid::Uuid;
-
-const ISSUER: &str = "https://auth.test";
-const NOW_OFFSET_HOUR: i64 = 3600;
-
-fn key(seed: u8) -> p256::SecretKey {
-    p256::SecretKey::from_slice(&[seed; 32]).unwrap()
-}
-
-fn token_with(seed: u8, claims: &Value) -> String {
-    let der = key(seed).to_pkcs8_der().unwrap();
-    let header = Header { kid: Some("test".into()), ..Header::new(Algorithm::ES256) };
-    encode(&header, claims, &EncodingKey::from_ec_der(der.as_bytes())).unwrap()
-}
-
-fn now() -> i64 {
-    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs() as i64
-}
-
-fn claims(user: Uuid) -> Value {
-    json!({ "sub": user, "aud": "authenticated", "iss": ISSUER, "exp": now() + NOW_OFFSET_HOUR })
-}
-
-fn token(user: Uuid) -> String {
-    token_with(7, &claims(user))
-}
-
-fn store() -> Store {
-    Store::new(&StorageConfig {
-        endpoint: std::env::var("TEST_S3_ENDPOINT").unwrap_or_else(|_| "http://127.0.0.1:55900".into()),
-        region: "us-east-1".into(),
-        bucket: "media".into(),
-        access_key: "test-access".into(),
-        secret_key: "test-secret".into(),
-    })
-    .unwrap()
-}
-
-fn app(db: &PgPool) -> Router {
-    let public = key(7).public_key().to_sec1_point(false);
-    let part = |bytes: &[u8]| URL_SAFE_NO_PAD.encode(bytes);
-    let jwks = json!({ "keys": [{ "kty": "EC", "crv": "P-256", "kid": "test", "alg": "ES256",
-        "x": part(public.x().unwrap()), "y": part(public.y().unwrap()) }] });
-    let verifier = Verifier::fixed(ISSUER, serde_json::from_value(jwks).unwrap());
-    router(App { db: db.clone(), store: Some(store()), verifier: Arc::new(verifier) })
-}
-
-async fn send(
-    app: &Router,
-    method: &str,
-    path: &str,
-    token: Option<&str>,
-    body: Option<Value>,
-) -> (StatusCode, Value) {
-    let mut request = Request::builder().method(method).uri(path).header("content-type", "application/json");
-    if let Some(token) = token {
-        request = request.header("authorization", format!("Bearer {token}"));
-    }
-    let body = body.map_or(Body::empty(), |b| Body::from(b.to_string()));
-    let response = app.clone().oneshot(request.body(body).unwrap()).await.unwrap();
-    let status = response.status();
-    let bytes = to_bytes(response.into_body(), 1 << 20).await.unwrap();
-    (status, serde_json::from_slice(&bytes).unwrap_or(Value::Null))
-}
-
-async fn person(db: &PgPool, name: &str) -> Uuid {
-    let id = Uuid::new_v4();
-    sqlx::query(
-        "INSERT INTO profiles (id, username, display_name, adult_confirmed_at, terms_version, terms_accepted_at)
-         VALUES ($1, $2, $2, now(), 'test', now())",
-    )
-    .bind(id)
-    .bind(name)
-    .execute(db)
-    .await
-    .unwrap();
-    id
-}
-
-async fn relate(db: &PgPool, a: Uuid, b: Uuid, status: &str) {
-    sqlx::query("INSERT INTO friendships (user_low, user_high, requested_by, status) VALUES (LEAST($1,$2), GREATEST($1,$2), $1, $3)")
-        .bind(a)
-        .bind(b)
-        .bind(status)
-        .execute(db)
-        .await
-        .unwrap();
-}
-
-async fn block(db: &PgPool, blocker: Uuid, blocked: Uuid) {
-    sqlx::query("INSERT INTO blocked_users (blocker_id, blocked_id) VALUES ($1, $2)")
-        .bind(blocker)
-        .bind(blocked)
-        .execute(db)
-        .await
-        .unwrap();
-}
 
 /// A synthetic picture. The EXIF part says "rotate a quarter turn" and holds invented GPS data.
 fn picture(width: u32, height: u32) -> Vec<u8> {
@@ -407,7 +307,12 @@ async fn health_and_unknown_paths(db: PgPool) {
 async fn without_sign_in_and_storage_nothing_private_is_reachable(db: PgPool) {
     let author = person(&db, "author").await;
     let path = format!("/api/v1/posts/{}/media/{}", Uuid::new_v4(), Uuid::new_v4());
-    let closed = router(App { db: db.clone(), store: None, verifier: Arc::new(Verifier::refuse_all()) });
+    let closed = router(App {
+        db: db.clone(),
+        store: None,
+        verifier: Arc::new(Verifier::refuse_all()),
+        limits: Arc::default(),
+    });
     assert_eq!(send(&closed, "GET", "/health", None, None).await.0, StatusCode::OK);
     assert_eq!(send(&closed, "GET", &path, Some(&token(author)), None).await.0, StatusCode::UNAUTHORIZED);
 }

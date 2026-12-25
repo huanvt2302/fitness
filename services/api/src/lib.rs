@@ -1,18 +1,22 @@
 //! FitnessCircle API. Holds social data only; personal fitness records stay on phones.
 
+pub mod account;
 pub mod auth;
 pub mod config;
 pub mod error;
+pub mod interactions;
+pub mod jobs;
+pub mod limits;
 pub mod media;
+pub mod people;
+pub mod posts;
+pub mod reports;
+pub mod shared;
 pub mod store;
 
 use std::{sync::Arc, time::Duration};
 
-use axum::{
-    Router,
-    http::Request,
-    routing::{get, post},
-};
+use axum::{Router, http::Request, routing::get};
 use sqlx::PgPool;
 use tower_http::trace::TraceLayer;
 
@@ -23,6 +27,7 @@ pub struct App {
     pub db: PgPool,
     pub store: Option<store::Store>,
     pub verifier: Arc<auth::Verifier>,
+    pub limits: Arc<limits::Limits>,
 }
 
 pub fn router(app: App) -> Router {
@@ -36,9 +41,15 @@ pub fn router(app: App) -> Router {
         });
     Router::new()
         .route("/health", get(health))
-        .route("/api/v1/media/uploads", post(media::create_upload))
-        .route("/api/v1/media/{id}/complete", post(media::complete))
-        .route("/api/v1/posts/{post}/media/{media}", get(media::link))
+        .nest(
+            "/api/v1",
+            people::routes()
+                .merge(account::routes())
+                .merge(media::routes())
+                .merge(posts::routes())
+                .merge(interactions::routes())
+                .merge(reports::routes()),
+        )
         .fallback(|| async { error::ApiError::NotFound })
         .with_state(app)
         .layer(axum::extract::DefaultBodyLimit::max(64 * 1024))

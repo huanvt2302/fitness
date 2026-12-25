@@ -14,8 +14,17 @@ pub enum ApiError {
     /// Also used when access is denied, so that an answer never reveals that something exists.
     #[error("not found")]
     NotFound,
+    /// The person may see it but not change it, or must sign in again first.
+    #[error("not allowed")]
+    Forbidden,
+    #[error("sign in again")]
+    SignInAgain,
     #[error("conflict")]
     Conflict,
+    #[error("conflict in {0}: {1}")]
+    ConflictIn(&'static str, &'static str),
+    #[error("too many requests")]
+    RateLimited { retry_after_seconds: u64 },
     #[error("too large")]
     TooLarge,
     #[error("malformed request")]
@@ -30,6 +39,12 @@ pub enum ApiError {
     Storage(String),
 }
 
+impl From<fitness_domain::ValidationError> for ApiError {
+    fn from(error: fitness_domain::ValidationError) -> Self {
+        Self::Invalid(error.field, error.reason)
+    }
+}
+
 impl From<JsonRejection> for ApiError {
     fn from(rejection: JsonRejection) -> Self {
         if rejection.status() == StatusCode::PAYLOAD_TOO_LARGE { Self::TooLarge } else { Self::Malformed }
@@ -41,6 +56,10 @@ impl IntoResponse for ApiError {
         let (status, code) = match &self {
             Self::Unauthenticated => (StatusCode::UNAUTHORIZED, ErrorCode::Unauthenticated),
             Self::NotFound => (StatusCode::NOT_FOUND, ErrorCode::NotFound),
+            Self::Forbidden => (StatusCode::FORBIDDEN, ErrorCode::NotFound),
+            Self::SignInAgain => (StatusCode::FORBIDDEN, ErrorCode::Unauthenticated),
+            Self::RateLimited { .. } => (StatusCode::TOO_MANY_REQUESTS, ErrorCode::RateLimited),
+            Self::ConflictIn(..) => (StatusCode::CONFLICT, ErrorCode::Conflict),
             Self::Conflict => (StatusCode::CONFLICT, ErrorCode::Conflict),
             Self::TooLarge => (StatusCode::PAYLOAD_TOO_LARGE, ErrorCode::Validation),
             Self::Malformed => (StatusCode::BAD_REQUEST, ErrorCode::Validation),
@@ -52,13 +71,18 @@ impl IntoResponse for ApiError {
             }
         };
         let fields = match &self {
-            Self::Invalid(field, reason) => {
+            Self::Invalid(field, reason) | Self::ConflictIn(field, reason) => {
                 vec![FieldError { field: (*field).to_owned(), reason: (*reason).to_owned() }]
             }
             _ => Vec::new(),
         };
         let title = status.canonical_reason().unwrap_or("Error").to_owned();
         let problem = Problem { title, status: status.as_u16(), code, fields };
-        (status, [(header::CONTENT_TYPE, "application/problem+json")], Json(problem)).into_response()
+        let mut response =
+            (status, [(header::CONTENT_TYPE, "application/problem+json")], Json(problem)).into_response();
+        if let Self::RateLimited { retry_after_seconds } = self {
+            response.headers_mut().insert(header::RETRY_AFTER, retry_after_seconds.into());
+        }
+        response
     }
 }

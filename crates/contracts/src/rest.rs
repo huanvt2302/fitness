@@ -3,7 +3,7 @@
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use crate::{ErrorCode, FieldError};
+use crate::{ErrorCode, FieldError, PostVisibility, ReactionKind};
 
 /// RFC 9457 problem details, sent as `application/problem+json`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -47,4 +47,54 @@ pub struct MediaInfo {
 pub struct MediaLink {
     pub url: String,
     pub expires_in_seconds: u64,
+}
+
+/// Creates the caller's profile. The phone has checked the age; the birth date itself stays there.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct CreateProfileBody {
+    pub username: String,
+    pub display_name: String,
+    pub adult_confirmed: bool,
+    pub terms_version: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct MediaIdBody {
+    pub media_id: Uuid,
+}
+
+/// The phone chooses the ID, so that a repeated request cannot create a second post.
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct CreatePostBody {
+    pub id: Uuid,
+    pub media_ids: Vec<Uuid>,
+    #[serde(default)]
+    pub caption: Option<String>,
+    #[serde(default)]
+    pub visibility: Option<PostVisibility>,
+}
+
+#[derive(Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct UpdatePostBody {
+    #[serde(default)]
+    pub caption: Option<String>,
+    #[serde(default)]
+    pub visibility: Option<PostVisibility>,
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct CreateCommentBody {
+    pub id: Uuid,
+    pub body: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ReactionBody {
+    pub kind: ReactionKind,
 }

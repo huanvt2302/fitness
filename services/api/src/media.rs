@@ -1,10 +1,11 @@
 use std::{io::Cursor, time::Duration};
 
 use axum::{
-    Json,
+    Json, Router,
     extract::{Path, State, rejection::JsonRejection},
     http::{StatusCode, header},
     response::IntoResponse,
+    routing::{get, post},
 };
 use fitness_contracts::rest::{CreateUploadRequest, MediaInfo, MediaLink, UploadLink};
 use image::{DynamicImage, ImageDecoder, ImageFormat, ImageReader, codecs::jpeg::JpegEncoder};
@@ -19,6 +20,13 @@ const STORED_SIDE: u32 = 2048;
 const JPEG_QUALITY: u8 = 85;
 const UPLOAD_VALID: Duration = Duration::from_secs(5 * 60);
 const LINK_VALID: Duration = Duration::from_secs(60);
+
+pub fn routes() -> Router<App> {
+    Router::new()
+        .route("/media/uploads", post(create_upload))
+        .route("/media/{id}/complete", post(complete))
+        .route("/posts/{post}/media/{media}", get(link))
+}
 
 pub async fn create_upload(
     State(app): State<App>,
