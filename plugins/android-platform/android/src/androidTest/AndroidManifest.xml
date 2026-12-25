@@ -4,4 +4,16 @@
     <uses-permission android:name="android.permission.health.WRITE_EXERCISE" />
     <uses-permission android:name="android.permission.health.WRITE_DISTANCE" />
     <uses-permission android:name="android.permission.health.WRITE_HEART_RATE" />
+
+    <application>
+        <!-- Stand-ins for the app's own screen, and for the picker or camera that it opens. -->
+        <activity
+            android:name="vn.fluxion.fitnesscircle.platform.HostActivity"
+            android:exported="false"
+            android:theme="@style/Theme.AppCompat.DayNight" />
+        <activity
+            android:name="vn.fluxion.fitnesscircle.platform.FakePickerActivity"
+            android:exported="false"
+            android:theme="@style/Theme.AppCompat.DayNight" />
+    </application>
 </manifest>

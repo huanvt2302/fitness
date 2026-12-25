@@ -1,43 +1,44 @@
 use fitness_contracts::{ErrorCode, HealthDataType, HealthPermissionRequest, HealthStatus, SyncResult};
-use fitness_mobile_core::{Clock, CoreError, SystemClock, health};
+use fitness_mobile_core::{Clock, CoreError, MobileCore, SystemClock, health};
 use serde::de::DeserializeOwned;
 use tauri::{AppHandle, State, Wry};
 use tauri_plugin_android_platform::{AndroidPlatformExt, HealthState, PlatformError};
 
 use crate::{
     commands::{Reply, failed},
-    core::Core,
     health_source::{HealthConnect, health_error},
 };
 
 #[tauri::command]
-pub async fn health_status(app: AppHandle, core: State<'_, &'static Core>) -> Reply<HealthStatus> {
-    status(core.inner(), app.android_platform().health_state().await).await
+pub async fn health_status(app: AppHandle, core: State<'_, MobileCore>) -> Reply<HealthStatus> {
+    status(&core, app.android_platform().health_state().await).await
 }
 
 #[tauri::command]
 pub async fn health_request_permissions(
     app: AppHandle,
-    core: State<'_, &'static Core>,
+    core: State<'_, MobileCore>,
     request: HealthPermissionRequest,
 ) -> Reply<HealthStatus> {
     let types: Vec<_> = request.types.into_iter().map(name).collect();
-    status(core.inner(), app.android_platform().health_request_permissions(&types).await).await
+    status(&core, app.android_platform().health_request_permissions(&types).await).await
 }
 
 #[tauri::command]
-pub async fn health_sync(app: AppHandle, core: State<'_, &'static Core>) -> Reply<SyncResult> {
+pub async fn health_sync(app: AppHandle, core: State<'_, MobileCore>) -> Reply<SyncResult> {
     let platform = app.android_platform();
     let source = HealthConnect::<Wry>(platform.inner());
-    health::sync(&core.storage, &source, SystemClock.wall_ms()).await.map_err(failed)
+    let account = core.signed_in().await.map_err(failed)?;
+    health::sync(&account.storage, &source, SystemClock.wall_ms()).await.map_err(failed)
 }
 
-async fn status(core: &Core, state: Result<HealthState, PlatformError>) -> Reply<HealthStatus> {
+async fn status(core: &MobileCore, state: Result<HealthState, PlatformError>) -> Reply<HealthStatus> {
+    let account = core.signed_in().await.map_err(failed)?;
     let state = state.map_err(|e| failed(health_error(e).into()))?;
     Ok(HealthStatus {
         availability: parse(state.availability)?,
         granted: state.granted.into_iter().map(parse).collect::<Result<_, _>>()?,
-        last_sync_ms: health::last_sync_ms(&core.storage).await.map_err(failed)?,
+        last_sync_ms: health::last_sync_ms(&account.storage).await.map_err(failed)?,
     })
 }
 

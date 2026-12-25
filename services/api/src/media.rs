@@ -5,13 +5,21 @@ use axum::{
     extract::{Path, State, rejection::JsonRejection},
     http::{StatusCode, header},
     response::IntoResponse,
-    routing::{get, post},
+    routing::{delete, get, post},
 };
 use fitness_contracts::rest::{CreateUploadRequest, MediaInfo, MediaLink, UploadLink};
 use image::{DynamicImage, ImageDecoder, ImageFormat, ImageReader, codecs::jpeg::JpegEncoder};
+use sqlx::PgConnection;
 use uuid::Uuid;
 
-use crate::{App, auth::Viewer, error::ApiError, store::Store};
+use crate::{
+    App,
+    error::ApiError,
+    jobs::{Job, enqueue},
+    limits::Limit,
+    shared::Member,
+    store::Store,
+};
 
 const MAX_BYTES: u32 = 10 * 1024 * 1024;
 const MAX_INPUT_SIDE: u32 = 10_000;
@@ -19,20 +27,24 @@ const MAX_DECODED_BYTES: u64 = 256 * 1024 * 1024;
 const STORED_SIDE: u32 = 2048;
 const JPEG_QUALITY: u8 = 85;
 const UPLOAD_VALID: Duration = Duration::from_secs(5 * 60);
-const LINK_VALID: Duration = Duration::from_secs(60);
+pub const LINK_VALID: Duration = Duration::from_secs(60);
+/// Long after the row of a stored picture has been written, or has failed to be written.
+const CHECK_STORED_AFTER: Duration = Duration::from_secs(60 * 60);
 
 pub fn routes() -> Router<App> {
     Router::new()
         .route("/media/uploads", post(create_upload))
+        .route("/media/{id}", delete(remove))
         .route("/media/{id}/complete", post(complete))
         .route("/posts/{post}/media/{media}", get(link))
 }
 
 pub async fn create_upload(
     State(app): State<App>,
-    Viewer(viewer): Viewer,
+    Member(viewer): Member,
     body: Result<Json<CreateUploadRequest>, JsonRejection>,
 ) -> Result<impl IntoResponse, ApiError> {
+    app.limits.check(viewer, Limit::Upload)?;
     let store = app.store.as_ref().ok_or(ApiError::Unavailable)?;
     let Json(request) = body?;
     if !["image/jpeg", "image/webp"].contains(&request.content_type.as_str()) {
@@ -44,7 +56,7 @@ pub async fn create_upload(
     if request.byte_size > MAX_BYTES {
         return Err(ApiError::TooLarge);
     }
-    let key = format!("uploads/{}", request.id);
+    let key = upload_key(request.id);
     sqlx::query(
         "INSERT INTO post_media (id, owner_id, object_key, status, content_type)
          VALUES ($1, $2, $3, 'AWAITING_UPLOAD', $4) ON CONFLICT (id) DO NOTHING",
@@ -54,12 +66,7 @@ pub async fn create_upload(
     .bind(&key)
     .bind(&request.content_type)
     .execute(&app.db)
-    .await
-    .map_err(|error| match &error {
-        // A valid token whose person has no profile yet.
-        sqlx::Error::Database(db) if db.is_foreign_key_violation() => ApiError::Unauthenticated,
-        _ => error.into(),
-    })?;
+    .await?;
     let same: bool = sqlx::query_scalar(
         "SELECT owner_id = $2 AND status = 'AWAITING_UPLOAD' AND content_type = $3
          FROM post_media WHERE id = $1",
@@ -77,29 +84,50 @@ pub async fn create_upload(
     Ok((StatusCode::CREATED, [(header::CACHE_CONTROL, "no-store")], Json(link)))
 }
 
+enum Upload {
+    Ready(MediaInfo),
+    Waiting { key: String },
+}
+
+async fn find(db: &mut PgConnection, id: Uuid, owner: Uuid) -> Result<Upload, ApiError> {
+    let row: Option<(String, String, Option<i32>, Option<i32>)> = sqlx::query_as(
+        "SELECT status, object_key, width, height FROM post_media WHERE id = $1 AND owner_id = $2",
+    )
+    .bind(id)
+    .bind(owner)
+    .fetch_optional(db)
+    .await?;
+    let (status, key, width, height) = row.ok_or(ApiError::NotFound)?;
+    match (status.as_str(), width, height) {
+        ("READY", Some(width), Some(height)) => Ok(Upload::Ready(MediaInfo { media_id: id, width, height })),
+        ("AWAITING_UPLOAD", ..) => Ok(Upload::Waiting { key }),
+        _ => Err(ApiError::Invalid("file", "notAnImage")),
+    }
+}
+
 /// Stores a new picture made from the uploaded one. Metadata such as the location is not copied.
 pub async fn complete(
     State(app): State<App>,
-    Viewer(viewer): Viewer,
+    Member(viewer): Member,
     Path(id): Path<Uuid>,
 ) -> Result<Json<MediaInfo>, ApiError> {
     let store = app.store.as_ref().ok_or(ApiError::Unavailable)?;
+    let mut db = app.db.acquire().await?;
+    if let Upload::Ready(info) = find(&mut db, id, viewer).await? {
+        return Ok(Json(info));
+    }
+    let key = format!("media/{}.jpg", Uuid::new_v4());
+    // Committed before the file exists. If this request stops halfway, the job removes the file.
+    let cleanup = Job::DeleteObject { key: key.clone(), only_if_unused: true };
+    enqueue(&mut db, &cleanup, CHECK_STORED_AFTER).await?;
+    drop(db);
     // The lock makes a repeated request wait and then return the first result.
     let mut tx = app.db.begin().await?;
-    let row: Option<(String, String, Option<i32>, Option<i32>)> = sqlx::query_as(
-        "SELECT status, object_key, width, height FROM post_media
-         WHERE id = $1 AND owner_id = $2 FOR UPDATE",
-    )
-    .bind(id)
-    .bind(viewer)
-    .fetch_optional(&mut *tx)
-    .await?;
-    let (status, upload_key, width, height) = row.ok_or(ApiError::NotFound)?;
-    match (status.as_str(), width, height) {
-        ("READY", Some(width), Some(height)) => return Ok(Json(MediaInfo { media_id: id, width, height })),
-        ("AWAITING_UPLOAD", ..) => {}
-        _ => return Err(ApiError::Invalid("file", "notAnImage")),
-    }
+    sqlx::query("SELECT 1 FROM post_media WHERE id = $1 FOR UPDATE").bind(id).execute(&mut *tx).await?;
+    let upload_key = match find(&mut tx, id, viewer).await? {
+        Upload::Ready(info) => return Ok(Json(info)),
+        Upload::Waiting { key } => key,
+    };
     let bytes =
         store.get(&upload_key, MAX_BYTES as usize).await?.ok_or(ApiError::Invalid("file", "notUploaded"))?;
     let picture = tokio::task::spawn_blocking(move || clean_picture(&bytes))
@@ -114,7 +142,6 @@ pub async fn complete(
         discard(store, &upload_key).await;
         return Err(ApiError::Invalid("file", "notAnImage"));
     };
-    let key = format!("media/{}.jpg", Uuid::new_v4());
     let size = i32::try_from(picture.bytes.len()).map_err(|_| ApiError::TooLarge)?;
     store.put(&key, "image/jpeg", picture.bytes).await?;
     sqlx::query(
@@ -133,9 +160,43 @@ pub async fn complete(
     Ok(Json(MediaInfo { media_id: id, width: picture.width, height: picture.height }))
 }
 
+fn upload_key(id: Uuid) -> String {
+    format!("uploads/{id}")
+}
+
+/// Deletes a picture that no post uses.
+async fn remove(
+    State(app): State<App>,
+    Member(viewer): Member,
+    Path(id): Path<Uuid>,
+) -> Result<StatusCode, ApiError> {
+    let mut tx = app.db.begin().await?;
+    let used: bool = sqlx::query_scalar(
+        "SELECT post_id IS NOT NULL FROM post_media WHERE id = $1 AND owner_id = $2 FOR UPDATE",
+    )
+    .bind(id)
+    .bind(viewer)
+    .fetch_optional(&mut *tx)
+    .await?
+    .ok_or(ApiError::NotFound)?;
+    if used {
+        return Err(ApiError::Conflict);
+    }
+    let key: String = sqlx::query_scalar("DELETE FROM post_media WHERE id = $1 RETURNING object_key")
+        .bind(id)
+        .fetch_one(&mut *tx)
+        .await?;
+    enqueue(&mut tx, &Job::DeleteObject { key, only_if_unused: true }, Duration::ZERO).await?;
+    // The upload link may still be valid, so a file can arrive after this request.
+    let original = Job::DeleteObject { key: upload_key(id), only_if_unused: true };
+    enqueue(&mut tx, &original, UPLOAD_VALID * 2).await?;
+    tx.commit().await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
 pub async fn link(
     State(app): State<App>,
-    Viewer(viewer): Viewer,
+    Member(viewer): Member,
     Path((post, media)): Path<(Uuid, Uuid)>,
 ) -> Result<impl IntoResponse, ApiError> {
     let store = app.store.as_ref().ok_or(ApiError::Unavailable)?;

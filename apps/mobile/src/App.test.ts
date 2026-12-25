@@ -1,115 +1,100 @@
-import { clearMocks, mockIPC } from '@tauri-apps/api/mocks';
-import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
+import { mockIPC } from '@tauri-apps/api/mocks';
+import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { afterEach, expect, test } from 'vitest';
 
 import App from './App.svelte';
-import type { ActiveRun, IpcError } from './lib/ipc';
+import {
+  answer,
+  button,
+  closeApp,
+  dialog,
+  fail,
+  goBack,
+  open,
+  page,
+  post,
+  tab,
+  tap,
+  title,
+} from './test/app';
 
-afterEach(() => {
-  cleanup();
-  clearMocks();
-});
-
-const run: ActiveRun = {
-  sessionId: 'a',
-  state: 'RECORDING',
-  startedAtMs: 0,
-  activeMs: 65_000,
-  distanceM: null,
-  paceSPerKm: null,
-  hasSignal: false,
-  gapMs: 0,
-  savedPoints: 0,
-};
-
-const failure = (code: IpcError['code'], messageKey: string, retryable: boolean): IpcError => ({
-  code,
-  messageKey,
-  retryable,
-  fields: [],
-});
-
-type Handler = (args: Record<string, unknown>) => unknown;
-
-function core(overrides: Record<string, Handler> = {}) {
-  const handlers: Record<string, Handler> = {
-    app_status: () => ({ appVersion: '9.8.7', schemaVersion: 3, session: 'SIGNED_OUT' }),
-    activity_list: () => ({ items: [], nextCursor: null }),
-    health_status: () => ({ availability: 'UNAVAILABLE', granted: [], lastSyncMs: null }),
-    run_watch: () => null,
-    ...overrides,
-  };
-  mockIPC((name, args) => handlers[name]?.(args as Record<string, unknown>));
-}
-
-test('shows the version from the core', async () => {
-  core();
-  render(App);
-  expect(await screen.findByText('9.8.7')).toBeInTheDocument();
-  expect(await screen.findByText('No records yet')).toBeInTheDocument();
-  expect(await screen.findByText('Not available on this phone')).toBeInTheDocument();
-});
-
-test('an invalid request shows a message and keeps the screen', async () => {
-  core({ activity_create: () => Promise.reject(failure('VALIDATION', 'error.validation', false)) });
-  render(App);
-  await fireEvent.click(await screen.findByText('Send an invalid record'));
-  expect(await screen.findByRole('alert')).toHaveTextContent('Check the highlighted information.');
-  expect(screen.getByText('9.8.7')).toBeInTheDocument();
-});
+afterEach(closeApp);
 
 test('a failed start can be tried again', async () => {
-  core({ app_status: () => Promise.reject(failure('STORAGE', 'error.storage', true)) });
+  let works = false;
+  mockIPC(async (name) => {
+    if (name !== 'app_status') return null;
+    return works ? { appVersion: '1', schemaVersion: null, session: 'SIGNED_OUT' } : fail('STORAGE');
+  });
   render(App);
-  const retry = await screen.findByText('Try again');
-  core();
+  const retry = await screen.findByRole('button', { name: 'Try again' });
+  works = true;
   await fireEvent.click(retry);
-  expect(await screen.findByText('9.8.7')).toBeInTheDocument();
-  expect(screen.queryByRole('alert')).toBeNull();
+  expect(await screen.findByRole('button', { name: 'Continue with Google' })).toBeInTheDocument();
 });
 
-test('a run shows a missing distance as not available, not zero', async () => {
-  core({ run_start: () => run });
-  render(App);
-  await fireEvent.click(await screen.findByText('Start run'));
-  expect(await screen.findByText('1:05')).toBeInTheDocument();
-  expect(screen.getByText('Not available')).toBeInTheDocument();
-  expect(screen.getByText('Waiting for GPS')).toBeInTheDocument();
+test('back leads from a post to the feed, and from every tab to the feed', async () => {
+  const app = await open('SIGNED_IN', {
+    feed_list: () => ({ items: [post('p1')], nextCursor: null, savedAtMs: null }),
+  });
+  await tap('0 comments');
+  await title('Post');
+  expect(page().getByRole('heading', { level: 1 })).toHaveFocus();
+  goBack();
+  await title('Feed');
+  const comments = page().getByRole('button', { name: '0 comments' });
+  await waitFor(() => expect(comments).toHaveFocus());
+  expect(app.asked('feed_list')).toHaveLength(1);
+
+  await tab('Friends');
+  await title('Friends');
+  await tab('Profile');
+  await title('Profile');
+  goBack();
+  await title('Feed');
 });
 
-test('an interrupted run offers three choices', async () => {
-  let choice: unknown;
-  core({
-    run_start: () => ({ ...run, state: 'INTERRUPTED', distanceM: 1500 }),
-    run_recover: (args) => {
-      choice = args.request;
-      return { ...run, state: 'COMPLETED' };
+test('back closes a dialog and keeps the screen', async () => {
+  const app = await open('SIGNED_IN', {
+    feed_list: () => ({ items: [post('p1', { visibility: 'ONLY_ME' })], nextCursor: null, savedAtMs: null }),
+  });
+  await tap('Actions for the post by Binh Example');
+  await answer('Delete');
+  await dialog();
+  goBack();
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  await title('Feed');
+  expect(app.asked('post_delete')).toHaveLength(0);
+});
+
+test('a session that ended by itself opens the welcome screen and says why', async () => {
+  let ended = false;
+  await open('SIGNED_IN', {
+    app_status: () => ({
+      appVersion: '1',
+      schemaVersion: null,
+      session: ended ? 'SIGNED_OUT' : 'SIGNED_IN',
+    }),
+    friends_list: () => {
+      ended = true;
+      return fail('UNAUTHENTICATED');
     },
   });
-  render(App);
-  await fireEvent.click(await screen.findByText('Start run'));
-  expect(await screen.findByText('1.50 km')).toBeInTheDocument();
-  expect(screen.getByText('Continue run')).toBeInTheDocument();
-  expect(screen.getByText('Discard run')).toBeInTheDocument();
-  await fireEvent.click(screen.getByText('Save what was recorded'));
-  expect(await screen.findByText('Start run')).toBeInTheDocument();
-  expect(choice).toEqual({ sessionId: 'a', choice: 'SAVE' });
+  await tab('Friends');
+  expect(await button('Continue with Google')).toBeInTheDocument();
+  expect(await screen.findByText(/Your session has ended/)).toBeInTheDocument();
+  expect(screen.queryByRole('navigation')).toBeNull();
 });
 
-test('health data is imported only after permission', async () => {
-  core({
-    health_status: () => ({ availability: 'AVAILABLE', granted: [], lastSyncMs: null }),
-    health_request_permissions: () => ({
-      availability: 'AVAILABLE',
-      granted: ['EXERCISE'],
-      lastSyncMs: null,
-    }),
-    health_sync: () => ({ added: 2, updated: 0, removed: 1, unchanged: 0, skipped: 0 }),
+test('an account that is being deleted signs the person out', async () => {
+  let ended = false;
+  await open('SIGNED_IN', {
+    app_status: () => ({ appVersion: '1', schemaVersion: null, session: ended ? 'SIGNED_OUT' : 'SIGNED_IN' }),
+    feed_list: () => {
+      ended = true;
+      return fail('CONFLICT', ['account', 'deleting']);
+    },
   });
-  render(App);
-  const choose = await screen.findByText('Choose permissions');
-  expect(screen.queryByText('Import exercise')).toBeNull();
-  await fireEvent.click(choose);
-  await fireEvent.click(await screen.findByText('Import exercise'));
-  expect(await screen.findByText('Added 2, updated 0, removed 1')).toBeInTheDocument();
+  expect(await screen.findByText('This account is being deleted.')).toBeInTheDocument();
+  expect(await button('Continue with Google')).toBeInTheDocument();
 });

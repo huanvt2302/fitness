@@ -1,0 +1,73 @@
+<script lang="ts">
+  import Activity from './features/activity/Activity.svelte';
+  import NewProfile from './features/auth/NewProfile.svelte';
+  import Terms from './features/auth/Terms.svelte';
+  import Welcome from './features/auth/Welcome.svelte';
+  import Compose from './features/feed/Compose.svelte';
+  import EditPost from './features/feed/EditPost.svelte';
+  import Feed from './features/feed/Feed.svelte';
+  import PostView from './features/feed/PostView.svelte';
+  import ReportForm from './features/feed/ReportForm.svelte';
+  import Friends from './features/friends/Friends.svelte';
+  import Invite from './features/friends/Invite.svelte';
+  import PeopleScreen from './features/friends/PeopleScreen.svelte';
+  import Person from './features/friends/Person.svelte';
+  import Search from './features/friends/Search.svelte';
+  import EditProfile from './features/profile/EditProfile.svelte';
+  import Profile from './features/profile/Profile.svelte';
+  import AppearanceScreen from './features/settings/AppearanceScreen.svelte';
+  import DeleteData from './features/settings/DeleteData.svelte';
+  import Settings from './features/settings/Settings.svelte';
+  import NoticeBar from './lib/components/NoticeBar.svelte';
+  import QuestionDialog from './lib/components/QuestionDialog.svelte';
+  import TabBar from './lib/components/TabBar.svelte';
+  import type { SessionState } from './lib/ipc';
+  import { router } from './lib/router.svelte';
+
+  let { state }: { state: SessionState } = $props();
+
+  const TABS = ['feed', 'friends', 'activity', 'profile'];
+  const question = $derived(router.current.dialog?.question);
+  const tabs = $derived(state === 'SIGNED_IN' && TABS.includes(router.screen.route.name));
+</script>
+
+<div class="flex min-h-dvh flex-col" style:padding-top="env(safe-area-inset-top)">
+  <!-- Screens below the open one stay as they are, so going back keeps the place and the typed text. -->
+  {#each router.stack.filter((item) => !item.dialog) as { id, route } (id)}
+    {const open = $derived(id === router.screen.id)}
+    <div
+      class="flex flex-1 flex-col"
+      hidden={!open}
+      data-current={open || undefined}
+      inert={!open || question !== undefined}
+    >
+      {#if route.name === 'terms'}<Terms />
+      {:else if route.name === 'appearance'}<AppearanceScreen />
+      {:else if state === 'SIGNED_OUT'}<Welcome />
+      {:else if state === 'NEEDS_PROFILE'}<NewProfile />
+      {:else if route.name === 'feed'}<Feed />
+      {:else if route.name === 'friends'}<Friends />
+      {:else if route.name === 'activity'}<Activity />
+      {:else if route.name === 'profile'}<Profile />
+      {:else if route.name === 'compose'}<Compose />
+      {:else if route.name === 'post'}<PostView id={route.id} />
+      {:else if route.name === 'edit-post'}<EditPost id={route.id} />
+      {:else if route.name === 'report'}<ReportForm kind={route.kind} id={route.id} />
+      {:else if route.name === 'search'}<Search />
+      {:else if route.name === 'invite'}<Invite />
+      {:else if route.name === 'person'}<Person id={route.id} />
+      {:else if route.name === 'people'}<PeopleScreen filter={route.filter} />
+      {:else if route.name === 'edit-profile'}<EditProfile />
+      {:else if route.name === 'settings'}<Settings />
+      {:else if route.name === 'delete'}<DeleteData what={route.what} />
+      {/if}
+    </div>
+  {/each}
+  <div class="sticky bottom-0 z-10" inert={question !== undefined}>
+    <NoticeBar />
+    {#if tabs}<TabBar />{/if}
+  </div>
+</div>
+<!-- Keeps the text behind the clock and battery of the phone readable while the page scrolls. -->
+<div class="fixed inset-x-0 top-0 z-20 bg-ground" style:height="env(safe-area-inset-top)"></div>
+{#if question}<QuestionDialog {question} />{/if}

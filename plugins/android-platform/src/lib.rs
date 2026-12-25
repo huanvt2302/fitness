@@ -1,6 +1,8 @@
 //! Android features that Rust cannot reach by itself. Contains no business rules.
 //! The WebView has no access: only Rust code holds the [`AndroidPlatform`] handle.
 
+use std::path::PathBuf;
+
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use tauri::{
     Manager, Runtime,
@@ -17,6 +19,52 @@ pub enum PlatformError {
     /// Carries Android's error name, never its message, which could hold personal data.
     #[error("Android call failed: {0}")]
     Failed(String),
+}
+
+impl PlatformError {
+    #[cfg(any(target_os = "android", test))]
+    fn from_code(code: Option<&str>) -> Self {
+        match code {
+            Some("PERMISSION_DENIED") => Self::PermissionDenied,
+            Some("UNAVAILABLE") => Self::Unavailable,
+            code => Self::Failed(code.unwrap_or("rejected").to_owned()),
+        }
+    }
+}
+
+/// Why no picture could be prepared. Closing the picker or camera is not an error.
+#[derive(Debug, Clone, PartialEq, Eq, Error)]
+pub enum PhotoError {
+    /// Another picker or camera is already open, usually after two fast taps.
+    #[error("another picture is being chosen")]
+    Busy,
+    /// Damaged, not a picture, or in a cloud album that cannot be read.
+    #[error("the file cannot be read as a picture")]
+    Unreadable,
+    #[error("the phone has no free storage")]
+    StorageFull,
+    /// `Unavailable` means that the phone has no camera app.
+    #[error(transparent)]
+    Platform(PlatformError),
+}
+
+impl From<PlatformError> for PhotoError {
+    fn from(error: PlatformError) -> Self {
+        match error {
+            PlatformError::Failed(code) if code == "BUSY" => Self::Busy,
+            PlatformError::Failed(code) if code == "UNREADABLE_PICTURE" => Self::Unreadable,
+            PlatformError::Failed(code) if code == "STORAGE_FULL" => Self::StorageFull,
+            other => Self::Platform(other),
+        }
+    }
+}
+
+/// An upright JPEG without metadata in the app's private folder. The caller moves or deletes it.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct Photo {
+    pub path: PathBuf,
+    pub width: u32,
+    pub height: u32,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -67,11 +115,7 @@ impl<R: Runtime> AndroidPlatform<R> {
     ) -> Result<T, PlatformError> {
         use tauri::plugin::mobile::PluginInvokeError;
         self.handle.run_mobile_plugin_async(command, payload).await.map_err(|error| match error {
-            PluginInvokeError::InvokeRejected(response) => match response.code.as_deref() {
-                Some("PERMISSION_DENIED") => PlatformError::PermissionDenied,
-                Some("UNAVAILABLE") => PlatformError::Unavailable,
-                code => PlatformError::Failed(code.unwrap_or("rejected").to_owned()),
-            },
+            PluginInvokeError::InvokeRejected(response) => PlatformError::from_code(response.code.as_deref()),
             _ => PlatformError::Failed("bridge".to_owned()),
         })
     }
@@ -144,6 +188,38 @@ impl<R: Runtime> AndroidPlatform<R> {
     pub async fn secret_delete(&self, name: &str) -> Result<(), PlatformError> {
         self.call("secretDelete", serde_json::json!({ "name": name })).await
     }
+
+    /// Opens Android's picture picker. `None` when the person closes it.
+    pub async fn photo_pick(&self) -> Result<Option<Photo>, PhotoError> {
+        Ok(self.call("photoPick", Nothing {}).await.map(|v: Value<_>| v.value)?)
+    }
+
+    /// Opens the phone's camera app. `None` when the person takes no picture.
+    pub async fn photo_capture(&self) -> Result<Option<Photo>, PhotoError> {
+        Ok(self.call("photoCapture", Nothing {}).await.map(|v: Value<_>| v.value)?)
+    }
+
+    /// Deletes every prepared picture that the caller has not moved away.
+    pub async fn photos_clear(&self) -> Result<(), PlatformError> {
+        self.call("photosClear", Nothing {}).await
+    }
+
+    /// Asks Google for an identity token. `hashed_nonce` is the SHA-256 of the nonce, in hex.
+    /// `None` when the person closes Google's sheet, or when a newer request replaced this one.
+    /// `Unavailable` when the phone has no Google account or no Google Play services.
+    pub async fn google_id_token(
+        &self,
+        server_client_id: &str,
+        hashed_nonce: &str,
+    ) -> Result<Option<String>, PlatformError> {
+        let payload = serde_json::json!({ "serverClientId": server_client_id, "hashedNonce": hashed_nonce });
+        self.call("googleIdToken", payload).await.map(|v: Value<_>| v.value)
+    }
+
+    /// Makes the next sign-in show Google's account chooser again.
+    pub async fn google_clear_state(&self) -> Result<(), PlatformError> {
+        self.call("googleClearState", Nothing {}).await
+    }
 }
 
 pub trait AndroidPlatformExt<R: Runtime> {
@@ -170,4 +246,34 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
             Ok(())
         })
         .build()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn photo_error(code: &str) -> PhotoError {
+        PlatformError::from_code(Some(code)).into()
+    }
+
+    #[test]
+    fn android_codes_become_typed_errors() {
+        assert_eq!(photo_error("BUSY"), PhotoError::Busy);
+        assert_eq!(photo_error("UNREADABLE_PICTURE"), PhotoError::Unreadable);
+        assert_eq!(photo_error("STORAGE_FULL"), PhotoError::StorageFull);
+        assert_eq!(photo_error("UNAVAILABLE"), PhotoError::Platform(PlatformError::Unavailable));
+        assert_eq!(photo_error("IO"), PhotoError::Platform(PlatformError::Failed("IO".into())));
+        assert_eq!(PlatformError::from_code(Some("PERMISSION_DENIED")), PlatformError::PermissionDenied);
+        assert_eq!(PlatformError::from_code(None), PlatformError::Failed("rejected".into()));
+    }
+
+    #[test]
+    fn a_closed_picker_is_none_and_a_picture_is_read() {
+        let closed: Value<Option<Photo>> = serde_json::from_str(r#"{"value":null}"#).unwrap();
+        assert_eq!(closed.value, None);
+        let json = r#"{"value":{"path":"/data/a.jpg","width":2048,"height":1536}}"#;
+        let picture: Value<Option<Photo>> = serde_json::from_str(json).unwrap();
+        let expected = Photo { path: "/data/a.jpg".into(), width: 2048, height: 1536 };
+        assert_eq!(picture.value, Some(expected));
+    }
 }

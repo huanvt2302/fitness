@@ -1,6 +1,6 @@
 # Android Integration
 
-Status: secret storage, health reading, recording and reminders exist since Phase 0; the rest is proposed. Health Connect and GPS move to `HEALTH_CONNECT.md` and `GPS_TRACKING.md` when their phases begin.
+Status: secret storage, health reading, recording and reminders exist since Phase 0. Google sign-in, picture picker and camera belong to Phase 1 and follow the [shared design](../specs/phase-1-design.md). The rest is proposed. Health Connect and GPS move to `HEALTH_CONNECT.md` and `GPS_TRACKING.md` when their phases begin.
 
 ## Platform levels
 
@@ -17,16 +17,16 @@ All belong to the single plugin `android-platform`, except where an existing plu
 
 | Module | Android API | Used by | Existing option | Phase |
 |---|---|---|---|---|
-| Secret storage | Keystore | F01 | None confirmed; evaluate in S3 | 1 |
-| Photo picker | Photo Picker | F04 | Tauri dialog plugin, evaluate | 1 |
-| Camera | System camera intent first, CameraX only if needed | F04 | None confirmed | 1 |
+| Secret storage | Keystore | F01 | None confirmed; own module since S3 | 1 |
+| Google sign-in | Credential Manager with Google Play services | F01, F15 | None confirmed | 1 |
+| Pictures | Photo Picker, the phone's camera app, `ImageDecoder` | F02, F04 | None that also decodes HEIC and removes metadata | 1 |
 | Reminders | AlarmManager, receivers for restart, time and zone changes | F07 | Official notification plugin 2.8.1; S7 tests whether it covers rescheduling and snooze | 2 |
 | Push | Firebase Cloud Messaging | F07 | None confirmed | 2 |
 | Health | Health Connect client 1.1.0 | F10, F11 | None confirmed | 3 |
 | Recording service | Foreground service, GPS provider | F12 | Official geolocation plugin does not provide this service; confirm in S6 | 4 |
 | Widgets | Jetpack Glance | F17 | None | 6 |
 
-WorkManager is used for retrying uploads and other deferrable work, not for reminders. Community plugins are considered only if maintained and reviewed.
+Uploads are retried by Rust while the app process is alive and when the app opens. WorkManager is not used yet (P10), so a post waits until the app is opened again. This is a known limit. Community plugins are considered only if maintained and reviewed.
 
 ## Permissions
 
@@ -35,10 +35,30 @@ WorkManager is used for retrying uploads and other deferrable work, not for remi
 | Notifications (Android 13+) | First reminder is enabled | Plans work without reminders |
 | Precise location | First run starts | Manual run entry is offered |
 | Health Connect read: exercise, steps, distance, heart rate | Each is turned on | Other types continue |
-| Camera | Only if CameraX is used | Gallery remains available |
 | Foreground service, location type | Granted at install | Not applicable |
 
-Not requested: background location, exact alarms, broad photo access, contacts, body sensors, Health Connect write, background or history access.
+Not requested: camera (the phone's camera app takes the picture), background location, exact alarms, broad photo access, contacts, body sensors, Health Connect write, background or history access.
+
+## Google sign-in
+
+1. Rust makes a random nonce of 32 bytes and passes its SHA-256 and the public web client ID to Kotlin.
+2. Kotlin shows Android's own sheet and returns the identity token. It does not log or keep it.
+3. Rust exchanges the token at the sign-in service. See [SECURITY_MODEL.md](SECURITY_MODEL.md#sign-in-and-sessions).
+
+| Result | Behavior |
+|---|---|
+| The person closes the sheet | No error. The command answers `null`, or `false` when it was asked before a deletion |
+| No Google account, or no Google Play services | `CAPABILITY_UNAVAILABLE` with `google`/`unavailable`, and a text that says what to do |
+| The person signs out | `clearCredentialState`, so that the next sign-in shows the account chooser |
+
+The sheet needs Google Play services, so phones without them cannot sign in. In debug builds with `FITNESS_DEV_ISSUER` set, the token comes from a local file instead. That code does not exist in release builds.
+
+## Pictures
+
+- Android's picker gives access to the one chosen picture. No photo permission is requested.
+- Kotlin decodes it, fixes the rotation, limits it to 2048 px on the longer side and writes a new JPEG into the app's private folder. This reads HEIC and leaves out metadata such as the location. The server encodes the picture again.
+- The original from the camera is deleted as soon as the draft is ready, fails or is cancelled. `photosClear` deletes prepared pictures that Rust has not moved away.
+- If Android ends the app while the picker or camera is open, the draft is not restored.
 
 ## Reminders
 
@@ -47,6 +67,7 @@ Not requested: background location, exact alarms, broad photo access, contacts, 
 - The list includes the last hour. A reminder that was due but never delivered, for example during a restart, is shown once.
 - The list is rebuilt after a restart, app update, time or time-zone change, plan edit and app start. Receivers run Rust through JNI, so there is no second rule set in Kotlin.
 - If the app is not opened for 14 days, a daily maintenance alarm extends the list.
+- Signing out and deleting the account cancel all alarms of that account.
 
 ## Health Connect
 
@@ -91,7 +112,9 @@ The 50% value is a starting assumption to test with synthetic and real watch dat
 | WebView older than 111 | A static page explains how to update it |
 | App swiped away during a run | Service continues where the phone allows it; behavior is recorded per device |
 | Low memory kill | Unfinished session is recovered at next start |
-| Back button | Closes sheet, then screen, then returns to Home, then leaves the app; never ends a run |
+| Back button | Closes sheet, then screen, then returns to the first tab, then leaves the app; never ends a run |
+| Nobody is signed in | Android services find no account and do nothing |
+| Session ends by itself during a run | The account's database stays open and recording continues. No other account can sign in until the run is finished or discarded |
 
 ## Google Play requirements to prepare
 
@@ -101,7 +124,7 @@ The 50% value is a starting assumption to test with synthetic and real watch dat
 | Precise location | Google's preview policy describes a new declaration for precise location around January 2027. Check the final text before release |
 | Foreground service | Declaration and a video showing the user starting a run |
 | User content | Accepted terms before posting, report, block, and active moderation |
-| Account deletion | In the app and on a public web page |
+| Account deletion | In the app (006) and on a public web page, which does not exist yet |
 | Data Safety form | Matches [PRIVACY_MODEL.md](PRIVACY_MODEL.md) |
 
 ## Sources

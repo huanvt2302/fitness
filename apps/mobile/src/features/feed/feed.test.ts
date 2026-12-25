@@ -1,0 +1,387 @@
+import { fireEvent, screen, waitFor } from '@testing-library/svelte';
+import { afterEach, expect, test, vi } from 'vitest';
+
+import type { Comment, Feed, PendingPost, Post } from '../../lib/ipc';
+import {
+  an,
+  answer,
+  binh,
+  button,
+  closeApp,
+  dialog,
+  fail,
+  goBack,
+  open,
+  page,
+  post,
+  profile,
+  tap,
+  title,
+  type,
+} from '../../test/app';
+
+afterEach(closeApp);
+
+const feed = (items: Post[], nextCursor: string | null = null, savedAtMs: number | null = null): Feed => ({
+  items,
+  nextCursor,
+  savedAtMs,
+});
+const menu = 'Actions for the post by Binh Example';
+const mine = post('mine', { author: an, visibility: 'CLOSE_FRIENDS' });
+
+test('an empty feed says so and offers to find friends', async () => {
+  await open('SIGNED_IN');
+  expect(await page().findByText(/Nothing here yet/)).toBeInTheDocument();
+  await tap('Find people');
+  await title('Find people');
+});
+
+test('a post shows its picture with size and name, and its audience only to the author', async () => {
+  await open('SIGNED_IN', { feed_list: () => feed([post('p1'), mine]) });
+  const picture = await page().findByAltText('Picture by Binh Example');
+  expect(picture).toHaveAttribute('src', 'http://media.localhost/post/p1/p1-media');
+  expect(picture).toHaveAttribute('width', '800');
+  expect(picture).toHaveAttribute('height', '600');
+  expect(page().getAllByText(/^Visible to/)).toHaveLength(1);
+  expect(page().getByText('Visible to your close friends')).toBeInTheDocument();
+});
+
+test('a picture that cannot be loaded leaves a text and can be tried again', async () => {
+  await open('SIGNED_IN', { feed_list: () => feed([post('p1')]) });
+  await fireEvent.error(await page().findByAltText('Picture by Binh Example'));
+  expect(page().getByText('The picture is not available.')).toBeInTheDocument();
+  await tap('Try again');
+  expect(page().getByAltText('Picture by Binh Example')).toBeInTheDocument();
+});
+
+test('further pages are added once, and an old position starts again', async () => {
+  const app = await open('SIGNED_IN', {
+    feed_list: ({ cursor }) =>
+      cursor === 'two'
+        ? feed([post('p1'), post('p2')], 'old')
+        : cursor === 'old'
+          ? fail('VALIDATION', ['cursor', 'format'])
+          : feed([post('p1')], 'two'),
+  });
+  await tap('Load more');
+  expect(await page().findByText('Caption p2')).toBeInTheDocument();
+  expect(page().getAllByText('Caption p1')).toHaveLength(1);
+  await tap('Load more');
+  await waitFor(() => expect(page().queryByText('Caption p2')).toBeNull());
+  expect(app.asked('feed_list').map((request) => (request as { cursor: unknown }).cursor)).toEqual([
+    null,
+    'two',
+    'old',
+    null,
+  ]);
+});
+
+test('a failed feed can be tried again', async () => {
+  const app = await open('SIGNED_IN', { feed_list: () => fail('INTERNAL') });
+  expect(await page().findByRole('alert')).toHaveTextContent('Something went wrong');
+  app.replace({ feed_list: () => feed([post('p1')]) });
+  await tap('Try again');
+  expect(await page().findByText('Caption p1')).toBeInTheDocument();
+  expect(page().queryByRole('alert')).toBeNull();
+});
+
+test('offline, the saved page is marked, and an open post keeps its text without comments', async () => {
+  await open('SIGNED_IN', {
+    feed_list: () => feed([post('p1')], null, 1_700_000_000_000),
+    post_get: () => fail('OFFLINE'),
+    comment_list: () => fail('OFFLINE'),
+  });
+  expect(await page().findByText(/You are offline. This was saved on/)).toBeInTheDocument();
+  await tap('0 comments');
+  await title('Post');
+  expect(await page().findByText('Caption p1')).toBeInTheDocument();
+  expect(await page().findByText('Comments need a connection.')).toBeInTheDocument();
+});
+
+test('quick taps on reactions send one request at a time and end with the last choice', async () => {
+  const release: (() => void)[] = [];
+  const app = await open('SIGNED_IN', {
+    feed_list: () => feed([post('p1')]),
+    reaction_set: ({ kind }) =>
+      new Promise((resolve) => release.push(() => resolve(post('p1', { myReaction: kind })))),
+  });
+  await tap('On fire, 0');
+  await tap('Love it, 0');
+  await tap('Strong, 0');
+  await waitFor(() => expect(release).toHaveLength(1));
+  release[0]?.();
+  await waitFor(() => expect(release).toHaveLength(2));
+  release[1]?.();
+  await waitFor(async () => expect(await button('Strong, 0')).toHaveAttribute('aria-pressed', 'true'));
+  expect(app.asked('reaction_set')).toEqual([
+    { postId: 'p1', kind: 'FIRE' },
+    { postId: 'p1', kind: 'STRONG' },
+  ]);
+  await tap('Strong, 0');
+  await waitFor(() => expect(app.asked('reaction_set')).toHaveLength(3));
+  expect(app.asked('reaction_set')[2]).toEqual({ postId: 'p1', kind: null });
+  release[2]?.();
+});
+
+test('a refused reaction goes back and says why', async () => {
+  await open('SIGNED_IN', { feed_list: () => feed([post('p1')]), reaction_set: () => fail('OFFLINE') });
+  await tap('On fire, 0');
+  expect(await page().findByRole('alert')).toHaveTextContent('You are offline');
+  expect(await button('On fire, 0')).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('a post that is gone leaves the feed', async () => {
+  await open('SIGNED_IN', {
+    feed_list: () => feed([post('p1'), post('p2')]),
+    reaction_set: () => fail('NOT_FOUND'),
+  });
+  await fireEvent.click((await page().findAllByRole('button', { name: 'On fire, 0' }))[0] as HTMLElement);
+  await waitFor(() => expect(page().queryByText('Caption p1')).toBeNull());
+  expect(page().getByText('Caption p2')).toBeInTheDocument();
+  expect(screen.getByText('This post is not available.')).toBeInTheDocument();
+});
+
+test('a post is hidden and brought back', async () => {
+  const app = await open('SIGNED_IN', { feed_list: () => feed([post('p1')]) });
+  await tap(menu);
+  expect((await dialog()).queryByRole('button', { name: 'Delete' })).toBeNull();
+  await answer('Hide from my feed');
+  await waitFor(() => expect(page().queryByText('Caption p1')).toBeNull());
+  await fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
+  expect(await page().findByText('Caption p1')).toBeInTheDocument();
+  expect(app.asked('post_set_hidden')).toEqual([
+    { postId: 'p1', on: true },
+    { postId: 'p1', on: false },
+  ]);
+});
+
+test('deleting a post asks first and says what cannot be recalled', async () => {
+  const app = await open('SIGNED_IN', { feed_list: () => feed([mine]) });
+  await tap('Actions for the post by An Example');
+  expect((await dialog()).queryByRole('button', { name: /Hide/ })).toBeNull();
+  await answer('Delete');
+  await waitFor(() => expect(screen.getByText(/Screenshots and copies/)).toBeInTheDocument());
+  expect(app.asked('post_delete')).toHaveLength(0);
+  await answer('Delete');
+  await waitFor(() => expect(page().queryByText('Caption mine')).toBeNull());
+  expect(app.asked('post_delete')).toEqual([{ postId: 'mine' }]);
+});
+
+test('an edited post is shown at once, and an error keeps the text', async () => {
+  const app = await open('SIGNED_IN', {
+    feed_list: () => feed([mine]),
+    post_update: () => fail('VALIDATION', ['caption', 'tooLong']),
+  });
+  await tap('Actions for the post by An Example');
+  await answer('Edit');
+  await title('Edit post');
+  await type('Caption (optional)', 'New words');
+  await tap('Save');
+  const field = await page().findByLabelText('Caption (optional)');
+  await waitFor(() => expect(field).toHaveAccessibleDescription('Use at most 1,000 characters.'));
+  expect(field).toHaveValue('New words');
+  app.replace({
+    post_update: (request) => ({ ...mine, caption: request.caption, visibility: request.visibility }),
+  });
+  await fireEvent.click(page().getByRole('radio', { name: 'Only me' }));
+  await tap('Save');
+  await title('Feed');
+  expect(page().getByText('New words')).toBeInTheDocument();
+  expect(page().getByText('Visible only to you')).toBeInTheDocument();
+});
+
+const comment = (id: string, changes: Partial<Comment> = {}): Comment => ({
+  id,
+  author: binh,
+  body: `Words ${id}`,
+  createdAtMs: 1_700_000_000_000,
+  canDelete: false,
+  ...changes,
+});
+
+async function openPost(handlers: Parameters<typeof open>[1] = {}) {
+  const app = await open('SIGNED_IN', { feed_list: () => feed([post('p1')]), ...handlers });
+  await tap('0 comments');
+  await title('Post');
+  return app;
+}
+
+test('a comment is sent once, shown at the end, and the count is read again', async () => {
+  const app = await openPost({
+    comment_list: () => ({ items: [comment('c1')], nextCursor: null }),
+    comment_create: ({ body }) => comment('c2', { author: an, body, canDelete: true }),
+  });
+  await page().findByText('Words c1');
+  await type('Your comment', 'Well done');
+  const send = await button('Send');
+  await Promise.all([fireEvent.click(send), fireEvent.click(send), fireEvent.click(send)]);
+  expect(await page().findByText('Well done')).toBeInTheDocument();
+  await waitFor(() => expect(page().getByLabelText('Your comment')).toHaveValue(''));
+  expect(app.asked('comment_create')).toEqual([{ postId: 'p1', body: 'Well done' }]);
+  await waitFor(() => expect(app.asked('post_get')).toHaveLength(2));
+});
+
+test('a comment that was not sent keeps its text', async () => {
+  await openPost({ comment_create: () => fail('OFFLINE') });
+  await type('Your comment', 'Well done');
+  await tap('Send');
+  expect(await page().findByRole('alert')).toHaveTextContent('You are offline');
+  expect(page().getByLabelText('Your comment')).toHaveValue('Well done');
+});
+
+test('a comment is deleted only where the server allows it, after a question', async () => {
+  const app = await openPost({
+    comment_list: () => ({
+      items: [comment('c1'), comment('c2', { author: an, canDelete: true })],
+      nextCursor: null,
+    }),
+    comment_delete: () => fail('NOT_FOUND'),
+  });
+  await tap('Actions for the comment by Binh Example');
+  expect((await dialog()).queryByRole('button', { name: 'Delete' })).toBeNull();
+  await answer('Cancel');
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  await tap('Actions for the comment by An Example');
+  expect((await dialog()).queryByRole('button', { name: 'Report' })).toBeNull();
+  await answer('Delete');
+  await waitFor(() => expect(screen.getByText('Delete this comment?')).toBeInTheDocument());
+  await answer('Delete');
+  // It was deleted elsewhere already, which is what the person wanted.
+  await waitFor(() => expect(page().queryByText('Words c2')).toBeNull());
+  expect(page().queryByRole('alert')).toBeNull();
+  expect(app.asked('comment_delete')).toEqual([{ commentId: 'c2' }]);
+});
+
+test('a report needs a reason and is confirmed', async () => {
+  const app = await open('SIGNED_IN', { feed_list: () => feed([post('p1')]) });
+  await tap(menu);
+  await answer('Report');
+  await title('Report');
+  await tap('Send report');
+  expect(await page().findByText('Choose a reason.')).toBeInTheDocument();
+  expect(app.asked('report_create')).toHaveLength(0);
+  await fireEvent.click(page().getByRole('radio', { name: 'Spam' }));
+  await type('More details (optional)', 'Many times');
+  await tap('Send report');
+  await title('Feed');
+  expect(await screen.findByText(/Your report was received/)).toBeInTheDocument();
+  expect(app.asked('report_create')).toEqual([
+    { targetKind: 'POST', targetId: 'p1', reason: 'SPAM', details: 'Many times' },
+  ]);
+});
+
+const draft = { draftId: 'd1', width: 400, height: 300 };
+const pending: PendingPost = {
+  postId: 'd1',
+  caption: 'Morning run',
+  visibility: 'FRIENDS',
+  state: 'WAITING',
+  errorKey: null,
+};
+
+test('composing starts with the default audience, names it in words and publishes once', async () => {
+  const app = await open('SIGNED_IN', {
+    profile_me: () => ({ profile: { ...profile, defaultVisibility: 'FRIENDS' }, savedAtMs: null }),
+    media_pick: () => draft,
+    post_publish: () => pending,
+  });
+  await tap('Share a photo');
+  expect(await page().findByText('All your friends will see this post.')).toBeInTheDocument();
+  expect(page().queryByRole('button', { name: 'Publish' })).toBeNull();
+  await tap('Choose a photo');
+  expect(await page().findByAltText('The photo you chose')).toHaveAttribute(
+    'src',
+    'http://media.localhost/draft/d1',
+  );
+  await fireEvent.click(page().getByRole('radio', { name: 'Only me' }));
+  expect(page().getByText('Only you will see this post.')).toBeInTheDocument();
+  await type('Caption (optional)', 'Morning run');
+  const publish = await button('Publish');
+  await Promise.all([fireEvent.click(publish), fireEvent.click(publish)]);
+  await title('Feed');
+  expect(await page().findByText('Waiting for a connection')).toBeInTheDocument();
+  expect(app.asked('post_publish')).toEqual([
+    { draftId: 'd1', caption: 'Morning run', visibility: 'ONLY_ME' },
+  ]);
+  expect(app.asked('media_discard')).toHaveLength(0);
+});
+
+test('without a known default audience only the person sees a new post', async () => {
+  await open('SIGNED_IN', { profile_me: () => fail('OFFLINE') });
+  await tap('Share a photo');
+  expect(await page().findByText('Only you will see this post.')).toBeInTheDocument();
+});
+
+test('a closed picker changes nothing, an unreadable file is explained, and a left draft is deleted', async () => {
+  const app = await open('SIGNED_IN', {
+    media_pick: () => null,
+    media_capture: () => fail('VALIDATION', ['file', 'notAnImage']),
+  });
+  await tap('Share a photo');
+  await type('Caption (optional)', 'Kept words');
+  await tap('Choose a photo');
+  await waitFor(() => expect(app.asked('media_pick')).toHaveLength(1));
+  expect(page().queryByRole('alert')).toBeNull();
+  await tap('Take a photo');
+  expect(await page().findByRole('alert')).toHaveTextContent('This file cannot be used as a picture.');
+  expect(page().getByLabelText('Caption (optional)')).toHaveValue('Kept words');
+  app.replace({ media_pick: () => draft });
+  await tap('Choose a photo');
+  await page().findByAltText('The photo you chose');
+  goBack();
+  await title('Feed');
+  await waitFor(() => expect(app.asked('media_discard')).toEqual([{ draftId: 'd1' }]));
+});
+
+test('a failed post shows the reason and can be sent again or deleted', async () => {
+  const failed: PendingPost = { ...pending, state: 'FAILED', errorKey: 'error.capabilityUnavailable' };
+  const app = await open('SIGNED_IN', {
+    post_pending: () => [failed],
+    post_retry: () => fail('STORAGE'),
+  });
+  expect(await page().findByText('Could not be sent')).toBeInTheDocument();
+  expect(page().getByText('This is not available right now.')).toBeInTheDocument();
+  expect(page().getByText('Visible to your friends')).toBeInTheDocument();
+  await tap('Try again');
+  expect(await page().findByRole('alert')).toHaveTextContent('Check free space');
+  await tap('Do not send');
+  expect((await dialog()).getByText(/will not be published/)).toBeInTheDocument();
+  await answer('Do not send');
+  await waitFor(() => expect(page().queryByText('Could not be sent')).toBeNull());
+  expect(app.asked('post_cancel')).toEqual([{ postId: 'd1' }]);
+});
+
+test('a waiting post is checked again until it is published', async () => {
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+  try {
+    const app = await open('SIGNED_IN', { post_pending: () => [pending] });
+    await page().findByText('Waiting for a connection');
+    app.replace({
+      post_pending: () => [],
+      feed_list: () => feed([post('d1', { author: an, caption: 'Morning run' })]),
+    });
+    // Let the first check end, because a check is skipped while another one runs.
+    await new Promise((resolve) => setTimeout(resolve));
+    vi.advanceTimersByTime(3_000);
+    expect(await screen.findByText('Your post is published.')).toBeInTheDocument();
+    expect(page().queryByText('Not sent yet')).toBeNull();
+    const asked = app.asked('post_pending').length;
+    vi.advanceTimersByTime(30_000);
+    expect(app.asked('post_pending')).toHaveLength(asked);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test('when reading the feed again fails, trying again reads its first page', async () => {
+  const app = await open('SIGNED_IN', { feed_list: () => feed([post('p1')], 'two') });
+  await page().findByText('Caption p1');
+  app.replace({ feed_list: () => fail('INTERNAL') });
+  await tap('Refresh');
+  await page().findByRole('alert');
+  app.replace({ feed_list: () => feed([post('p9')]) });
+  await tap('Try again');
+  expect(await page().findByText('Caption p9')).toBeInTheDocument();
+  expect(app.asked('feed_list').at(-1)).toEqual({ cursor: null });
+});

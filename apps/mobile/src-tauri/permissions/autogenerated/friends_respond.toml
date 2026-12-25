@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-friends-respond"
+description = "Enables the friends_respond command without any pre-configured scope."
+commands.allow = ["friends_respond"]
+
+[[permission]]
+identifier = "deny-friends-respond"
+description = "Denies the friends_respond command without any pre-configured scope."
+commands.deny = ["friends_respond"]

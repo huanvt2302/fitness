@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-invite-cancel-all"
+description = "Enables the invite_cancel_all command without any pre-configured scope."
+commands.allow = ["invite_cancel_all"]
+
+[[permission]]
+identifier = "deny-invite-cancel-all"
+description = "Denies the invite_cancel_all command without any pre-configured scope."
+commands.deny = ["invite_cancel_all"]

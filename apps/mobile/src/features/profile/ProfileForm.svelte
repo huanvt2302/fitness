@@ -1,0 +1,66 @@
+<script lang="ts">
+  import { untrack } from 'svelte';
+
+  import { Action } from '../../lib/action.svelte';
+  import Button from '../../lib/components/Button.svelte';
+  import Field from '../../lib/components/Field.svelte';
+  import Form from '../../lib/components/Form.svelte';
+  import Section from '../../lib/components/Section.svelte';
+  import { fieldText } from '../../lib/errors';
+  import { t } from '../../lib/i18n';
+  import type { ActivityType, MyProfile } from '../../lib/ipc';
+  import { me } from '../../lib/me.svelte';
+  import { notice } from '../../lib/notice.svelte';
+  import { router } from '../../lib/router.svelte';
+
+  let { profile }: { profile: MyProfile } = $props();
+
+  const types: ActivityType[] = ['GYM', 'RUNNING', 'WALKING', 'CYCLING', 'SWIMMING', 'OTHER'];
+  const action = new Action();
+  // The typed text stays when the profile changes, for example after a new picture.
+  const start = untrack(() => profile);
+  let displayName = $state(start.displayName);
+  let bio = $state(start.bio ?? '');
+  let preferredActivities = $state(start.preferredActivities);
+
+  const save = () =>
+    action.run(async () => {
+      await me.update({ displayName, bio, preferredActivities });
+      await router.back();
+      notice.show(t('app.saved'));
+    });
+</script>
+
+<Section title={t('profile.details')}>
+  <Form {action} shown={['displayName', 'bio']} onsubmit={save}>
+    <Field
+      label={t('new.displayName')}
+      hint={t('new.displayName.hint')}
+      bind:value={displayName}
+      error={fieldText(action.error, 'displayName')}
+      autocomplete="nickname"
+    />
+    <Field
+      label={t('profile.bio')}
+      hint={t('profile.bio.hint')}
+      bind:value={bio}
+      error={fieldText(action.error, 'bio')}
+      multiline
+    />
+    <fieldset class="flex flex-col">
+      <legend class="mb-1.5 font-semibold">{t('person.activities')}</legend>
+      {#each types as type (type)}
+        <label class="flex min-h-12 items-center gap-3">
+          <input
+            type="checkbox"
+            class="size-6 shrink-0 accent-accent"
+            value={type}
+            bind:group={preferredActivities}
+          />
+          <span class="min-w-0">{t(`activity.${type}`)}</span>
+        </label>
+      {/each}
+    </fieldset>
+    <Button kind="primary" type="submit" busy={action.busy}>{t('app.save')}</Button>
+  </Form>
+</Section>

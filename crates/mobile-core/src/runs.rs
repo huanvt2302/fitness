@@ -1,6 +1,9 @@
 //! Owns the active run. Both the interface and the Android service call it.
 
-use std::sync::Arc;
+use std::sync::{
+    Arc,
+    atomic::{AtomicBool, Ordering::SeqCst},
+};
 
 use fitness_contracts::{ActiveRun, RecoveryChoice, RunState};
 use fitness_domain::{
@@ -32,13 +35,21 @@ pub struct RunService {
     storage: Storage,
     clock: Arc<dyn Clock>,
     open: Mutex<Option<Open>>,
+    /// Set while the account is being closed. Changed only with `open` locked.
+    sealed: AtomicBool,
     progress: watch::Sender<Option<ActiveRun>>,
 }
 
 impl RunService {
     /// Loads a run left open by a lost process and marks it as interrupted.
     pub async fn new(storage: Storage, clock: Arc<dyn Clock>) -> Result<Self, CoreError> {
-        let service = Self { storage, clock, open: Mutex::new(None), progress: watch::Sender::new(None) };
+        let service = Self {
+            storage,
+            clock,
+            open: Mutex::new(None),
+            sealed: AtomicBool::new(false),
+            progress: watch::Sender::new(None),
+        };
         service.load_unfinished().await?;
         Ok(service)
     }
@@ -53,10 +64,28 @@ impl RunService {
         self.open.lock().await.as_ref().map(|open| self.view(open))
     }
 
+    /// Refuses new runs, so that the account can be closed. Fails while a run is unfinished.
+    pub(crate) async fn seal(&self) -> Result<(), CoreError> {
+        let slot = self.open.lock().await;
+        if slot.is_some() {
+            return Err(CoreError::ConflictIn("run", "unfinished"));
+        }
+        self.sealed.store(true, SeqCst);
+        Ok(())
+    }
+
+    pub(crate) async fn unseal(&self) {
+        let _slot = self.open.lock().await;
+        self.sealed.store(false, SeqCst);
+    }
+
     pub async fn start(&self, utc_offset_minutes: i32) -> Result<ActiveRun, CoreError> {
         let mut slot = self.open.lock().await;
         if slot.is_some() {
             return Err(CoreError::Conflict("a run is already open"));
+        }
+        if self.sealed.load(SeqCst) {
+            return Err(CoreError::Unauthenticated);
         }
         let (mono, wall) = (self.clock.mono_ms(), self.clock.wall_ms());
         let open = Open {

@@ -2,7 +2,10 @@
 
 mod activities;
 
-use std::{path::Path, time::Duration};
+use std::{
+    path::{Path, PathBuf},
+    time::Duration,
+};
 
 use sqlx::{
     SqlitePool,
@@ -28,6 +31,11 @@ impl Storage {
         Self::open_with_key(dir, account, None).await
     }
 
+    #[must_use]
+    pub(crate) fn file(dir: &Path, account: Uuid) -> PathBuf {
+        dir.join(format!("account-{account}.db"))
+    }
+
     /// The key has an effect only when built with SQLCipher.
     pub async fn open_with_key(dir: &Path, account: Uuid, key: Option<&str>) -> Result<Self, CoreError> {
         std::fs::create_dir_all(dir)?;
@@ -37,10 +45,12 @@ impl Storage {
             options = options.pragma("key", format!("'{}'", key.replace('\'', "''")));
         }
         let options = options
-            .filename(dir.join(format!("account-{account}.db")))
+            .filename(Self::file(dir, account))
             .create_if_missing(true)
             .foreign_keys(true)
             .journal_mode(SqliteJournalMode::Wal)
+            // Deleted captions and routes are overwritten instead of only being marked as free.
+            .pragma("secure_delete", "ON")
             .busy_timeout(Duration::from_secs(5));
         let writer = SqlitePoolOptions::new()
             .max_connections(1)
@@ -68,6 +78,13 @@ impl Storage {
         Ok(sqlx::query_scalar("SELECT COALESCE(MAX(version), 0) FROM _sqlx_migrations")
             .fetch_one(&self.reader)
             .await?)
+    }
+
+    /// Moves everything from the journal into the main file and empties the journal.
+    pub(crate) async fn checkpoint(&self) -> Result<(), CoreError> {
+        let (busy, _, _): (i64, i64, i64) =
+            sqlx::query_as("PRAGMA wal_checkpoint(TRUNCATE)").fetch_one(&self.writer).await?;
+        if busy == 0 { Ok(()) } else { Err(CoreError::Conflict("the database is in use")) }
     }
 
     pub async fn close(&self) {

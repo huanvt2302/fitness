@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-25
 
-**Status**: approved for building by the owner's instruction of 2026-12-25 to implement Phase 1; not reviewed line by line.
+**Status**: approved for building by the owner's instruction of 2026-12-25, "implement phase 1"; not reviewed line by line.
 
 **Feature ID**: F05
 
@@ -14,7 +14,7 @@
 
 Let a person see the posts that friends chose to share with them, respond in a small and private way, and act on content they do not want to see. Nobody else learns that a post exists.
 
-The shared design is authoritative for routes, limits and decisions P1 to P15. This document says what a person must be able to do and how to check it.
+The shared design is authoritative for routes, limits, decisions P1 to P15 and the [settled rules](../phase-1-design.md#rules-settled-by-the-specification-review) R1 to R31. This document says what a person must be able to do and how to check it.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -53,9 +53,10 @@ A person opens a post, chooses one reaction, reads the comments and writes one.
 3. **Given** a visible post, **When** the person sends a comment of 1 to 500 characters, **Then** it appears once at the end of the comments and the number of comments is correct.
 4. **Given** a comment that is empty or longer than 500 characters, **When** it is sent, **Then** the field shows what is wrong and keeps the text.
 5. **Given** a comment sent as the connection breaks, **When** the person sends it again from the same screen, **Then** the post has that comment once.
-6. **Given** a comment, **When** its author or the post's author deletes it, **Then** it disappears for everyone. No other person is offered this action, and the server refuses it from them.
-7. **Given** a comment by someone in a block with the reader, **When** the post is opened, **Then** the comment, the reaction and their share of the counts are left out.
+6. **Given** a comment, **When** its writer or the post's author deletes it, **Then** it disappears for everyone. No other person is offered this action, and the server refuses it from them.
+7. **Given** a comment by someone in a block with the reader or with the post's author, **When** the post is opened, **Then** the comment, the reaction and their share of the counts are left out.
 8. **Given** a post that the person may not see, **When** they try to read, comment or react by its ID, **Then** the answer is the same as for a post that does not exist.
+9. **Given** a person who commented and can no longer see the post, **When** they delete their own comment, **Then** it is deleted.
 
 ---
 
@@ -72,9 +73,12 @@ A person reports something harmful and is told that the report was received.
 1. **Given** a visible person, post or comment, **When** the person chooses a reason and sends the report, **Then** a confirmation appears and one open report is stored.
 2. **Given** a report that was already sent, **When** the same person sends it again, **Then** they see the same confirmation and no second report is stored.
 3. **Given** the report form, **When** no reason is chosen, **Then** it cannot be sent and says that a reason is needed. Details are optional, up to 1000 characters.
-4. **Given** a target the person cannot see, **When** they report its ID, **Then** the answer is that it is not available.
+4. **Given** a post or comment the person cannot see, **When** they report its ID, **Then** the answer is that it is not available.
 5. **Given** a sent report, **When** the reported person uses the app, **Then** nothing tells them about the report or who sent it.
 6. **Given** no connection, **When** the report is sent, **Then** the app says that it was not sent and keeps the reason and details on screen.
+7. **Given** two people of whom one has blocked the other, **When** either reports the other as a person, **Then** the same confirmation appears, and nothing in it tells whether the account exists or a block is in place.
+8. **Given** a report that was closed, **When** the same person reports the same thing again, **Then** the report is open again.
+9. **Given** one's own post, comment or profile, **When** it is opened, **Then** reporting is not offered, and the server refuses it with a conflict.
 
 ---
 
@@ -88,12 +92,14 @@ The operator lists open reports with a command and closes each one, with or with
 
 **Acceptance Scenarios**:
 
-1. **Given** open reports, **When** the operator runs `fitness-api reports`, **Then** they are listed oldest first with report ID, date, kind of target, target ID, reason, details and the reported text.
-2. **Given** a reported post or comment, **When** the operator runs `fitness-api resolve <report> remove`, **Then** the content is gone from the next request of every person, its author included, and the report is closed as acted on.
+1. **Given** open reports, **When** the operator runs `fitness-api reports`, **Then** they are listed oldest first with report ID, date, kind of target, target ID, reason, details and the reported text. The person who reported is not named.
+2. **Given** a reported post or comment, **When** the operator runs `fitness-api resolve <report> remove`, **Then** the content is gone from the next request of every person, its author included, and every open report about it is closed as acted on.
 3. **Given** an open report, **When** the operator runs `fitness-api resolve <report> dismiss`, **Then** the content stays and the report is closed as dismissed.
 4. **Given** a closed report, an unknown report ID or an unknown action, **When** `resolve` runs, **Then** it changes nothing, says why and ends with an error status.
 5. **Given** a reported post that its author has deleted, **When** reports are listed, **Then** the report says that the content is no longer available, and it can be dismissed.
 6. **Given** no open reports, **When** the operator lists them, **Then** the command says so and ends normally.
+7. **Given** a report about a person, **When** the operator runs `remove`, **Then** that person's picture and bio are gone, their display name is their username, and every open report about them is closed.
+8. **Given** a reported post with a picture, **When** the operator runs `fitness-api reports <report> --link`, **Then** the command prints a link to the picture that works for 60 seconds.
 
 ---
 
@@ -133,6 +139,24 @@ A person removes one post from their own feed without telling its author.
 4. **Given** the person's own post, **When** its actions are shown, **Then** hiding is not offered, and the server refuses it with a conflict.
 5. **Given** a post hidden while online, **When** the phone then goes offline, **Then** the saved page does not show the hidden post.
 
+---
+
+### User Story 7 - Read one person's posts (Priority: P2)
+
+A person opens a friend, or their own profile, and sees that person's posts, newest first.
+
+**Why this priority**: It is the natural way to find an older post, but the feed already shows every new one.
+
+**Independent Test**: Open the same person as each of the nine viewer types and compare the posts with the feed.
+
+**Acceptance Scenarios**:
+
+1. **Given** a friend with posts, **When** the person opens the friend's page, **Then** it lists the posts the person may see, newest first and in pages.
+2. **Given** a visible person who is not a friend, **When** their page is opened, **Then** the list is empty and does not say whether posts exist.
+3. **Given** someone who blocked the person, was blocked by them, or is being deleted, **When** their posts are requested, **Then** the answer is the same as for a person who does not exist.
+4. **Given** a post the person has hidden from the feed, **When** its author's page is opened, **Then** the post is there.
+5. **Given** one's own page, **When** it is opened, **Then** it lists all of one's own posts with their audience in words.
+
 ### Edge Cases
 
 - **Repeated taps**: quick taps on a reaction end with the last choice, counted once. Repeated taps on Send, Delete, Hide or Report have the effect of one.
@@ -143,6 +167,7 @@ A person removes one post from their own feed without telling its author.
 - **Relationship changes while a comment is being written**: sending says that the post is not available. The author does not learn of the attempt.
 - **A comment added during paging**: it is not shown twice when a later page contains it.
 - **Damaged or old page position**: the server answers 400. The app starts again from the first page.
+- **The API is unreachable behind its proxy** (502, 503 or 504 without problem details): the app treats it as offline and shows the saved page.
 - **Photo storage not configured or not reachable**: captions, comments and reactions still work, and pictures show the placeholder.
 - **Too many requests**: the app asks the person to wait and keeps their text.
 - **Text**: line breaks are kept. HTML, links and emoji are shown as typed text. Control characters other than a line break are refused with a message.
@@ -168,21 +193,21 @@ A person removes one post from their own feed without telling its author.
 - **FR-006**: A person who can see a post MUST be able to have at most one reaction on it, change it and remove it. The four kinds are those in the shared types.
 - **FR-007**: A person who can see a post MUST be able to read its comments, oldest first and in pages, and add one of 1 to 500 characters.
 - **FR-008**: Repeating the same comment request MUST NOT create a second comment. The phone MUST reuse the comment's ID until the server has answered or the person leaves the screen or changes the text.
-- **FR-009**: A comment MUST be deletable by its author and by the post's author, while they can see the post, and by nobody else. The app MUST offer the action only where the server says it is allowed, and MUST ask for confirmation.
-- **FR-010**: Comments, reactions and counts MUST leave out people in a block with the viewer, people being deleted and removed comments. The number of comments MUST match the comments that the viewer can list.
+- **FR-009**: A comment MUST always be deletable by its writer, and by the post's author on a post they can see, and by nobody else (R24). The app MUST offer the action only where the server says it is allowed, and MUST ask for confirmation.
+- **FR-010**: Comments, reactions and counts MUST leave out people in a block with the viewer or with the post's author, people being deleted and removed comments (R23). The number of comments MUST match the comments that the viewer can list.
 
 **Hide and report**
 
 - **FR-011**: A person MUST be able to hide a visible post of someone else and undo it directly afterwards. Its author MUST NOT be told.
-- **FR-012**: A person MUST be able to report a visible person, post or comment with one reason from the shared types and optional details of up to 1000 characters. Reporting oneself MUST be refused.
-- **FR-013**: Repeating a report MUST be harmless. The reported person MUST NOT be told about it.
+- **FR-012**: A person MUST be able to report a person, a visible post or a visible comment with one reason from the shared types and optional details of up to 1000 characters. Reporting oneself or one's own content MUST be refused. A report about a person MUST always give the same answer, whether or not that person exists or is visible (R25).
+- **FR-013**: Repeating a report MUST be harmless, and MUST open a closed one again. The reported person MUST NOT be told about it.
 
 **Operator commands**
 
 - **FR-014**: The operator MUST be able to list open reports and close one with `dismiss` or `remove`, using the commands in decision P14.
-- **FR-015**: `remove` MUST take down the post or comment and close the report as one change. The content MUST be refused from the next request.
-- **FR-016**: Report details and reported text MUST appear only in the output of the list command, never in a log. The output MUST NOT name the reporter.
-- **FR-017**: Until open point O1 is decided, `remove` on a report about a person MUST change nothing and say that only `dismiss` is available.
+- **FR-015**: `remove` MUST take down the post or comment and close every open report about it as one change. The content MUST be refused from the next request. Files of a removed post MUST be erased after 14 days (R25).
+- **FR-016**: Report details and reported text MUST appear only in the output of the list command, never in a log. The output MUST NOT name the reporter. A link to a reported picture MUST be printed only on request and MUST expire after 60 seconds.
+- **FR-017**: `remove` on a report about a person MUST delete that person's picture and bio and set the display name to the username. Closed reports MUST be deleted after one year (R25).
 
 **Offline copy**
 
@@ -191,9 +216,13 @@ A person removes one post from their own feed without telling its author.
 - **FR-020**: After a hide, delete, block or removal of a friend on this phone, the saved page MUST no longer show the posts concerned.
 - **FR-021**: Reactions, comments, hides and reports MUST need a connection. They MUST NOT be queued.
 
+**One person's posts**
+
+- **FR-022**: A person's page MUST list the posts of that person that the shared visibility rule permits, newest first and in pages, including posts the viewer has hidden from the feed. A person who is not visible MUST give "not found", and a visible stranger an empty list (R26).
+
 ### Non-Functional Requirements
 
-- **NFR-001**: Every route MUST have tests for the nine viewer types in the security model.
+- **NFR-001**: Every route MUST have an entry in the access matrix, for the nine viewer types in the security model, a person without a profile and a person being deleted (R31).
 - **NFR-002**: Captions, comments, report details and people's names MUST NOT appear in logs.
 - **NFR-003**: Touch targets MUST be at least 48 dp. State MUST NOT be shown by color alone, and text contrast MUST be at least 4.5 to 1, in both themes.
 - **NFR-004**: All interface text MUST exist in English and Vietnamese.
@@ -228,7 +257,7 @@ A person removes one post from their own feed without telling its author.
 
 - Accounts, friends, blocks and posts from specifications 002, 003 and 004 exist. Tests can create this data directly.
 - A comment by a friend of the author can be seen by everyone who may see the post, with the commenter's name, username and picture, also when the two readers are not friends.
-- Hiding affects the feed only. A hidden post can still be seen on its author's page.
+- Hiding affects the feed only.
 - The operator has access to the server's command line, which is outside the app. Leaving the reporter out of the list keeps their identity from anyone who sees the output.
 
 ## Dependencies
@@ -238,25 +267,11 @@ A person removes one post from their own feed without telling its author.
 
 ## Out of Scope
 
-- Creating, editing and deleting posts, and pending uploads: 004.
+- Creating, editing and deleting posts, pending uploads, and the route that reads one post: 004.
 - Friends, blocking and the person page: 003.
 - Notifications about comments and reactions: F07.
 - Groups, replies to a comment, mentions, editing a comment and a list of who reacted.
 - An admin screen, suspending a person, appeals and automatic moderation.
+- Telling an author that a post was removed. It disappears without a message.
 - A list of hidden posts.
 - Image descriptions written by the author.
-
-## Open Points
-
-These are not settled by the shared design. The rule in the last column applies until the owner decides.
-
-| # | Point | Used until decided |
-|---|---|---|
-| O1 | What `remove` does for a report about a person | FR-017: only `dismiss` |
-| O2 | Several people report the same content | `resolve` closes only the named report. The others show that the content is gone and are dismissed one by one |
-| O3 | The operator cannot see a reported picture with the commands | The list says that the post has a picture and gives its post ID |
-| O4 | An author is not told that a post was removed, and how long its files are kept is not stated | The post disappears without a message |
-| O5 | A former friend cannot delete their own earlier comments one at a time | As in the design. `DELETE /me/content` removes all of them |
-| O6 | A person can no longer be reported once either side has blocked the other | As in the design |
-| O7 | The same person reports content again after an earlier report was closed | Counted as a repeat; no new report |
-| O8 | The server answers with an error such as 502 while the phone has a connection | An error with retry, not the saved page |

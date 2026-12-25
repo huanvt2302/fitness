@@ -1,6 +1,6 @@
 # Tauri IPC Contracts
 
-Status: `crates/contracts` is the source of truth, and TypeScript types are generated from it. Commands for later phases are proposals.
+Status: `crates/contracts` is the source of truth, and TypeScript types are generated from it. The commands of Phases 0 and 1 are listed in `crates/contracts/src/typescript.rs`. Some commands of later phases already exist there for the Phase 0 test screens. The rest are proposals.
 
 ## Conventions
 
@@ -32,35 +32,64 @@ export async function call<K extends keyof Commands>(
 | Code | Meaning | Retry |
 |---|---|---|
 | `VALIDATION` | A field is invalid | No |
-| `UNAUTHENTICATED` | Sign-in needed | No |
+| `UNAUTHENTICATED` | Sign-in needed, or needed again | No |
 | `NOT_FOUND` | Missing or not permitted | No |
-| `CONFLICT` | State changed or duplicate | No |
-| `OFFLINE` | No connection | Yes |
+| `CONFLICT` | State changed or duplicate. A field can say which | No |
+| `OFFLINE` | No connection, or the API is not reachable behind its proxy | Yes |
 | `RATE_LIMITED` | Too many requests | Yes |
 | `PERMISSION_DENIED` | Android permission missing | No |
-| `CAPABILITY_UNAVAILABLE` | Not supported on this phone | No |
+| `CAPABILITY_UNAVAILABLE` | Not supported on this phone, or not configured | No |
 | `STORAGE` | Local database or file failure | Yes |
-| `INTERNAL` | Unexpected; includes a reference ID for logs | Yes |
+| `INTERNAL` | Unexpected | Yes |
+
+Fields that carry a meaning beyond a form:
+
+| Code | Field and reason | Meaning |
+|---|---|---|
+| `CAPABILITY_UNAVAILABLE` | `google`/`unavailable` | No Google account or no Google Play services on the phone |
+| `CAPABILITY_UNAVAILABLE` | `signIn`/`notConfigured` | This build has no addresses or no Google client ID |
+| `CONFLICT` | `google`/`otherAccount` | Another Google account was chosen to confirm a deletion |
+| `UNAUTHENTICATED` | `account`/`notDeleted` | The server refused the deletion. Nothing was deleted |
+| `CONFLICT` | `run`/`unfinished` | Finish or discard the run first |
+| `CONFLICT` | `account`/`deleting` | This account is being deleted |
+| `CONFLICT` | `username`/`taken` | The username is in use |
+| `CONFLICT` | `code`/`limit` | Too many open invite codes |
+| `VALIDATION` | `acceptsTerms`/`required` | The terms were not accepted |
 
 ## Commands
 
 | Command | Request | Response | Phase |
 |---|---|---|---|
 | `app_status` | none | `{ appVersion, schemaVersion, session }` | 0 |
-| `auth_sign_up`, `auth_sign_in` | email, password | `SessionState` | 1 |
-| `auth_verify_email`, `auth_reset_password` | email, code, and new password for reset | `SessionState` | 1 |
-| `auth_request_code` | email, purpose | none | 1 |
+| `auth_sign_in_google` | none | `SessionState`, or `null` when the person closed Google's sheet | 1 |
 | `auth_sign_out` | none | none | 1 |
-| `profile_get`, `profile_update` | user ID; changes | `Profile` | 1 |
-| `friends_search`, `friends_list` | query or filter, cursor | `Page<UserCard>` | 1 |
-| `friends_request`, `friends_respond`, `friends_cancel`, `friends_remove` | user ID, and accept or decline | `Relationship` | 1 |
+| `profile_create` | username, display name, birth date, terms accepted | `MyProfile` | 1 |
+| `profile_me` | none | `OwnProfile`, with `savedAtMs` for a saved copy | 1 |
+| `profile_update`, `profile_set_avatar` | changes; draft ID or `null` | `MyProfile` | 1 |
+| `profile_get` | user ID | `UserProfile` | 1 |
+| `friends_search` | query | `Person[]` | 1 |
+| `friends_list` | filter, cursor | `Page<Person>` | 1 |
+| `friends_request`, `friends_cancel`, `friends_remove` | user ID | `Relationship` | 1 |
+| `friends_respond` | user ID, accept or not | `Relationship` | 1 |
 | `friends_set_close`, `friends_set_blocked` | user ID, on or off | `Relationship` | 1 |
-| `feed_list`, `post_get` | cursor; post ID | `Page<Post>`; `Post` | 1 |
-| `media_pick`, `media_capture` | none | `{ draftMediaId, previewUrl }` | 1 |
-| `post_publish` | `PostDraft` | `{ postId, uploadState }` | 1 |
-| `post_update`, `post_delete`, `post_hide` | post ID, changes | `Post` or none | 1 |
-| `comment_create`, `comment_delete`, `reaction_set` | IDs, body or kind | `Comment` or none | 1 |
+| `invite_create`, `invite_cancel_all` | none | `Invite`; none | 1 |
+| `invite_accept` | code | `UserProfile` | 1 |
+| `media_pick`, `media_capture` | none | `MediaDraft`, or `null` when nothing was chosen | 1 |
+| `media_discard` | draft ID | none | 1 |
+| `feed_list` | cursor | `Feed`, with `savedAtMs` for a saved page | 1 |
+| `post_list` | user ID, cursor | `Page<Post>` | 1 |
+| `post_get` | post ID | `Post` | 1 |
+| `post_publish` | draft ID, caption, visibility | `PendingPost` | 1 |
+| `post_pending` | none | `PendingPost[]` | 1 |
+| `post_retry`, `post_cancel` | post ID | `PendingPost`; none | 1 |
+| `post_update` | post ID, changes | `Post` | 1 |
+| `post_delete`, `post_set_hidden` | post ID; on or off | none | 1 |
+| `comment_list` | post ID, cursor | `Page<Comment>` | 1 |
+| `comment_create`, `comment_delete` | post ID and body; comment ID | `Comment`; none | 1 |
+| `reaction_set` | post ID, kind or `null` | `Post` | 1 |
 | `report_create` | target, reason, details | none | 1 |
+| `settings_get`, `settings_update` | none; language and theme | `Settings` | 1 |
+| `account_delete_content`, `account_delete` | none | `true`, or `false` when the person closed Google's sheet | 1 |
 | `activity_create`, `activity_update`, `activity_delete` | activity fields | `Activity` | 2 |
 | `activity_list`, `activity_get` | range, cursor; ID | `Page<Activity>`; `ActivityDetail` | 2 |
 | `timer_start`, `timer_pause`, `timer_resume`, `timer_finish` | session ID | `ActiveSession` | 2 |
@@ -70,20 +99,31 @@ export async function call<K extends keyof Commands>(
 | `health_status`, `health_request_permissions` | data types | `HealthStatus` | 3 |
 | `health_sync`, `health_disconnect` | none; keep records or not | `SyncResult` | 3 |
 | `overlap_resolve` | session ID, merge or separate | `Activity` | 3 |
+| `run_current` | none | `ActiveRun` or `null` | 4 |
 | `run_start`, `run_pause`, `run_resume`, `run_finish`, `run_recover` | session ID, recovery choice | `ActiveRun` | 4 |
-| `settings_get`, `settings_update` | changes | `Settings` | 1 |
-| `data_export`, `data_delete_local`, `account_delete` | scope, confirmation | `ExportFile` or none | 1 to 5 |
+| `data_export`, `data_delete_local` | scope, confirmation | `ExportFile` or none | 5 |
 
-`previewUrl` uses an app-only address served by Rust. It works only inside this WebView and only for media the core already authorized.
+No command takes or returns a password, an emailed code or a token.
+
+## Pictures
+
+The interface shows pictures through an app-only address served by Rust:
+
+| Address | Picture |
+|---|---|
+| `http://media.localhost/draft/{draftId}` | A draft or unsent post of the open account. The draft ID is the post ID |
+| `http://media.localhost/post/{postId}/{mediaId}` | A post, after the API has confirmed permission for this view, or the saved copy while offline |
+| `http://media.localhost/avatar/{userId}/{avatarVersion}` | A profile picture, in the same way |
+
+Anything else, or anything not permitted, gives 404. The interface never receives a storage link or a file path.
 
 ## Updates from Rust to the UI
 
-`run_watch` opens the `run_progress` channel. The other channels are proposals.
+`run_watch` opens the `run_progress` channel. The others are proposals. Phase 1 needs none of them: the interface calls `post_pending` again while an unsent post is shown.
 
 | Channel | Payload | Notes |
 |---|---|---|
 | `run_progress` | state, active ms, distance or null, pace or null, signal quality | At most once a second, only while subscribed |
-| `upload_progress` | post ID, state, bytes sent, bytes total | |
 | `sync_progress` | record type, imported, updated, removed | |
 | `session_changed` | signed in or out | |
 
@@ -101,7 +141,10 @@ An update is only a hint to redraw. After the WebView reloads, the UI asks for t
 | `recordingStart`, `recordingRefresh` | run | none |
 | `alarmsReplace` | full list of alarm ID and time | none |
 | `secretStore`, `secretLoad`, `secretDelete` | name, text | text or none |
-| `photoPick`, `photoCapture` | none | private file reference |
+| `googleIdToken` | client ID, SHA-256 of the nonce in hex | identity token, or `null` when the sheet was closed |
+| `googleClearState` | none | none |
+| `photoPick`, `photoCapture` | none | private file, width, height, or `null` when nothing was chosen |
+| `photosClear` | none | none |
 
 `alarmsReplace` sends the complete list each time. Obsolete reminders therefore cannot remain.
 

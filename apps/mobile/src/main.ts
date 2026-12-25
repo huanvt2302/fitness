@@ -2,10 +2,10 @@ import { mount } from 'svelte';
 
 import './app.css';
 import App from './App.svelte';
-import { locale } from './lib/i18n';
+import { settings } from './lib/settings.svelte';
 
 const target = document.getElementById('app');
 if (!target) throw new Error('missing #app');
-document.documentElement.lang = locale;
+await settings.start();
 target.replaceChildren();
 mount(App, { target });

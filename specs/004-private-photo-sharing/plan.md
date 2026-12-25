@@ -14,7 +14,7 @@ The [shared Phase 1 design](../phase-1-design.md) holds the decisions, routes, l
 
 **Primary Dependencies**: Those in the shared design. F04 adds none by itself. Android 9, the oldest supported version, already has the picture decoder that is needed
 
-**Storage**: Existing tables. Server: `posts`, `post_media`, `jobs`. Phone: `pending_uploads`, with picture files in the app's private folder. No new migration
+**Storage**: Existing tables. Server: `posts`, `post_media`, `jobs`. Phone: `pending_uploads` from `0002_social.sql`, with picture files in the app's private folder. No further migration
 
 **Testing**: cargo test, Vitest, Android instrumented tests, written device check
 
@@ -31,11 +31,11 @@ The [shared Phase 1 design](../phase-1-design.md) holds the decisions, routes, l
 | III Limited Kotlin | Pass | Kotlin opens the picker or camera, decodes and writes one file. It does not upload, retry or touch the database |
 | IV Privacy-first | Pass | Metadata removed on the phone and again on the server; no health or route field |
 | V Offline-first | Pass | Publishing is saved locally first. Activity tracking does not depend on this feature |
-| VI Explicit authorization | Pass | `can_view_post` on each read; default `ONLY_ME`; nine viewers tested |
+| VI Explicit authorization | Pass | `can_view_post` on each read; default `ONLY_ME`; every route in the access matrix |
 | VII Testable logic | Pass | API, clock and files are injected in core tests |
 | VIII Minimal dependencies | Pass | None added by F04 |
 | IX Modular monolith | Pass | Modules and jobs in the one API process |
-| X Approval first | Pass, with a note | Approved by the owner's instruction for the whole phase, not line by line |
+| X Approval first | Exception | See [Complexity Tracking](#complexity-tracking) |
 
 ## Use of the Shared Design
 
@@ -48,17 +48,38 @@ The [shared Phase 1 design](../phase-1-design.md) holds the decisions, routes, l
 | Retry and its limit | P10 |
 | Routes | `/media/*`, `POST /posts`, `GET`, `PATCH`, `DELETE /posts/{id}`, `/posts/{id}/media/{mediaId}` |
 | Rate limits and jobs | "Rate limits", "Jobs" |
+| Retries, erasing, files and foreign IDs | R9, R22, R27, R28, R29, R30 |
 | Interface types | `MediaDraft`, `PublishRequest`, `PendingPost`, `Post`, `UpdatePostRequest` in [social.rs](../../crates/contracts/src/social.rs) |
 
-F05 owns `/feed` and also uses `GET /posts/{id}`. F04 does not build `/users/{id}/posts` (`post_list`); it belongs with the lists of F05. F15 also uses the job that erases deleted posts. Each is built once. F02 uses the same importer and address for profile pictures.
+### Who builds what
+
+| Part | Built by | Used by |
+|---|---|---|
+| `GET`, `PATCH`, `DELETE /posts/{id}`, `post_get`, and the one function that builds a `Post` | 004 | 005 adds reactions and counts to it |
+| `/feed`, `GET /users/{id}/posts` (`post_list`), hiding | 005 (R26) | |
+| Jobs that delete a file, remove unused pictures and erase a deleted post | 004, on the loop from 003 | 003, 005, 006 |
+| Picker, upload and the address `http://media.localhost/` | 004 | 003 for profile pictures |
+
+### Choices this plan makes
+
+The design does not settle these small points.
+
+| Point | Choice |
+|---|---|
+| Asking for an upload link again after the picture is ready | 409, as in Phase 0. The phone continues with `complete`: ready means create the post, 404 or `notUploaded` means ask for a link |
+| Delays between tries | From 5 seconds, doubling to 15 minutes, or longer when the server asks |
+| Which failures wait for the person | All that FR-013 does not name, including `CAPABILITY_UNAVAILABLE` when the server has no storage |
+| How the screen learns of a change | The contracts have no update channel for posts. The screen asks `post_pending` again while an unsent post is shown. No percentage is shown |
+| Cancelling after the create request was sent | The phone calls `DELETE /posts/{id}` and treats 404 as done. Without a connection it says so and keeps the entry |
+| "First sent" in R22 | `pending_uploads` has no column for it. The phone uses `created_at_ms` for posts with at least one attempt, which is never later |
 
 ## Files
 
 ```text
 services/api/src/posts.rs                 create, read, change, delete
-services/api/src/media.rs                 delete an unused picture
-services/api/src/jobs.rs                  erase files, unused pictures and deleted posts; started in main.rs
-services/api/tests/{posts,media}.rs
+services/api/src/media.rs                 delete an unused picture, delete job before storing
+services/api/src/jobs.rs                  delete files, unused pictures and deleted posts
+services/api/tests/{posts,media,matrix}.rs
 crates/mobile-core/src/uploads.rs         pending posts and retry
 crates/mobile-core/src/pictures.rs        permission check and saved copies
 crates/mobile-core/src/social.rs          read, change, delete
@@ -69,7 +90,7 @@ plugins/android-platform/src/lib.rs
 apps/mobile/src-tauri/src/post_commands.rs              commands
 apps/mobile/src-tauri/src/media_address.rs              http://media.localhost/
 apps/mobile/src-tauri/{build.rs,tauri.conf.json,capabilities/main.json}
-apps/mobile/src/features/                 Compose, PendingPosts, PostPicture, EditPost, with tests
+apps/mobile/src/features/feed/            Compose, PendingPosts, PostPicture, EditPost, with tests
 apps/mobile/src/lib/i18n/index.ts         English and Vietnamese text
 ```
 
@@ -77,17 +98,17 @@ Each folder has the owner named in the design. Contracts, domain rules, migratio
 
 ## Order
 
-Server first, because the phone core is tested against its rules. Then the importer, queue and commands, which together make User Story 1 work. Viewing, retry, editing and the camera follow. The open points in [spec.md](./spec.md#open-points) need an answer before the tasks that name them.
+Server first, because the phone core is tested against its rules. Then the importer, queue and commands, which together make User Story 1 work. Viewing, retry, editing and the camera follow. The limits, the job loop and the access matrix come from 003.
 
 ## Risks
 
 | Risk | Response |
 |---|---|
 | A picture reaches the wrong person | One rule in the database, nine viewers on each route, identical refusals, saved copies checked on every view |
-| A retry creates a second post, or brings back a deleted one | IDs chosen on the phone, tests that cut the connection after each step, OP-6 |
-| Large files never finish on a slow connection | Pictures limited to 2048 px, OP-4 |
+| A retry creates a second post, or brings back a deleted one | IDs chosen on the phone, tests that cut the connection after each step, the empty record kept for 30 days |
+| Large files never finish on a slow connection | Pictures limited to 2048 px, 5 minutes for a file |
 | A very large picture uses too much memory | Android reduces it while decoding; one at a time; tested with a large synthetic picture |
-| Android ends the app while the camera is open | Known limit under OP-5; choosing the picture afterwards still works |
+| Android ends the app while the camera is open | Known limit; choosing the picture afterwards still works |
 | Photo storage is not chosen (D5) | Tests use the local S3-compatible service. The real service must be tested before use |
 | Phone makers change the picker or camera app | A result is claimed only for a tested model |
 
@@ -96,7 +117,7 @@ Server first, because the phone core is tested against its rules. Then the impor
 | Level | What is proved |
 |---|---|
 | Domain | Caption rules, already in `crates/domain`. F04 adds none |
-| API | Nine viewers for each route and audience; repeats; foreign, unready and used pictures; changes by the wrong person; limits; jobs |
+| API | The access matrix for each route and audience; repeats; the ID of a deleted post; foreign, unready and used pictures; changes by the wrong person; limits; jobs; a stop between storing and saving |
 | Phone core | Queue across restarts, lost answers at each step, delays, cancel, sign-out, saved-copy rules |
 | Contracts | Generated types match; no health, route or location field |
 | Frontend | Audience in words, repeated taps, all picture states, kept text, both languages |
@@ -105,4 +126,6 @@ Server first, because the phone core is tested against its rules. Then the impor
 
 ## Complexity Tracking
 
-No exception to the constitution is needed.
+| Exception | Reason | Simpler choice not taken |
+|---|---|---|
+| Principle X: the owner did not review this specification, plan and task list before building | The owner's instruction of 2026-12-25, "implement phase 1", stands in for the separate review. The shared design records it, and the owner can change any part later | Waiting for a review of each document, which would go against that instruction |

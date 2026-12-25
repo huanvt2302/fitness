@@ -10,8 +10,8 @@ Only the reviewer ticks these. A tick means the requirement is written well enou
 
 - [ ] CHK001 Each user story gives a reason for its priority and can be tested alone
 - [ ] CHK002 The text can be understood without knowing the code
-- [ ] CHK003 Nothing contradicts the [shared design](../../phase-1-design.md), and every gap in it is listed under "Open points"
-- [ ] CHK004 What belongs to 002, 003 and 005 is named and not specified a second time
+- [ ] CHK003 Nothing contradicts the [shared design](../../phase-1-design.md) and its rules R1 to R31
+- [ ] CHK004 What belongs to 002, 003 and 004 is named and not specified a second time
 
 ## Completeness
 
@@ -32,19 +32,19 @@ Only the reviewer ticks these. A tick means the requirement is written well enou
 ## Unhappy paths
 
 - [ ] CHK015 Offline behavior is defined for every action, and nothing is sent later without the person knowing [FR-003, FR-004]
-- [ ] CHK016 Killing the app is covered before, during and after each deletion [FR-020, O2]
+- [ ] CHK016 Killing the app is covered before, during and after each deletion [FR-020]
 - [ ] CHK017 Repeated taps and simultaneous requests are covered [FR-016, FR-022]
 - [ ] CHK018 Small screens, large text and TalkBack have measurable targets [FR-023, SC-007, SC-008]
 - [ ] CHK019 Vietnamese and English are required for every text, including errors [FR-023]
 
 ## Privacy
 
-- [ ] CHK020 No text or error reveals that someone else blocked the person [FR-006, O5]
+- [ ] CHK020 No text or error reveals that someone else blocked the person [FR-006, FR-007]
 - [ ] CHK021 Nothing personal is allowed in logs [FR-024]
-- [ ] CHK022 The 30-day promise and the backup period match how the server is run [FR-011, FR-014, O4]
+- [ ] CHK022 The 30-day promise and the backup period match how the server is run [FR-011, FR-014, FR-018]
 
 ## Owner's decisions
 
-- [ ] CHK023 Open points O1 to O9 are each accepted, changed or refused
+- [ ] CHK023 The owner accepts the [known limits](../spec.md#known-limits)
 - [ ] CHK024 The owner agrees that a deletion request cannot be withdrawn
 - [ ] CHK025 The owner agrees that deleting the account also deletes the fitness records on this phone

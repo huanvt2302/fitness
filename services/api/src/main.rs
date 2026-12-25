@@ -1,36 +1,71 @@
-use std::{error::Error, sync::Arc};
+use std::{error::Error, net::SocketAddr, sync::Arc};
 
 use fitness_api::{
     App, MIGRATOR,
-    auth::Verifier,
+    auth::{AuthAdmin, Verifier},
     config::{Config, required},
-    router,
+    jobs::{Worker, reapply_deletions},
+    limits::Limits,
+    reports, router,
     store::Store,
 };
 use sqlx::postgres::PgPoolOptions;
 use tracing_subscriber::EnvFilter;
 
 /// `fitness-api` serves requests. `fitness-api migrate` changes the schema with a separate, stronger role.
+/// `reports` and `resolve` are for the operator. `reapply-deletions` follows the restore of a backup.
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn Error>> {
     let filter = EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info"));
     tracing_subscriber::fmt().json().with_env_filter(filter).init();
 
-    if std::env::args().nth(1).as_deref() == Some("migrate") {
-        let db =
-            PgPoolOptions::new().max_connections(1).connect(&required("MIGRATION_DATABASE_URL")?).await?;
-        MIGRATOR.run(&db).await?;
-        tracing::info!("migrations are complete");
-        return Ok(());
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    match args.first().map(String::as_str) {
+        None => serve().await,
+        Some("migrate") => migrate().await,
+        Some("check") => check().await,
+        Some("reports" | "resolve") => {
+            let config = Config::from_env()?;
+            reports::cli(&app(&config, Verifier::refuse_all()).await?, &args).await
+        }
+        Some("reapply-deletions") => reapply().await,
+        Some(_) => Err("unknown command".into()),
     }
+}
 
-    if std::env::args().nth(1).as_deref() == Some("check") {
-        // Used by the container's health check, which has no other HTTP client.
-        let url = format!("http://127.0.0.1:{}/health", bind_port());
-        reqwest::get(url).await?.error_for_status()?;
-        return Ok(());
-    }
+async fn migrate() -> Result<(), Box<dyn Error>> {
+    let db = PgPoolOptions::new().max_connections(1).connect(&required("MIGRATION_DATABASE_URL")?).await?;
+    MIGRATOR.run(&db).await?;
+    tracing::info!("migrations are complete");
+    Ok(())
+}
 
+/// Used by the container's health check, which has no other HTTP client.
+async fn check() -> Result<(), Box<dyn Error>> {
+    let url = format!("http://127.0.0.1:{}/health", bind_port());
+    reqwest::get(url).await?.error_for_status()?;
+    Ok(())
+}
+
+async fn reapply() -> Result<(), Box<dyn Error>> {
+    let config = Config::from_env()?;
+    let path = config.deletion_log.as_ref().ok_or("DELETION_LOG is not set")?;
+    let db = PgPoolOptions::new().max_connections(1).connect(&config.database_url).await?;
+    let (applied, unreadable) = reapply_deletions(&db, path).await?;
+    tracing::info!(applied, unreadable, "deletions were applied again");
+    if unreadable > 0 { Err("some lines of the deletion log could not be read".into()) } else { Ok(()) }
+}
+
+async fn app(config: &Config, verifier: Verifier) -> Result<App, Box<dyn Error>> {
+    Ok(App {
+        db: PgPoolOptions::new().max_connections(10).connect(&config.database_url).await?,
+        store: config.storage.as_ref().map(Store::new).transpose()?,
+        verifier: Arc::new(verifier),
+        limits: Arc::new(Limits::new(config.trust_cf_connecting_ip)),
+    })
+}
+
+async fn serve() -> Result<(), Box<dyn Error>> {
     let config = Config::from_env()?;
     let verifier = if let Some(auth) = &config.auth {
         Verifier::load(&auth.issuer, &auth.jwks_url).await?
@@ -41,16 +76,17 @@ async fn main() -> Result<(), Box<dyn Error>> {
     if config.storage.is_none() {
         tracing::warn!("no photo storage is configured: photo requests answer 503");
     }
-    let app = App {
-        db: PgPoolOptions::new().max_connections(10).connect(&config.database_url).await?,
-        store: config.storage.as_ref().map(Store::new).transpose()?,
-        verifier: Arc::new(verifier),
-        limits: Arc::default(),
-    };
+    let app = app(&config, verifier).await?;
+    let admin = config.auth_admin.as_ref().map(AuthAdmin::new).transpose()?;
+    let worker = Worker::new(app.db.clone(), app.store.clone(), admin, config.deletion_log.clone());
     let listener = tokio::net::TcpListener::bind(&config.bind).await?;
     tracing::info!(address = %listener.local_addr()?, "ready");
-    axum::serve(listener, router(app)).with_graceful_shutdown(stop()).await?;
-    Ok(())
+    let service = router(app).into_make_service_with_connect_info::<SocketAddr>();
+    tokio::select! {
+        result = axum::serve(listener, service).with_graceful_shutdown(stop()) => Ok(result?),
+        // It never ends by itself. Stopping lets the container start again instead of leaving data behind.
+        _ = tokio::spawn(worker.run()) => Err("the job worker stopped".into()),
+    }
 }
 
 fn bind_port() -> String {

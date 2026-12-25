@@ -1,26 +1,27 @@
 //! Connects the interface and Android to the mobile core. Contains no business rules.
 
+mod android;
 #[cfg(any(target_os = "android", test))]
 mod bridge;
+mod build_settings;
 mod commands;
 mod core;
 mod health_commands;
 mod health_source;
 #[cfg(target_os = "android")]
 mod jni;
+mod media;
+mod photo_commands;
 mod run_commands;
+mod social_commands;
 
-use tauri::{Manager, RunEvent};
+use tauri::{App, Manager, RunEvent, WebviewWindowBuilder};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let result = tauri::Builder::default()
-        .setup(|app| {
-            let dir = app.path().app_data_dir()?;
-            app.manage(run_commands::Watcher::default());
-            app.manage(tauri::async_runtime::block_on(core::Core::get(&dir))?);
-            Ok(())
-        })
+        .setup(setup)
+        .register_asynchronous_uri_scheme_protocol(media::SCHEME, media::answer)
         .plugin(navigation_guard())
         .plugin(tauri_plugin_android_platform::init())
         .invoke_handler(tauri::generate_handler![
@@ -36,7 +37,47 @@ pub fn run() {
             run_commands::run_resume,
             run_commands::run_finish,
             run_commands::run_recover,
-            run_commands::run_watch
+            run_commands::run_watch,
+            social_commands::auth_sign_in_google,
+            social_commands::auth_sign_out,
+            social_commands::profile_create,
+            social_commands::profile_me,
+            social_commands::profile_update,
+            social_commands::profile_set_avatar,
+            social_commands::profile_get,
+            social_commands::friends_search,
+            social_commands::friends_list,
+            social_commands::friends_request,
+            social_commands::friends_respond,
+            social_commands::friends_cancel,
+            social_commands::friends_remove,
+            social_commands::friends_set_close,
+            social_commands::friends_set_blocked,
+            social_commands::invite_create,
+            social_commands::invite_cancel_all,
+            social_commands::invite_accept,
+            photo_commands::media_pick,
+            photo_commands::media_capture,
+            social_commands::media_discard,
+            social_commands::feed_list,
+            social_commands::post_list,
+            social_commands::post_get,
+            social_commands::post_publish,
+            social_commands::post_pending,
+            social_commands::post_retry,
+            social_commands::post_cancel,
+            social_commands::post_update,
+            social_commands::post_delete,
+            social_commands::post_set_hidden,
+            social_commands::comment_list,
+            social_commands::comment_create,
+            social_commands::comment_delete,
+            social_commands::reaction_set,
+            social_commands::report_create,
+            social_commands::settings_get,
+            social_commands::settings_update,
+            social_commands::account_delete_content,
+            social_commands::account_delete
         ])
         .build(tauri::generate_context!());
     match result {
@@ -44,6 +85,12 @@ pub fn run() {
             // Tauri ends the process when its last window closes. That would also end an active run,
             // so Android decides when the process ends.
             RunEvent::ExitRequested { api, .. } => api.prevent_exit(),
+            // The phone may have a connection again.
+            #[cfg(target_os = "android")]
+            RunEvent::WindowEvent { event: tauri::WindowEvent::Resumed, .. } => {
+                let core = app.state::<fitness_mobile_core::MobileCore>().inner().clone();
+                tauri::async_runtime::spawn(async move { core.resume().await });
+            }
             #[cfg(target_os = "android")]
             RunEvent::ActivityRequested { activity_id, .. } => reopen_window(app, activity_id),
             _ => {
@@ -54,6 +101,19 @@ pub fn run() {
     }
 }
 
+/// Opens the window last, because its page calls commands at once and they need the core.
+fn setup(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
+    let dir = app.path().app_data_dir()?;
+    let core = tauri::async_runtime::block_on(core::get(&dir))?;
+    app.manage(run_commands::Watcher::default());
+    app.manage(core.clone());
+    android::start(app.handle(), core.clone());
+    if let Some(window) = app.config().app.windows.first() {
+        WebviewWindowBuilder::from_config(app, window)?.build()?;
+    }
+    Ok(())
+}
+
 /// Opens the interface in a new Android screen: after a run kept the process alive, or when Android recreates
 /// the screen. The old screen can still exist then, so each one needs its own window label.
 #[cfg(target_os = "android")]
@@ -61,7 +121,7 @@ fn reopen_window(app: &tauri::AppHandle, activity_id: i32) {
     let Some(config) = app.config().app.windows.first() else { return };
     let mut config = config.clone();
     config.label = format!("main-{activity_id}");
-    let window = tauri::WebviewWindowBuilder::from_config(app, &config)
+    let window = WebviewWindowBuilder::from_config(app, &config)
         .and_then(|builder| builder.activity_id(activity_id).build());
     if let Err(error) = window {
         eprintln!("the window could not open again: {error}");

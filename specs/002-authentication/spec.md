@@ -1,49 +1,50 @@
 # Feature Specification: Authentication and Onboarding
 
-Status: approved for building by the owner's instruction of 2026-12-25 to implement Phase 1; not reviewed line by line.
+**Status**: approved for building by the owner's instruction of 2026-12-25, "implement phase 1"; not reviewed line by line.
 
-**Feature Branch**: `002-authentication`
+**Feature Branch**: `002-phase-1-private-social`, shared by all Phase 1 features
 
 **Created**: 2026-12-25
 
 **Feature ID**: F01
 
-**Input**: "implement phase 1", and the shared design in [phase-1-design.md](../phase-1-design.md).
+**Input**: "implement phase 1", the owner's decision of the same day to sign in with Google only, and the [shared Phase 1 design](../phase-1-design.md), which takes precedence over this file. R1 to R31 are its [settled rules](../phase-1-design.md#rules-settled-by-the-specification-review).
 
 ## Objective
 
-Let an adult create an account, prove that they own the email address, make a profile and stay signed in. Keep each account's fitness records apart on a shared phone. Every other Phase 1 feature needs this one.
+Let an adult sign in with their Google account, make a profile and stay signed in. Keep each account's fitness records apart on a shared phone. Every other Phase 1 feature needs this one.
 
 Rules for text and age are in `crates/domain/src/social.rs`. Addresses, error names and storage rules are in the shared design. This document says what a person must experience, and does not repeat them.
 
-Behaviour marked **(proposed, O...)** is not settled by the shared design. See [Open points](#open-points).
-
 ## User Scenarios & Testing *(mandatory)*
 
-### User Story 1 - Create an account with an email code (Priority: P1)
+### User Story 1 - Sign in with Google (Priority: P1)
 
-A new person enters an email address and a password, receives a code by email and types it into the app.
+A person taps one button, chooses a Google account in Android's own sheet and is signed in. A new person and a returning person do the same thing.
 
 **Why this priority**: Nothing social works without an account.
 
-**Independent Test**: With the local services running, sign up with a new address, read the code in the local mailbox and enter it. The app shows the new-profile screen.
+**Independent Test**: In a debug build with the local services running, sign in with a token from `services/dev/id-token.py`. The app shows the new-profile screen. On a phone with Google Play services and a Google client ID, do the same with a Google test account.
 
 **Acceptance Scenarios**:
 
-1. **Given** the welcome screen, **When** a new address and a valid password are sent, **Then** the code screen opens, names the address and says that a code was requested.
-2. **Given** the code screen, **When** the correct code is entered, with or without spaces, **Then** the person is signed in and the new-profile screen opens.
-3. **Given** the code screen, **When** a wrong or expired code is entered, **Then** the code field says that the code is wrong or has expired, and a new code can be requested.
-4. **Given** an address that already has a confirmed account, **When** someone signs up with it, **Then** the app shows the same code screen as for a new address and does not reveal the account.
-5. **Given** a password of 9 characters, or one over the size limit, **When** the form is sent, **Then** the password field explains the problem and nothing is sent to the sign-in service.
-6. **Given** no connection, **When** the form is sent, **Then** the app says it is offline, keeps the typed values and offers another try.
-7. **Given** a request in progress, **When** the button is tapped again, **Then** no second request is sent.
-8. **Given** the code screen, **When** the app is killed and opened again, **Then** the welcome screen opens, and signing in with the same address and password leads back to the code screen.
+1. **Given** the welcome screen, **When** it opens, **Then** it offers one action, "Continue with Google", and no field for an email address, password or code.
+2. **Given** the welcome screen, **When** a new person chooses a Google account, **Then** they are signed in and the new-profile screen opens.
+3. **Given** a person with a profile, **When** they choose their Google account, **Then** the signed-in screens open.
+4. **Given** Google's sheet, **When** the person closes it, **Then** the welcome screen is unchanged and no error is shown.
+5. **Given** a phone without a Google account or without Google Play services, **When** the button is tapped, **Then** the app says that Google sign-in is not available on this phone and what to do about it.
+6. **Given** no connection, **When** the button is tapped, **Then** the app says that it is offline and offers another try.
+7. **Given** a sign-in in progress, **When** the button is tapped again, **Then** no second sign-in starts.
+8. **Given** an identity token that the sign-in service refuses, **When** the answer arrives, **Then** nobody is signed in, and the app says that signing in did not work and can be tried again.
+9. **Given** too many attempts, **When** the service refuses another, **Then** the app asks the person to wait.
+10. **Given** a build without a sign-in address or Google client ID, **When** the button is tapped, **Then** the app says that sign-in is not available, and stays open.
+11. **Given** an account that is being deleted, **When** the person signs in, **Then** the app says "This account is being deleted" and returns to the welcome screen.
 
 ---
 
-### User Story 2 - Sign in and stay signed in (Priority: P1)
+### User Story 2 - Stay signed in (Priority: P1)
 
-A person with an account signs in once and does not have to do so again each time the app opens.
+A person signs in once and does not have to do so again each time the app opens.
 
 **Why this priority**: A person who must sign in often will stop using the app, and offline use depends on a kept session.
 
@@ -51,38 +52,37 @@ A person with an account signs in once and does not have to do so again each tim
 
 **Acceptance Scenarios**:
 
-1. **Given** a confirmed account with a profile, **When** the correct address and password are sent, **Then** the signed-in screens open.
-2. **Given** a wrong password or an unknown address, **When** the form is sent, **Then** both give the same message at the password field.
-3. **Given** an account whose address is not confirmed, **When** the correct password is sent, **Then** the code screen opens with an option to send a new code.
-4. **Given** a signed-in person, **When** the app is force-stopped and opened again, **Then** they are still signed in.
-5. **Given** a signed-in person without a connection, **When** the app opens, **Then** they are signed in and local fitness records can be read and written.
-6. **Given** a session that is about to expire, **When** several requests start together, **Then** the session is renewed once and all of them succeed.
-7. **Given** a session that the sign-in service has ended, **When** the app tries to renew it, **Then** the sign-in screen opens and says that the person must sign in again. Fitness records remain.
-8. **Given** a sign-in service that is unreachable or failing, **When** the app tries to renew the session, **Then** the person stays signed in.
-9. **Given** too many attempts, **When** the form is sent, **Then** the app asks the person to wait, and keeps the address.
-10. **Given** a build without a sign-in address, **When** sign-in is tried, **Then** the app says that sign-in is not available, and stays open.
+1. **Given** a signed-in person, **When** the app is force-stopped and opened again, **Then** they are still signed in.
+2. **Given** a signed-in person without a connection, **When** the app opens, **Then** they are signed in and local fitness records can be read and written.
+3. **Given** a session that is about to expire, **When** several requests start together, **Then** the session is renewed once and all of them succeed.
+4. **Given** a session that the sign-in service has ended, **When** the app tries to renew it, **Then** the welcome screen opens and says that the person must sign in again. Saved social data and pictures are gone. Fitness records and unsent posts remain.
+5. **Given** a sign-in service that is unreachable, failing, or answers with something other than a known refusal, **When** the app tries to renew the session, **Then** the person stays signed in.
+6. **Given** a session that ended by itself during a run, **When** the run continues, **Then** the recording goes on and is saved to the same account.
+7. **Given** that same unfinished run, **When** a different account tries to sign in, **Then** the app refuses and says to finish or discard the run first. The first account may sign in again.
+8. **Given** a session that ended by itself while posts were waiting, **When** the same account signs in again, **Then** the posts are still waiting. **When** a different account signs in instead, **Then** they are deleted before that account opens.
 
 ---
 
 ### User Story 3 - Create a profile as an adult (Priority: P1)
 
-After confirming the email, the person chooses a username and display name, gives a birth date and accepts the terms.
+After the first sign-in, the person chooses a username and display name, gives a birth date and accepts the terms.
 
 **Why this priority**: Friends find each other by username, and the beta is for adults only.
 
-**Independent Test**: With a confirmed account that has no profile, complete the form. A second account that asks for the same username is refused.
+**Independent Test**: With an account that has no profile, complete the form. A second account that asks for the same username is refused.
 
 **Acceptance Scenarios**:
 
-1. **Given** a confirmed account without a profile, **When** valid details are sent, **Then** the profile is created and the signed-in screens open.
+1. **Given** an account without a profile, **When** valid details are sent, **Then** the profile is created and the signed-in screens open.
 2. **Given** a username in use, **When** the form is sent, **Then** the username field says it is taken and all other values stay.
 3. **Given** a birth date that makes the person younger than 18 today, **When** the form is sent, **Then** no profile is created, nothing is sent to the API, and the app explains that the beta is for adults.
 4. **Given** a person whose 18th birthday is today, **When** the form is sent, **Then** the birth date is accepted.
 5. **Given** a completed form, **When** it is sent, **Then** the request contains a confirmation of adulthood and not the birth date.
 6. **Given** terms that are not accepted, **When** the form is sent, **Then** no profile is created and the terms choice is marked.
 7. **Given** a request whose answer was lost, **When** the same form is sent again, **Then** the existing profile is returned and no error is shown.
-8. **Given** a confirmed account without a profile, **When** the app is killed and opened with a connection, **Then** the new-profile screen opens again.
+8. **Given** an account without a profile, **When** the app is killed and opened with a connection, **Then** the new-profile screen opens again.
 9. **Given** a person without a profile, **When** they do not want to continue, **Then** they can sign out from the new-profile screen.
+10. **Given** a stored session and an API that cannot be reached, **When** the app opens, **Then** the new-profile screen does not open, because the app does not know that a profile is missing.
 
 ---
 
@@ -102,7 +102,7 @@ Two people use the same phone. Neither can see the other's fitness records. The 
 4. **Given** account A signs in again, **When** the records open, **Then** all of A's records are there.
 5. **Given** the move is in progress, **When** the app is killed, **Then** the next start completes it without losing or repeating a record.
 6. **Given** a signed-in person who records a run, **When** the interface is closed, **Then** the recording service saves to the same account's records.
-7. **Given** nobody is signed in, **When** an Android service asks for the current run, **Then** it gets none, and no records are opened.
+7. **Given** nobody is signed in and no run is unfinished, **When** an Android service asks for the current run, **Then** it gets none, and no records are opened.
 
 ---
 
@@ -116,119 +116,102 @@ A person ends their session on this phone, for example before lending it.
 
 **Acceptance Scenarios**:
 
-1. **Given** a connection, **When** the person signs out, **Then** the session is ended at the sign-in service, session data and social copies on the phone are deleted, and the welcome screen opens.
-2. **Given** no connection, **When** the person signs out, **Then** everything on the phone is deleted as above and the welcome screen opens.
-3. **Given** an unfinished run, **When** the person signs out, **Then** the app refuses, says to finish or discard the run first, and changes nothing.
-4. **Given** a person who has signed out, **When** they press back or reopen the app, **Then** no signed-in screen appears.
-5. **Given** sign-out was interrupted by the app being killed, **When** the app opens again, **Then** the person is either fully signed in or fully signed out, and a second sign-out works.
-
----
-
-### User Story 6 - Replace a forgotten password (Priority: P2)
-
-A person who forgot their password requests a code, then enters it with a new password.
-
-**Why this priority**: Without it, a forgotten password means a lost account.
-
-**Independent Test**: Request a code for an existing account, read it in the local mailbox and set a new password. The old password no longer works.
-
-**Acceptance Scenarios**:
-
-1. **Given** the forgotten-password screen, **When** any well-formed address is sent, **Then** the app says that a code is sent if the address has an account. It does not say whether one exists.
-2. **Given** a valid code and a valid new password, **When** they are sent, **Then** the password changes and the person is signed in.
-3. **Given** a wrong or expired code, **When** the form is sent, **Then** the code field says so and the new password stays in the form.
-4. **Given** a new password that the service calls weak or the same as before, **When** the form is sent, **Then** the password field gives the reason, and a better password can be sent without a new code **(proposed, O4)**.
-5. **Given** the password has changed, **When** the old password is used, **Then** it is refused.
+1. **Given** Settings or the new-profile screen, **When** the person chooses to sign out, **Then** the app asks first, says what is deleted and what stays, and names the number of unsent posts.
+2. **Given** a connection, **When** the person confirms, **Then** the session is ended at the sign-in service, session data and social copies on the phone are deleted, and the welcome screen opens.
+3. **Given** no connection, **When** the person confirms, **Then** everything on the phone is deleted as above and the welcome screen opens.
+4. **Given** an unfinished run, **When** the person signs out, **Then** the app refuses, says to finish or discard the run first, and changes nothing.
+5. **Given** a person who has signed out, **When** they press back or reopen the app, **Then** no signed-in screen appears.
+6. **Given** sign-out was interrupted by the app being killed, **When** the app opens again, **Then** the person is either fully signed in or fully signed out, and a second sign-out works.
+7. **Given** a person who has signed out, **When** "Continue with Google" is tapped, **Then** Google asks which account to use instead of taking the last one.
+8. **Given** planned reminders of this account, **When** the person signs out, **Then** they no longer appear on the phone.
 
 ### Edge Cases
 
-- The connection is lost after the service accepts a sign-up, code or profile, but before the answer arrives.
+- The connection is lost after the service accepts a sign-in or profile, but before the answer arrives.
+- Google's sheet is open while the phone rotates or Android ends the app. The welcome screen opens again, and signing in can be repeated.
 - The app is killed while a renewed session is being saved.
-- The person asks for several codes and enters an older one.
-- The code or password is pasted with spaces around it. Spaces are removed from a code and kept in a password.
-- A password uses Vietnamese letters. The upper limit counts bytes, so fewer than 72 letters can be too long.
-- The address contains capital letters or spaces around it.
-- The person was born on 29 February.
+- The person was born on 29 February. They become an adult on 1 March.
 - The phone's date is wrong. The age check uses the phone's date.
 - The birth date is in the future, impossible, or more than 120 years ago.
 - Two phones ask for the same username at the same moment.
+- A profile exists, and a different new-profile form arrives, for example from a second phone. The server refuses it, and the app loads the existing profile.
+- The terms changed since the app was built. The server refuses the older version, and the app says that it must be updated.
 - The Android key that protects the session is lost. The person signs in again and keeps their records.
 - Storage is full when the session or the account's records are saved.
-- The account is being deleted when the person signs in.
 - The keyboard covers the active field or its button on a small screen.
-- The phone rotates, or the language or text size changes, while a form is filled in.
+- The phone rotates, or the language or text size changes, while the form is filled in.
 
 ## Requirements *(mandatory)*
 
 ### Functional Requirements
 
-**Account and code**
+**Signing in**
 
-- **FR-001**: A person MUST be able to create an account with an email address and a password.
-- **FR-002**: The app MUST require the emailed code before the first session starts. Codes are typed; no link is used.
-- **FR-003**: Sign-up, new-code and forgotten-password answers MUST NOT reveal whether an address has an account.
-- **FR-004**: A person MUST be able to request another code. The app MUST show when a request is refused because of too many attempts.
-- **FR-005**: The code screen MUST say what to do if no code arrives: check the address and spam folder, sign in, or reset the password **(proposed, O8)**.
+- **FR-001**: A person MUST be able to sign in with a Google account, and in no other way. The app MUST NOT show a field for an email address, a password or an emailed code.
+- **FR-002**: New and returning people MUST use the same action. What opens next depends only on whether a profile exists.
+- **FR-003**: Closing Google's sheet MUST change nothing and MUST NOT count as an error (R1).
+- **FR-004**: When the phone has no Google account or no Google Play services, the app MUST say so and say what to do (R1).
+- **FR-005**: Each sign-in MUST use a new random value that the sign-in service checks, so that a token from another attempt is refused.
+- **FR-006**: Offline, a refused identity token, too many attempts and missing build settings MUST each give their own message.
 
-**Signing in and staying signed in**
+**Staying signed in**
 
-- **FR-006**: A person MUST be able to sign in with a confirmed address and password. A wrong password and an unknown address MUST give the same message.
-- **FR-007**: Signing in with an unconfirmed address MUST open the code screen.
-- **FR-008**: A session MUST survive app restarts, phone restarts and loss of connection.
-- **FR-009**: A session MUST be renewed without the person's action, by one renewal at a time. A renewed session MUST be saved before it is used.
-- **FR-010**: Only a refusal by the sign-in service MUST end a session. Lost connections, server failures and "too many requests" MUST NOT.
-- **FR-011**: When a session ends by itself, the app MUST open sign-in, explain why, and keep the fitness records.
-- **FR-012**: A person MUST be able to set a new password with an emailed code, and is signed in afterwards.
+- **FR-007**: A session MUST survive app restarts, phone restarts and loss of connection.
+- **FR-008**: A session MUST be renewed without the person's action, by one renewal at a time. A renewed session MUST be saved before it is used.
+- **FR-009**: Only the refusals listed in R2 MUST end a session. Lost connections, server failures, "too many requests" and unknown answers MUST NOT.
+- **FR-010**: When a session ends by itself, the app MUST delete the tokens, the social cache and saved pictures at once, keep the fitness records and unsent posts, open the welcome screen and explain why (R4).
+- **FR-011**: While a run is unfinished, the account's records MUST stay open to the recording service, and no other account may sign in. Before another account opens, the first one's unsent posts and drafts MUST be deleted (R4).
 
 **Profile**
 
-- **FR-013**: The app MUST show the new-profile screen only after the server has answered that the account has no profile **(proposed, O3)**.
-- **FR-014**: A profile MUST have a unique username, a display name, a confirmation of adulthood and the accepted version of the terms.
-- **FR-015**: The app MUST refuse anyone younger than 18 on the phone's current date. The birth date MUST stay on the phone, MUST NOT be stored, and MUST NOT appear in a request or log.
-- **FR-016**: The server MUST refuse a profile without a confirmation of adulthood and a terms version.
-- **FR-017**: Repeating the same profile request MUST return the first result. A username in use MUST be reported at its field.
-- **FR-018**: The terms MUST be readable before they are accepted, in both languages, and marked as a draft.
-- **FR-019**: A new profile MUST start with the audience "only me". The screen MUST say that the username cannot be changed later in this version.
+- **FR-012**: The app MUST show the new-profile screen only after the server has answered that the account has no profile (R6).
+- **FR-013**: A profile MUST have a unique username, a display name, a confirmation of adulthood and the accepted version of the terms.
+- **FR-014**: The app MUST refuse anyone younger than 18 on the phone's current date. The birth date MUST stay on the phone, MUST NOT be stored, and MUST NOT appear in a request or log.
+- **FR-015**: The server MUST refuse a profile without a confirmation of adulthood, or with a terms version other than the current one (R15).
+- **FR-016**: Repeating the same profile request MUST return the first result. A username in use MUST be reported at its field.
+- **FR-017**: The terms MUST be readable before they are accepted, in both languages, and marked as a draft.
+- **FR-018**: A new profile MUST start with the audience "only me". The screen MUST say that the username cannot be changed later in this version.
 
 **Records on the phone**
 
-- **FR-020**: Each account MUST have its own records, and only the signed-in account's records MUST be open.
-- **FR-021**: Records from before sign-in MUST move, complete and only once, to the first account that signs in.
-- **FR-022**: Android services MUST use the signed-in account's records without a window, and MUST find nothing when nobody is signed in.
+- **FR-019**: Each account MUST have its own records, and at most one account's records MUST be open.
+- **FR-020**: Records from before sign-in MUST move, complete and only once, to the first account that signs in. Stopping or repeating the move MUST be safe (R7).
+- **FR-021**: Android services MUST use the open account's records without a window, and MUST find nothing when no account is open.
 
 **Signing out**
 
-- **FR-023**: Signing out MUST delete session data, drafts, posts waiting to be sent, saved pictures and social copies from the phone, with or without a connection. Fitness records MUST stay.
-- **FR-024**: Signing out MUST end the session at the sign-in service when there is a connection.
-- **FR-025**: Signing out MUST be refused while a run is unfinished, with a message that names the reason.
-- **FR-026**: The app MUST ask for confirmation before signing out, and say what is deleted and what stays **(proposed, O7)**.
+- **FR-022**: Signing out MUST delete session data, drafts, posts waiting to be sent, saved pictures and social copies, forget the active account and cancel its alarms, with or without a connection. Fitness records MUST stay (R5).
+- **FR-023**: Signing out MUST end the session at the sign-in service when there is a connection.
+- **FR-024**: Signing out MUST be refused while a run is unfinished, with a message that names the reason (R5).
+- **FR-025**: The app MUST ask for confirmation before signing out, say what is deleted and what stays, and name the number of unsent posts (R5).
+- **FR-026**: After signing out, the next sign-in MUST show Google's account chooser again (R3).
 
 **Access**
 
-- **FR-027**: The server MUST accept a profile request only from the account it belongs to. A signed-out caller MUST be refused.
-- **FR-028**: The server MUST refuse an account that is being deleted.
+- **FR-027**: The server MUST take the account from the token and never from the request. A signed-out caller MUST be refused.
+- **FR-028**: The server MUST answer an account that is being deleted with that reason, and the app MUST then sign the person out with the text "This account is being deleted" (R8, R9).
 
 **All screens in this feature**
 
 - **FR-029**: Checks on input MUST run in the core even when the form has already run them. The interface MUST NOT hold its own copy of a rule.
 - **FR-030**: While a request runs, its button MUST show progress and MUST NOT start a second request.
-- **FR-031**: A failed request MUST keep the typed values, except that a password is cleared when its screen closes.
+- **FR-031**: A failed request MUST keep the typed values.
 - **FR-032**: Every error MUST be translated, and MUST be placed at its field when it belongs to one.
-- **FR-033**: Fields MUST allow pasting and password managers, and a password MUST be viewable on request.
 
 ### Non-Functional Requirements
 
-- **NFR-001**: Passwords, codes, tokens, email addresses and birth dates MUST NOT appear in logs, addresses, error text or test fixtures from real people.
-- **NFR-002**: The session MUST be stored encrypted with a key held by Android. The short-lived access token MUST exist only in memory and MUST NOT reach the interface.
+- **NFR-001**: Identity tokens, session tokens, nonces, email addresses, names and birth dates MUST NOT appear in logs, addresses or error text. Tests MUST use invented people on `example.test`.
+- **NFR-002**: The session MUST be stored encrypted with a key held by Android. The short-lived access token MUST exist only in memory. No token may reach the interface.
 - **NFR-003**: All text MUST exist in English and Vietnamese.
 - **NFR-004**: All screens MUST work at 320 dp width and 200% text size, by scrolling, without hidden or cut-off actions, also with the keyboard open.
-- **NFR-005**: With TalkBack, each field MUST have a name, focus MUST move to the first wrong field or to the new screen's heading, and progress and errors MUST be spoken. Meaning MUST NOT depend on colour alone.
+- **NFR-005**: With TalkBack, each field MUST have a name, focus MUST move to the first wrong field or to the new screen's heading, and progress and errors MUST be spoken. Meaning MUST NOT depend on color alone.
 - **NFR-006**: Touch targets MUST be at least 48 dp.
 - **NFR-007**: Connections MUST be encrypted. Only a debug build may use an unencrypted connection, and only to `localhost`.
+- **NFR-008**: The local stand-in for Google MUST exist only in debug builds. A release build MUST accept Google only.
 
 ### Key Entities
 
-- **Account**: an email address and password, held by the sign-in service. FitnessCircle does not store them.
+- **Account**: a Google account known to the sign-in service. FitnessCircle has no password and does not store the email address in its own database.
 - **Session**: proof on this phone that a person is signed in. It is renewed over time and ends at sign-out.
 - **Profile**: username, display name, confirmation of adulthood and accepted terms. One for each account.
 - **Account records**: the fitness data of one account on this phone.
@@ -241,19 +224,24 @@ A person who forgot their password requests a code, then enters it with a new pa
 - **SC-003**: 20 requests that start together with an expired session cause exactly one renewal, and none fails.
 - **SC-004**: In 100 repeated moves of records from before sign-in, stopped at different points, no record is lost or repeated.
 - **SC-005**: After sign-out, a search of the app's private folder finds no token, waiting post, draft, saved picture or social copy, both online and offline.
-- **SC-006**: A search of phone and server logs from the whole test run finds no password, code, token, email address or birth date.
-- **SC-007**: Ten quick taps on any button in this feature send one request.
-- **SC-008**: A person using only TalkBack can complete sign-up, profile, sign-out and sign-in, in each language.
+- **SC-006**: A search of phone and server logs from the whole test run finds no token, nonce, email address, name or birth date.
+- **SC-007**: Ten quick taps on any button in this feature start one action.
+- **SC-008**: A person using only TalkBack can complete sign-in, profile, sign-out and a second sign-in, in each language.
 - **SC-009**: Every screen shows all its text and actions at 320 dp width with 200% text size, in each language.
+- **SC-010**: On a phone with Google Play services, a Google test account can sign in, sign out, and choose an account again.
 
 ## Assumptions
 
-- The sign-in service is Supabase Auth or a self-run copy of it. For development it runs from `services/dev/`.
-- Codes are checked, limited and expired by that service. Its settings decide how long a code lasts.
-- The owner still has to choose a hosted service and an email sender. Until then only the local services can be used.
+- The sign-in service is a self-run copy of Supabase Auth. For development it runs from `services/dev/`, with a local stand-in for Google.
+- The owner provides the Google client ID. SC-010 cannot be checked without it, and is reported as not run until then.
 - The person types a true birth date. The app cannot prove age.
-- Language and theme follow the phone until changed in settings (F15).
+- Language and theme follow the phone until changed in settings (006).
 - The terms are a draft until a lawyer has reviewed them.
+
+## Known limits
+
+- A person who signs in and stops before finishing the profile, for example because they are too young, stays in the sign-in service unless they delete the account there (006).
+- A person without a Google account, or a phone without Google Play services, cannot use the social part of the app.
 
 ## Dependencies
 
@@ -262,29 +250,9 @@ A person who forgot their password requests a code, then enters it with a new pa
 
 ## Out of Scope
 
-- Signing in with Google, a phone number, a passkey or a second factor.
-- Links in email, and changing the email address.
-- Changing a password while signed in. The forgotten-password flow is used instead.
+- Signing in with an email address and password, a phone number or a passkey, and any email sent by FitnessCircle. The owner may add them later.
 - Changing the username.
 - Seeing or ending sessions on other phones.
 - Editing the profile, pictures, bio and searching for people (003-friend-system).
 - Settings, deleting content and deleting the account (006-privacy-settings).
 - Moving fitness records between phones, and supporting minors.
-
-## Open points
-
-The shared design does not settle these. This folder follows the recommendations, except O5 and O9, until the owner or the design says otherwise. O5 and O9 add work that the design does not contain, so they wait for a decision.
-
-| # | Open point | Recommendation |
-|---|---|---|
-| O1 | The design's route table answers `GET /me` with 404 when there is no profile. Its general rule answers 401 for the same case | `GET /me` and `POST /me` need only a valid token. No profile: 404. Account being deleted: 401 for both |
-| O2 | A profile exists, and `POST /me` arrives with different values | 409 without a field. The app then loads the existing profile |
-| O3 | A session is stored, but the phone cannot ask whether a profile exists. The design counts this as signed in | Show the new-profile screen only after a 404. Remember that answer on the phone, and ask again when there is a connection |
-| O4 | Resetting takes two calls. If the code is accepted and the new password is refused, the code is already used | Keep the recovery session in memory and repeat only the second call. If the app was killed, ask for a new code |
-| O5 | It is not stated whether a new password ends sessions on other phones | End them. Check whether the service does so by itself; if not, sign out the other sessions after the change |
-| O6 | A session ends by itself while a run is unfinished or posts are waiting | Keep the account's records open to the recording service, and keep waiting posts for the same account. Refuse another account until the run is finished, then clear the first account's social data before opening the second |
-| O7 | Sign-out deletes waiting posts, but no warning is described. `active-account` and planned reminders are not mentioned | Ask for confirmation. Delete `active-account` and cancel this account's reminders. Set them again at the next sign-in |
-| O8 | An address that already has a confirmed account probably receives no code after sign-up (to be checked with the local service), and the app must not say so | Show the same help text to everybody on the code screen |
-| O9 | Age is checked after the email address is given. A minor, or anyone who stops there, leaves an address at the sign-in service that no route can delete | Ask for the birth date before sign-up, keep it only in memory, and check it again with the profile. Add a job that removes sign-in accounts without a profile after 30 days |
-| O10 | P12 moves old records to "the first account that signs in". The phone-core section says "the first account that has no file yet" | Follow P12. Close the old database completely before renaming, so that its journal files are not left behind, and make the move repeatable |
-| O11 | The command that creates a profile has no name, and fields for missing terms and an unfinished run are not named | `profile_create`; `acceptsTerms`/`required`; `run`/`unfinished` with a 409 |

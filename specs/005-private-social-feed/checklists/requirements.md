@@ -22,7 +22,7 @@ A reviewer ticks an item only after confirming it. Building began under the owne
 
 ## Consistency
 
-- [ ] CHK009 Nothing contradicts decisions P1 to P15, the routes or the limits of the shared design
+- [ ] CHK009 Nothing contradicts decisions P1 to P15, rules R1 to R31, the routes or the limits of the shared design
 - [ ] CHK010 Text limits, reaction kinds and report reasons match `crates/contracts` and `crates/domain`
 - [ ] CHK011 The boundary with 002, 003, 004 and 006 leaves no action without an owner, including a person's own list of posts
 
@@ -49,5 +49,5 @@ A reviewer ticks an item only after confirming it. Building began under the owne
 
 ## Decisions for the owner
 
-- [ ] CHK024 Open points O1 to O8 have been read, and each has a decision or an accepted cautious choice
+- [ ] CHK024 The owner accepts what `remove` does to a person's profile, and that an author is not told about a removal
 - [ ] CHK025 Someone is responsible for running the report commands, and how often is agreed

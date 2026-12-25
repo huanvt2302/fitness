@@ -15,7 +15,7 @@ For a reviewer. Tick an item only after checking it. A tick means that the requi
 
 ## Completeness
 
-- [ ] CHK005 Does every open point (OP-1 to OP-11) have a recorded answer?
+- [ ] CHK005 Does the specification follow rules R17 to R21 of the shared design, with nothing left open?
 - [ ] CHK006 Does every functional requirement have an acceptance scenario, an edge case or a task that proves it?
 - [ ] CHK007 Can every success criterion be measured without knowing the code?
 - [ ] CHK008 Are all text lengths, counts and times given as numbers, here or in the design?
@@ -23,9 +23,9 @@ For a reviewer. Tick an item only after checking it. A tick means that the requi
 ## Privacy and safety
 
 - [ ] CHK009 Does "Who sees what" cover all nine viewer types in the [security model](../../../docs/SECURITY_MODEL.md#test-matrix)?
-- [ ] CHK010 Is every way for a sender to learn of a decline covered: status, lists, order, repeats and clearing after 30 days?
+- [ ] CHK010 Is every way for a sender to learn of a decline covered: status, lists, order, repeats, cancelling and clearing after 30 days?
 - [ ] CHK011 Is it clear that nobody learns about a close-friends list?
-- [ ] CHK012 Are the effects of a block defined in both directions, and after unblocking?
+- [ ] CHK012 Are the effects of a block defined in both directions, after unblocking, and when two people blocked each other?
 - [ ] CHK013 Do unusable codes and unavailable people always give one answer that does not reveal the reason?
 - [ ] CHK014 Is it stated who can see a profile picture, and when the person is told?
 

@@ -66,7 +66,7 @@ Counts, comments and reactions leave out people in a block with the viewer, peop
 
 **Rate limits** (429, `RATE_LIMITED`, with `Retry-After`), per person: search 30 a minute; friend requests 20 an hour; accepting invite codes 10 an hour; creating invites 20 a day; uploads 60 an hour; posts 30 an hour; comments 30 a minute; reports 20 a day; other writes 120 a minute; reads 600 a minute. Per address, for requests without a valid token: 60 a minute. The address comes from `CF-Connecting-IP` only when `TRUST_CF_CONNECTING_IP=true`.
 
-**Jobs**, every 30 seconds in the API process with `FOR UPDATE SKIP LOCKED`, exponential delay, kept after 10 failures: delete stored files; remove unattached media older than 24 hours; erase deleted posts and removed files; clear declined requests after 30 days and expired invites; erase accounts (files first, then the sign-in user, then the profile). Account erasure calls `DELETE {AUTH_ADMIN_URL}/admin/users/{id}` with `AUTH_ADMIN_TOKEN`; 404 counts as done. Without these settings the job waits and logs one warning. Without storage, file jobs wait.
+**Jobs**, every 30 seconds in the API process with `FOR UPDATE SKIP LOCKED`, exponential delay: delete stored files; remove unattached media older than 24 hours; erase deleted posts and removed files; clear declined requests after 30 days and expired invites; erase accounts (files first, then the sign-in user, then the profile). Account erasure calls `DELETE {AUTH_ADMIN_URL}/admin/users/{id}` with `AUTH_ADMIN_TOKEN`; 404 counts as done. Without these settings the job waits and logs one warning. Without storage, file jobs wait.
 
 ## Sign-in protocol (checked against the real service, v2.189.0)
 
@@ -90,7 +90,7 @@ Production allows Google only: email sign-up is off and no other issuer is accep
 - `accounts.rs`: at most one open account (`Storage`, `RunService`). The file `active-account` in the app folder holds its ID, so Android services find it without a window. Phase 0 data (`account-0000….db`) is renamed for the first account that has no file yet.
 - `session.rs`: refresh token through a `SecretVault` trait (Android Keystore), access token only in memory, one refresh at a time, refreshed 60 seconds early and once after a 401. Offline with a stored session counts as signed in.
 - Sign-out: refused with 409 while a run is unfinished. Revokes the session if there is a connection, and always deletes tokens, pending posts, drafts, cached pictures and social cache. Fitness data stays.
-- `api.rs`: the only HTTP client for the API. `reqwest` with `rustls-no-provider`, the `ring` provider and bundled roots through `tls_certs_only`, because the default verifier needs Android setup. No redirects. 10 s to connect, 30 s in all. Never logs addresses with queries, bodies or tokens. Addresses must be HTTPS except `localhost` in debug builds.
+- `api.rs`: the only HTTP client for the API. `reqwest` with `rustls-no-provider`, the `aws-lc-rs` provider and bundled roots through `tls_certs_only`, because the default verifier needs Android setup. No redirects. 10 s to connect, 30 s in all. Never logs addresses with queries, bodies or tokens. Addresses must be HTTPS except `localhost` in debug builds.
 - `social.rs`: people, posts, comments, reports. `uploads.rs`: pending posts. `pictures.rs`: saved copies (100 MB limit, oldest removed first). `settings.rs`: language and theme in a file, available before sign-in.
 - Offline: the first feed page and own profile come from `social_cache`, marked with their time.
 - Build settings: `FITNESS_API_URL`, `FITNESS_AUTH_URL`, `FITNESS_GOOGLE_CLIENT_ID` (the web client ID, which is public). Without them sign-in answers `CAPABILITY_UNAVAILABLE`.
@@ -115,6 +115,17 @@ Privacy settings state plainly that removing access cannot recall screenshots, s
 | Android and commands | `plugins/android-platform/**`, `apps/mobile/src-tauri/**` |
 | Interface | `apps/mobile/src/**`, `apps/mobile/public/**` |
 | Fixed before work starts | `crates/contracts/**`, `crates/domain/**`, migrations, `services/api/src/{lib,error,shared}.rs`, `services/api/tests/common/` |
+
+## Changes made while building
+
+- C1. `DELETE /posts/{id}/hidden` on one's own post gives 409, like `PUT`.
+- C2. TLS uses the `aws-lc-rs` provider, because `ring` is deprecated in the pinned rustls.
+- C3. The channel `app_watch` sends `AppEvent` to the interface. `DELETION_REFUSED` explains a deletion that was refused after a restart (R12).
+- C4. The sign-in user is erased one hour after an accepted account deletion, not at once, so that a phone that missed the answer still learns that the account is being deleted (`GET /me`: 409). Content disappears for others at once, as before.
+- C5. The API talks to storage through `S3_ENDPOINT` and signs links for the phone with `S3_PUBLIC_ENDPOINT` when it is set.
+- C6. At most three pictures are processed at the same time. Processing holds no database connection while it downloads or decodes.
+- C7. A post ID that belongs to another person gives 409, whether or not that post still exists.
+- C8. All jobs retry without end (R13 covers every kind).
 
 ## Rules settled by the specification review
 

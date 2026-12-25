@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-friends-cancel"
+description = "Enables the friends_cancel command without any pre-configured scope."
+commands.allow = ["friends_cancel"]
+
+[[permission]]
+identifier = "deny-friends-cancel"
+description = "Denies the friends_cancel command without any pre-configured scope."
+commands.deny = ["friends_cancel"]

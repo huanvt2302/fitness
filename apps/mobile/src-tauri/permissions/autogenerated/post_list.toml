@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-post-list"
+description = "Enables the post_list command without any pre-configured scope."
+commands.allow = ["post_list"]
+
+[[permission]]
+identifier = "deny-post-list"
+description = "Denies the post_list command without any pre-configured scope."
+commands.deny = ["post_list"]

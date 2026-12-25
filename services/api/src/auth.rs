@@ -2,7 +2,7 @@
 
 use std::{
     sync::{PoisonError, RwLock},
-    time::{Duration, Instant},
+    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
 use axum::{
@@ -13,11 +13,14 @@ use jsonwebtoken::{Algorithm, DecodingKey, Validation, decode, decode_header, jw
 use serde::Deserialize;
 use uuid::Uuid;
 
-use crate::{App, error::ApiError};
+use crate::{App, config::AuthAdminConfig, error::ApiError};
 
 const AUDIENCE: &str = "authenticated";
 /// Unknown key IDs cannot make the API call the sign-in service more often than this.
 const REFRESH_INTERVAL: Duration = Duration::from_secs(60);
+/// How old the Google sign-in may be for a deletion, and how far the clocks may differ.
+const RECENT_SECONDS: i64 = 5 * 60;
+const CLOCK_SKEW_SECONDS: i64 = 30;
 
 pub struct Verifier {
     issuer: String,
@@ -29,6 +32,20 @@ pub struct Verifier {
 #[derive(Deserialize)]
 struct Claims {
     sub: Uuid,
+    /// Read loosely: an unknown form must not end a session, it only never counts as recent.
+    #[serde(default)]
+    amr: serde_json::Value,
+}
+
+impl Claims {
+    /// `iat` would not do, because a refresh renews it. A refresh keeps the times in `amr`.
+    fn signed_in_at(&self) -> Option<i64> {
+        let entries = self.amr.as_array()?.iter();
+        entries
+            .filter(|entry| entry["method"] == "oauth")
+            .filter_map(|entry| entry["timestamp"].as_i64())
+            .max()
+    }
 }
 
 impl Verifier {
@@ -60,7 +77,7 @@ impl Verifier {
         })
     }
 
-    pub async fn verify(&self, token: &str) -> Result<Uuid, ApiError> {
+    pub async fn verify(&self, token: &str) -> Result<SignIn, ApiError> {
         let refused = |_| ApiError::Unauthenticated;
         let kid = decode_header(token).map_err(refused)?.kid.ok_or(ApiError::Unauthenticated)?;
         let key = match self.key(&kid) {
@@ -76,7 +93,8 @@ impl Verifier {
         rules.set_issuer(&[&self.issuer]);
         rules.set_required_spec_claims(&["exp", "aud", "iss", "sub"]);
         rules.leeway = 30;
-        Ok(decode::<Claims>(token, &key, &rules).map_err(refused)?.claims.sub)
+        let claims = decode::<Claims>(token, &key, &rules).map_err(refused)?.claims;
+        Ok(SignIn { person: claims.sub, signed_in_at: claims.signed_in_at() })
     }
 
     fn key(&self, kid: &str) -> Option<DecodingKey> {
@@ -104,6 +122,45 @@ async fn fetch(http: &reqwest::Client, url: &str) -> Result<JwkSet, reqwest::Err
     http.get(url).send().await?.error_for_status()?.json().await
 }
 
+/// The signed-in person and the time of their Google sign-in.
+#[derive(Debug, Clone, Copy)]
+pub struct SignIn {
+    pub person: Uuid,
+    signed_in_at: Option<i64>,
+}
+
+impl SignIn {
+    /// Deletions need a sign-in from the last minutes, so that a found phone is not enough.
+    pub fn require_recent(&self) -> Result<(), ApiError> {
+        let now = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |age| age.as_secs());
+        let now = i64::try_from(now).unwrap_or(i64::MAX);
+        if self.is_recent(now) { Ok(()) } else { Err(ApiError::SignInAgain) }
+    }
+
+    fn is_recent(&self, now: i64) -> bool {
+        self.signed_in_at.is_some_and(|at| (-CLOCK_SKEW_SECONDS..=RECENT_SECONDS).contains(&(now - at)))
+    }
+}
+
+impl FromRequestParts<App> for SignIn {
+    type Rejection = ApiError;
+
+    async fn from_request_parts(parts: &mut Parts, app: &App) -> Result<Self, ApiError> {
+        let result = match bearer(parts) {
+            Some(token) => app.verifier.verify(token).await,
+            None => Err(ApiError::Unauthenticated),
+        };
+        if result.is_err() {
+            app.limits.check_anonymous(parts)?;
+        }
+        result
+    }
+}
+
+fn bearer(parts: &Parts) -> Option<&str> {
+    parts.headers.get(header::AUTHORIZATION)?.to_str().ok()?.strip_prefix("Bearer ")
+}
+
 /// The signed-in person. A handler with this argument cannot run without one.
 #[derive(Debug, Clone, Copy)]
 pub struct Viewer(pub Uuid);
@@ -112,12 +169,80 @@ impl FromRequestParts<App> for Viewer {
     type Rejection = ApiError;
 
     async fn from_request_parts(parts: &mut Parts, app: &App) -> Result<Self, ApiError> {
-        let token = parts
-            .headers
-            .get(header::AUTHORIZATION)
-            .and_then(|value| value.to_str().ok())
-            .and_then(|value| value.strip_prefix("Bearer "))
-            .ok_or(ApiError::Unauthenticated)?;
-        app.verifier.verify(token).await.map(Self)
+        SignIn::from_request_parts(parts, app).await.map(|sign_in| Self(sign_in.person))
+    }
+}
+
+/// Removes sign-in users. Has no `Debug`, so that the token cannot be printed by accident.
+#[derive(Clone)]
+pub struct AuthAdmin {
+    config: AuthAdminConfig,
+    http: reqwest::Client,
+}
+
+impl AuthAdmin {
+    pub fn new(config: &AuthAdminConfig) -> Result<Self, reqwest::Error> {
+        let http = reqwest::Client::builder()
+            .timeout(Duration::from_secs(15))
+            // The token must not follow a redirect to another place.
+            .redirect(reqwest::redirect::Policy::none())
+            .build()?;
+        Ok(Self { config: config.clone(), http })
+    }
+
+    /// Succeeds also when the user is gone already. The error is a text without address or token.
+    pub async fn delete_user(&self, person: Uuid) -> Result<(), String> {
+        let url = format!("{}/admin/users/{person}", self.config.url.trim_end_matches('/'));
+        let request =
+            self.http.delete(url).header("apikey", &self.config.token).bearer_auth(&self.config.token);
+        let response = request.send().await.map_err(|error| error.without_url().to_string())?;
+        let status = response.status();
+        if status.is_success() || (status == reqwest::StatusCode::NOT_FOUND && names_user(response).await) {
+            return Ok(());
+        }
+        Err(format!("the sign-in service answered {}", status.as_u16()))
+    }
+}
+
+/// A 404 for a wrong address, such as a missing path prefix, must not count as an erased user.
+async fn names_user(response: reqwest::Response) -> bool {
+    let body: serde_json::Value = response.json().await.unwrap_or_default();
+    body["error_code"] == "user_not_found"
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+
+    fn at(amr: serde_json::Value) -> SignIn {
+        let claims = Claims { sub: Uuid::nil(), amr };
+        SignIn { person: claims.sub, signed_in_at: claims.signed_in_at() }
+    }
+
+    #[test]
+    fn a_recent_sign_in_has_limits_on_both_sides() {
+        for (age, recent) in [(0, true), (300, true), (301, false), (-30, true), (-31, false)] {
+            let sign_in = at(json!([{ "method": "oauth", "timestamp": 1000 - age }]));
+            assert_eq!(sign_in.is_recent(1000), recent, "{age}");
+        }
+    }
+
+    #[test]
+    fn other_forms_of_amr_are_never_recent() {
+        for amr in [
+            json!(null),
+            json!([]),
+            json!(["oauth"]),
+            json!("oauth"),
+            json!([{ "method": "password", "timestamp": 1000 }]),
+            json!([{ "method": "oauth" }]),
+            json!([{ "method": "oauth", "timestamp": "1000" }]),
+        ] {
+            assert!(!at(amr.clone()).is_recent(1000), "{amr}");
+        }
+        let both = json!([{ "method": "oauth", "timestamp": 1 }, { "method": "oauth", "timestamp": 999 }]);
+        assert!(at(both).is_recent(1000));
     }
 }

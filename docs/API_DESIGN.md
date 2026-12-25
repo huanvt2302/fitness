@@ -1,60 +1,113 @@
 # API Design
 
-Status: proposed strategy. Each feature specification adds its full request and response schemas under `specs/<feature>/contracts/`. OpenAPI is generated from the Rust types.
+Status: the routes for Phase 1 follow the [shared design](../specs/phase-1-design.md), which takes precedence. Its rules R1 to R31 are named here where they matter. Request and response types are in `crates/contracts/src/{social,rest}.rs`. Routes for later phases are proposals. OpenAPI is not generated yet.
 
 ## Conventions
 
-- Base path `/api/v1`, JSON, HTTPS. Every endpoint except `GET /health` needs a bearer token.
-- Errors follow RFC 9457 problem details, with the same codes as [IPC_CONTRACTS.md](IPC_CONTRACTS.md#error-codes).
-- Creating requests carry an `Idempotency-Key`. A repeated key returns the first result; the same key with a different body gives 409. Media uploads use the media ID chosen by the phone for this purpose instead.
-- Pages use an opaque cursor, 20 items by default and 50 at most.
-- 400 invalid, 401 not signed in, 404 missing or not permitted, 409 conflict, 413 too large, 422 rule broken, 429 too many requests. 403 is used only when the person already knows the resource exists.
+- Base path `/api/v1`, JSON, HTTPS. Every route needs a bearer token from the sign-in service. Only `GET /health`, outside the base path, does not.
+- Every route also needs a profile that is not being deleted, otherwise 401. The exceptions are `GET /me`, `POST /me` and `POST /me/deletion` (R9).
+- Errors are `application/problem+json` (RFC 9457) with `title`, `status`, `code` and `fields`. The codes are those in [IPC_CONTRACTS.md](IPC_CONTRACTS.md#error-codes).
+- The phone chooses the IDs of posts, comments and media. Repeating a request returns the first result. An ID that belongs to someone else gives 409 without fields, after all other checks (R30).
+- Unknown fields in a request are refused. Success without a body is 204. `POST /posts`, `POST /posts/{id}/comments` and `POST /media/uploads` answer 201, also when repeated.
+- Lists are `{ items, nextCursor }` with an opaque cursor, 20 items by default and 50 at most with `limit`.
 
-## Endpoints
+| Status | Meaning |
+|---|---|
+| 400 | Malformed request or cursor |
+| 401 | No valid token, no profile, or being deleted |
+| 403 | The person may see it but not change it (code `NOT_FOUND`), or must sign in again first (code `UNAUTHENTICATED`) |
+| 404 | Missing, or not permitted. Both look the same |
+| 409 | Conflict. A field says which one, for example `username`/`taken` or `account`/`deleting` |
+| 413, 422 | Too large; a rule is broken, with field and reason |
+| 429 | Too many requests, with `Retry-After` |
+| 503 | A needed service, such as photo storage, is not configured (code `CAPABILITY_UNAVAILABLE`) |
+
+502, 503 and 504 without problem details come from the proxy, and the phone treats them as offline (R29).
+
+## Endpoints of Phase 1
+
+"Visible person" means: the profile exists, is not being deleted, and neither person has blocked the other. Everyone else is 404. The feature that owns each route is given at the end of its group.
+
+| Endpoint | Request to response | Authorization and rule |
+|---|---|---|
+| **Profile (002, 003)** | | |
+| `POST /me` | `CreateProfileBody` to `MyProfile` | Self. 409 `username`/`taken`, 409 `account`/`deleting`, 422 `termsVersion`/`unknown` |
+| `GET /me` | `MyProfile` | Self. 404 without a profile, 409 `account`/`deleting` |
+| `PATCH /me` | `UpdateProfileRequest` to `MyProfile` | Self |
+| `PUT`, `DELETE /me/avatar` | `MediaIdBody` to `MyProfile` | Self. Own, ready, unattached media |
+| `GET /users?query=` | `Person` list, 20 at most | Beginning of a username. Leaves out oneself, people who are not visible and people who turned off search |
+| `GET /users/{id}` | `UserProfile` | Visible person. Bio and activities only for friends and oneself |
+| `GET /users/{id}/avatar` | `MediaLink` | Visible person |
+| **Friends (003)** | | |
+| `GET /people?filter=&cursor=` | `Page<Person>` | One's own friends, close friends, requests and blocked people |
+| `POST`, `DELETE /friend-requests/{userId}` | `Relationship` | Visible person; the sender takes a request back |
+| `POST /friend-requests/{userId}/accept`, `/decline` | `Relationship` | Recipient (R19) |
+| `DELETE /friends/{userId}` | `Relationship` | Either friend |
+| `PUT`, `DELETE /close-friends/{userId}` | `Relationship` | Current friend |
+| `PUT`, `DELETE /blocks/{userId}` | `Relationship` | The person who blocks. `DELETE` always answers `NONE` (R18) |
+| `POST /invites` | `Invite` | 409 `code`/`limit` with 10 open codes |
+| `DELETE /invites` | 204 | Cancels all of one's open codes (R20) |
+| `POST /invites/accept` | `InviteCodeRequest` to `UserProfile` | Every unusable code gives 404 |
+| **Media (004)** | | |
+| `POST /media/uploads` | `CreateUploadRequest` to `UploadLink` | Self. An upload link for one object, valid for 5 minutes |
+| `POST /media/{id}/complete` | `MediaInfo` | Owner. The server checks and encodes the picture again |
+| `DELETE /media/{id}` | 204 | Owner, while unattached |
+| `GET /posts/{id}/media/{mediaId}` | `MediaLink` | `can_view_post`. The link works for 60 seconds |
+| **Posts (004)** | | |
+| `POST /posts` | `CreatePostBody` to `Post` | One own, ready, unattached picture, otherwise 422 `mediaIds`/`notReady`. The ID of a deleted or removed post gives 404 (R22) |
+| `GET /posts/{id}` | `Post` | `can_view_post` |
+| `PATCH`, `DELETE /posts/{id}` | `UpdatePostBody` to `Post`; 204 | Author. 403 for others who may see it |
+| **Feed and responses (005)** | | |
+| `GET /feed?cursor=` | `Page<Post>` | `can_view_post`, hidden posts left out |
+| `GET /users/{id}/posts?cursor=` | `Page<Post>` | Visible person, then `can_view_post` for each. Hidden posts are included (R26) |
+| `PUT`, `DELETE /posts/{id}/hidden` | 204 | `can_view_post`. One's own post gives 409 |
+| `PUT`, `DELETE /posts/{id}/reaction` | `ReactionBody` to `Post` | `can_view_post`. One per person |
+| `GET`, `POST /posts/{id}/comments` | `Page<Comment>`; `CreateCommentBody` to `Comment` | `can_view_post`. Oldest first |
+| `DELETE /comments/{id}` | 204 | The writer always; the post's author on a post they can see; 403 for others who can see it (R24) |
+| `POST /reports` | `ReportRequest`, 204 | A person: always 204. A post or comment: visible. Oneself or one's own content: 409 (R25) |
+| **Account (006)** | | |
+| `DELETE /me/content` | 204 | Self, with a Google sign-in in the last 5 minutes |
+| `POST /me/deletion` | 204 | The same. Also without a profile. Someone already being deleted gets 204 (R9) |
+
+There is no endpoint for personal fitness records. An invite is a code to type, because links need a web domain.
+
+`visibility` in a `Post` is given only to its author. Leaving it out of `POST /posts` publishes to `ONLY_ME`.
+
+## Rate limits
+
+Held in memory, per person: search 30 a minute; friend requests 20 an hour; accepting codes 10 an hour; creating codes 20 a day; uploads 60 an hour; posts 30 an hour; comments 30 a minute; reports 20 a day; other writes 120 a minute; reads 600 a minute. Requests without a valid token: 60 a minute for each address.
+
+## Commands on the server
+
+| Command | Effect |
+|---|---|
+| `fitness-api migrate` | Changes the schema, with a separate role |
+| `fitness-api reports` | Lists open reports, without naming who reported |
+| `fitness-api reports <id> --link` | Prints a link to the reported picture that works for 60 seconds |
+| `fitness-api resolve <id> dismiss` or `remove` | Closes a report, or removes the content and closes all open reports about it |
+| `fitness-api reapply-deletions` | Applies the file named by `DELETION_LOG` after a backup is restored |
+
+## Endpoints of later phases
 
 | Area | Endpoint | Authorization |
 |---|---|---|
-| Profile | `GET`, `PATCH /me` | Self |
-| | `GET /users?query=` | Signed in; blocked and unsearchable people omitted |
-| | `GET /users/{id}` | Basic card; more detail for friends |
-| Friends | `POST /friend-requests` | Neither blocked, no existing relationship |
-| | `POST /friend-requests/{id}/accept` or `/decline` | Recipient |
-| | `DELETE /friend-requests/{id}` | Requester |
-| | `GET /friends`, `DELETE /friends/{userId}` | Self; either friend |
-| | `PUT`, `DELETE /close-friends/{userId}` | List owner, current friend |
-| | `GET /blocks`, `PUT`, `DELETE /blocks/{userId}` | Blocker |
-| | `POST /invites`, `POST /invites/{code}/accept` | Creator; any signed-in person not blocked |
-| Posts | `POST /posts` | Owner of the attached media |
-| | `GET /feed` | `can_view_post`, hidden posts omitted |
-| | `GET /posts/{id}` | `can_view_post` |
-| | `PATCH`, `DELETE /posts/{id}` | Author |
-| | `PUT`, `DELETE /posts/{id}/hidden` | Viewer |
-| Media | `POST /media/uploads` | Self; returns an upload link for one object |
-| | `POST /media/{id}/complete` | Owner; server checks and re-encodes |
-| | `GET /posts/{id}/media/{mediaId}` | `can_view_post`; returns a 60-second link |
-| | `DELETE /media/{id}` | Owner, while unattached |
-| Interactions | `PUT`, `DELETE /posts/{id}/reaction` | `can_view_post` |
-| | `GET`, `POST /posts/{id}/comments` | `can_view_post` |
-| | `DELETE /comments/{id}` | Comment author or post author |
-| | `POST /reports` | Signed in |
-| Notifications | `POST`, `DELETE /device-tokens` | Self |
+| Notifications (F07) | `POST`, `DELETE /device-tokens` | Self |
 | | `GET`, `PUT /notification-preferences` | Self |
 | | `GET /notifications` | Recipient |
-| Account | `GET /me/export` | Self |
-| | `POST /me/deletion` | Self, recently signed in |
-| | `DELETE /me/content` | Self |
+| Account (F15, Phase 5) | `GET /me/export` | Self |
+| Posts (from Phase 2) | An activity summary in `POST /posts` | Author, after a preview |
 
-There is no endpoint for personal fitness records. Invitation links need a web domain (D3); until then, an invite is a code to type. Their table is designed in the F03 specification.
+## Tests
+
+`services/api/tests/matrix.rs` lists every method and path once and fails when a route has no entry. Each entry has a result for the nine viewers in [SECURITY_MODEL.md](SECURITY_MODEL.md#test-matrix), for a person without a profile and for a person being deleted (R31).
 
 ## Example
 
 ```http
 POST /api/v1/posts
-Idempotency-Key: 7d1b2f0e-3c56-4f0a-9a57-0d6f7a5b1c11
+Authorization: Bearer <access token>
 
-{ "id": "0b9e...", "mediaIds": ["5f2c..."], "caption": "Morning session",
-  "visibility": "CLOSE_FRIENDS",
-  "activitySummary": { "activityType": "GYM", "activeSeconds": 3120 } }
+{ "id": "0b9e...", "mediaIds": ["5f2c..."], "caption": "Morning session", "visibility": "CLOSE_FRIENDS" }
 ```
 
-Omitting `visibility` publishes to ONLY_ME. Omitting `activitySummary` attaches nothing.
+Sending the same request again returns the same post.

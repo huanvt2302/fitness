@@ -1,10 +1,13 @@
-use fitness_contracts::{ErrorCode, IpcError};
+use std::time::Duration;
+
+use fitness_contracts::{ErrorCode, FieldError, IpcError};
 use fitness_domain::ValidationError;
 use fitness_domain::fitness::recorder::TransitionError;
 use thiserror::Error;
 
 use crate::health::HealthError;
 
+/// Its text goes to the log, so it never holds what a person typed, a token or an address.
 #[derive(Debug, Error)]
 pub enum CoreError {
     #[error(transparent)]
@@ -13,6 +16,8 @@ pub enum CoreError {
     NotFound,
     #[error("conflict: {0}")]
     Conflict(&'static str),
+    #[error("conflict in {0}: {1}")]
+    ConflictIn(&'static str, &'static str),
     #[error(transparent)]
     Transition(#[from] TransitionError),
     #[error(transparent)]
@@ -23,20 +28,81 @@ pub enum CoreError {
     Migration(#[from] sqlx::migrate::MigrateError),
     #[error("file: {0}")]
     File(#[from] std::io::Error),
+    #[error("secret storage failed")]
+    Vault,
     #[error("stored data is not valid: {0}")]
     Corrupt(&'static str),
+    #[error("not signed in")]
+    Unauthenticated,
+    /// Sign-in is not set up in this build, or not possible on this phone.
+    #[error("not available: {0} {1}")]
+    Unavailable(&'static str, &'static str),
+    /// `maybe_sent` is false only when the request certainly did not reach the server.
+    #[error("no connection")]
+    Offline { maybe_sent: bool },
+    #[error("too many requests")]
+    RateLimited { wait: Option<Duration> },
+    /// An answer in the API's own error format.
+    #[error("refused with status {status}")]
+    Refused { status: u16, code: ErrorCode, fields: Vec<FieldError> },
+    #[error("unexpected answer: {0}")]
+    Unexpected(&'static str),
+}
+
+impl CoreError {
+    #[must_use]
+    pub fn is_offline(&self) -> bool {
+        matches!(self, Self::Offline { .. })
+    }
+
+    pub(crate) fn status(&self) -> Option<u16> {
+        match self {
+            Self::Refused { status, .. } => Some(*status),
+            _ => None,
+        }
+    }
+
+    pub(crate) fn names(&self, field: &str, reason: &str) -> bool {
+        matches!(self, Self::Refused { fields, .. }
+            if fields.iter().any(|f| f.field == field && f.reason == reason))
+    }
+}
+
+fn with_field(code: ErrorCode, field: &str, reason: &str) -> IpcError {
+    IpcError {
+        fields: vec![FieldError { field: field.to_owned(), reason: reason.to_owned() }],
+        ..code.into()
+    }
+}
+
+impl From<&CoreError> for IpcError {
+    fn from(error: &CoreError) -> Self {
+        match error {
+            CoreError::Validation(e) => e.clone().into(),
+            CoreError::NotFound => ErrorCode::NotFound.into(),
+            CoreError::Conflict(_) | CoreError::Transition(_) => ErrorCode::Conflict.into(),
+            CoreError::ConflictIn(field, reason) => with_field(ErrorCode::Conflict, field, reason),
+            CoreError::Health(HealthError::PermissionDenied) => ErrorCode::PermissionDenied.into(),
+            CoreError::Health(HealthError::Unavailable) => ErrorCode::CapabilityUnavailable.into(),
+            CoreError::Unavailable(field, reason) => {
+                with_field(ErrorCode::CapabilityUnavailable, field, reason)
+            }
+            CoreError::Storage(_) | CoreError::Migration(_) | CoreError::File(_) | CoreError::Vault => {
+                ErrorCode::Storage.into()
+            }
+            CoreError::Unauthenticated => ErrorCode::Unauthenticated.into(),
+            CoreError::Offline { .. } => ErrorCode::Offline.into(),
+            CoreError::RateLimited { .. } => ErrorCode::RateLimited.into(),
+            CoreError::Refused { code, fields, .. } => Self { fields: fields.clone(), ..Self::from(*code) },
+            CoreError::Health(HealthError::Failed) | CoreError::Corrupt(_) | CoreError::Unexpected(_) => {
+                ErrorCode::Internal.into()
+            }
+        }
+    }
 }
 
 impl From<CoreError> for IpcError {
     fn from(error: CoreError) -> Self {
-        match error {
-            CoreError::Validation(e) => e.into(),
-            CoreError::NotFound => ErrorCode::NotFound.into(),
-            CoreError::Conflict(_) | CoreError::Transition(_) => ErrorCode::Conflict.into(),
-            CoreError::Health(HealthError::PermissionDenied) => ErrorCode::PermissionDenied.into(),
-            CoreError::Health(HealthError::Unavailable) => ErrorCode::CapabilityUnavailable.into(),
-            CoreError::Storage(_) | CoreError::Migration(_) | CoreError::File(_) => ErrorCode::Storage.into(),
-            CoreError::Health(HealthError::Failed) | CoreError::Corrupt(_) => ErrorCode::Internal.into(),
-        }
+        (&error).into()
     }
 }

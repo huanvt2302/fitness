@@ -1,15 +1,14 @@
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 use fitness_contracts::{
     ActiveRun, ErrorCode, RecoveryChoice, RunRecoverRequest, RunRequest, RunStartRequest,
 };
-use fitness_mobile_core::runs::RunCommand;
+use fitness_mobile_core::{Account, CoreError, MobileCore, runs::RunCommand};
 use tauri::{AppHandle, State, async_runtime::JoinHandle, ipc::Channel};
 use tauri_plugin_android_platform::{AndroidPlatformExt, PermissionResult};
 
 use crate::{
     commands::{Reply, failed},
-    core::Core,
     health_commands::platform_failed,
 };
 
@@ -18,63 +17,63 @@ use crate::{
 pub struct Watcher(Mutex<Option<JoinHandle<()>>>);
 
 #[tauri::command]
-pub async fn run_current(core: State<'_, &'static Core>) -> Reply<Option<ActiveRun>> {
-    Ok(core.runs.current().await)
+pub async fn run_current(core: State<'_, MobileCore>) -> Reply<Option<ActiveRun>> {
+    match core.account() {
+        Some(account) => Ok(account.runs.current().await),
+        None => Ok(None),
+    }
 }
 
 #[tauri::command]
 pub async fn run_start(
     app: AppHandle,
-    core: State<'_, &'static Core>,
+    core: State<'_, MobileCore>,
     request: RunStartRequest,
 ) -> Reply<ActiveRun> {
+    let account = core.signed_in().await.map_err(failed)?;
     ask_permissions(&app).await?;
-    let run = core.runs.start(request.utc_offset_minutes).await.map_err(failed)?;
+    let run = account.runs.start(request.utc_offset_minutes).await.map_err(failed)?;
     if let Err(error) = app.android_platform().recording_start(&run.session_id.to_string()).await {
         // Without the service nothing would be recorded, so no empty run is left behind.
-        core.runs.command(run.session_id, RunCommand::Discard).await.map_err(failed)?;
+        account.runs.command(run.session_id, RunCommand::Discard).await.map_err(failed)?;
         return Err(platform_failed(error));
     }
     Ok(run)
 }
 
 #[tauri::command]
-pub async fn run_pause(
-    app: AppHandle,
-    core: State<'_, &'static Core>,
-    request: RunRequest,
-) -> Reply<ActiveRun> {
-    change(&app, core.inner(), request, RunCommand::Pause).await
+pub async fn run_pause(app: AppHandle, core: State<'_, MobileCore>, request: RunRequest) -> Reply<ActiveRun> {
+    change(&app, &core, request, RunCommand::Pause).await
 }
 
 #[tauri::command]
 pub async fn run_resume(
     app: AppHandle,
-    core: State<'_, &'static Core>,
+    core: State<'_, MobileCore>,
     request: RunRequest,
 ) -> Reply<ActiveRun> {
-    change(&app, core.inner(), request, RunCommand::Resume).await
+    change(&app, &core, request, RunCommand::Resume).await
 }
 
 #[tauri::command]
 pub async fn run_finish(
     app: AppHandle,
-    core: State<'_, &'static Core>,
+    core: State<'_, MobileCore>,
     request: RunRequest,
 ) -> Reply<ActiveRun> {
-    change(&app, core.inner(), request, RunCommand::Finish).await
+    change(&app, &core, request, RunCommand::Finish).await
 }
 
 #[tauri::command]
 pub async fn run_recover(
     app: AppHandle,
-    core: State<'_, &'static Core>,
+    core: State<'_, MobileCore>,
     request: RunRecoverRequest,
 ) -> Reply<ActiveRun> {
     if request.choice == RecoveryChoice::Resume {
         ask_permissions(&app).await?;
     }
-    let run = core.runs.recover(request.session_id, request.choice).await.map_err(failed)?;
+    let run = open_account(&core)?.runs.recover(request.session_id, request.choice).await.map_err(failed)?;
     if request.choice == RecoveryChoice::Resume {
         app.android_platform().recording_start(&run.session_id.to_string()).await.map_err(platform_failed)?;
     }
@@ -84,12 +83,17 @@ pub async fn run_recover(
 /// Sends the current state, then each change, until the page is replaced.
 #[tauri::command]
 pub fn run_watch(
-    core: State<'_, &'static Core>,
+    core: State<'_, MobileCore>,
     watcher: State<'_, Watcher>,
     channel: Channel<Option<ActiveRun>>,
 ) {
-    let mut progress = core.runs.subscribe();
+    // Holds the account no longer than needed: it may be closed while the page still watches.
+    let progress = core.account().map(|account| account.runs.subscribe());
     let task = tauri::async_runtime::spawn(async move {
+        let Some(mut progress) = progress else {
+            let _ = channel.send(None);
+            return;
+        };
         loop {
             let run = progress.borrow_and_update().clone();
             if channel.send(run).is_err() || progress.changed().await.is_err() {
@@ -113,8 +117,18 @@ async fn ask_permissions(app: &AppHandle) -> Reply<()> {
     Ok(())
 }
 
-async fn change(app: &AppHandle, core: &Core, request: RunRequest, command: RunCommand) -> Reply<ActiveRun> {
-    let run = core.runs.command(request.session_id, command).await.map_err(failed)?;
+/// A run can still be open after the session of its owner ended.
+fn open_account(core: &MobileCore) -> Reply<Arc<Account>> {
+    core.account().ok_or_else(|| failed(CoreError::NotFound))
+}
+
+async fn change(
+    app: &AppHandle,
+    core: &MobileCore,
+    request: RunRequest,
+    command: RunCommand,
+) -> Reply<ActiveRun> {
+    let run = open_account(core)?.runs.command(request.session_id, command).await.map_err(failed)?;
     app.android_platform().recording_refresh().await.map_err(platform_failed)?;
     Ok(run)
 }

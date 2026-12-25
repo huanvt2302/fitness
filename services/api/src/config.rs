@@ -1,4 +1,4 @@
-use std::env;
+use std::{env, path::PathBuf};
 
 use thiserror::Error;
 
@@ -14,11 +14,23 @@ pub struct Config {
     pub auth: Option<AuthConfig>,
     /// Without it, photo requests answer 503.
     pub storage: Option<StorageConfig>,
+    /// Without it, erasing an account waits before the step that removes the sign-in user.
+    pub auth_admin: Option<AuthAdminConfig>,
+    /// Believe the visitor's address that Cloudflare adds. Only safe when nobody can reach the API directly.
+    pub trust_cf_connecting_ip: bool,
+    /// Accepted deletions are added here, to be repeated after a backup is restored.
+    pub deletion_log: Option<PathBuf>,
 }
 
 pub struct AuthConfig {
     pub issuer: String,
     pub jwks_url: String,
+}
+
+#[derive(Clone)]
+pub struct AuthAdminConfig {
+    pub url: String,
+    pub token: String,
 }
 
 #[derive(Clone)]
@@ -52,7 +64,28 @@ impl Config {
             } else {
                 None
             },
+            auth_admin: if any_set(&["AUTH_ADMIN_URL", "AUTH_ADMIN_TOKEN"]) {
+                Some(AuthAdminConfig {
+                    url: required("AUTH_ADMIN_URL")?,
+                    token: required("AUTH_ADMIN_TOKEN")?,
+                })
+            } else {
+                None
+            },
+            trust_cf_connecting_ip: flag("TRUST_CF_CONNECTING_IP")?,
+            deletion_log: any_set(&["DELETION_LOG"])
+                .then(|| required("DELETION_LOG").map(PathBuf::from))
+                .transpose()?,
         })
+    }
+}
+
+/// Unset means no. Anything other than `true` or `false` is a mistake and stops the start.
+fn flag(name: &'static str) -> Result<bool, ConfigError> {
+    match env::var(name).as_deref() {
+        Ok("true") => Ok(true),
+        Ok("false" | "") | Err(env::VarError::NotPresent) => Ok(false),
+        _ => Err(ConfigError(name)),
     }
 }
 

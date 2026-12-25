@@ -30,11 +30,11 @@ macro_rules! request {
     };
 }
 macro_rules! choice {
-    ($(#[$meta:meta])* $name:ident { $($variant:ident),+ $(,)? }) => {
+    ($(#[$meta:meta])* $name:ident { $($(#[$vmeta:meta])* $variant:ident),+ $(,)? }) => {
         $(#[$meta])*
         #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
         #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
-        pub enum $name { $($variant),+ }
+        pub enum $name { $($(#[$vmeta])* $variant),+ }
     };
 }
 
@@ -204,6 +204,21 @@ choice!(ReportTarget { User, Post, Comment });
 choice!(ReportReason { Harassment, Sexual, Violence, SelfHarm, Spam, Privacy, Other });
 request!(
     ReportRequest { target_kind: ReportTarget, target_id: Uuid, reason: ReportReason, details: Option<String> }
+);
+
+// Changes that the interface did not cause
+
+choice!(
+    /// Sent through the `app_watch` channel. Each is only a hint to ask for the current state again.
+    AppEvent {
+        SessionChanged,
+        /// The session ended by itself, for example because it was closed on another phone.
+        SessionEnded,
+        AccountDeleting,
+        /// The server refused to delete the account. Nothing was deleted.
+        DeletionRefused,
+        PostsChanged,
+    }
 );
 
 // Settings of this phone

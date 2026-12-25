@@ -1,5 +1,9 @@
 /* Shown only when the app does not start, for example because Android System WebView is too old.
    Uses only CSS that very old versions understand. */
+html {
+  background: #f4f7f6;
+}
+
 .startup-help {
   margin: 0;
   padding: 96px 24px 24px;
@@ -7,6 +11,16 @@
   color: #1a1a1a;
   opacity: 0;
   animation: startup-help 0s linear 5s forwards;
+}
+
+@media (prefers-color-scheme: dark) {
+  html {
+    background: #0e1413;
+  }
+
+  .startup-help {
+    color: #e6edeb;
+  }
 }
 
 @keyframes startup-help {

@@ -1,0 +1,50 @@
+<script lang="ts" module>
+  /** Line drawings on a 24 by 24 grid, made for this app. */
+  const shapes = {
+    feed: 'M5 4h14v11H5zM5 19h14M8 12l3-3 2 2 2-2 2 2',
+    friends:
+      'M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 19c0-3 2.5-5 6-5s6 2 6 5M16 5.5a3 3 0 0 1 0 5M18 14.5c2 .7 3 2.3 3 4.5',
+    activity: 'M3 12h4l3-7 4 14 3-7h4',
+    profile: 'M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4 3.5-6.5 8-6.5s8 2.5 8 6.5',
+    back: 'M15 5l-7 7 7 7',
+    next: 'M9 5l7 7-7 7',
+    more: 'M12 5.5v.01M12 12v.01M12 18.5v.01',
+    close: 'M6 6l12 12M18 6L6 18',
+    refresh: 'M20 12a8 8 0 1 1-2.5-5.8M20 3v5h-5',
+    lock: 'M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3',
+    star: 'M12 4l2.4 5 5.6.7-4.1 3.8 1.1 5.5-5-2.8L7 19l1.1-5.5L4 9.7 9.6 9z',
+    photo: 'M4 6h16v13H4zM4 16l5-5 4 4 2-2 5 4M15.5 10v.01',
+    camera: 'M4 8h4l1.5-2.5h5L16 8h4v11H4zM12 16.5a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
+    search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM16 16l5 5',
+    comment: 'M4 5h16v11h-9l-4 4v-4H4z',
+    settings: 'M4 7h9M17 7h3M15 9.5v-5M4 17h3M11 17h9M9 19.5v-5',
+    alert: 'M12 4L2.5 20h19zM12 10v4.5M12 17.3v.01',
+    done: 'M5 12.5l4.5 4.5L19 7.5',
+    wait: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3.5 2',
+    code: 'M4 7h16v10H4zM8 12h.01M12 12h.01M16 12h.01',
+    CHEER: 'M4 20l4.5-11 6.5 6.5zM14 4v2.5M20 10h-2.5M18.5 5.5l-2.5 2.5',
+    STRONG: 'M7 7v10M17 7v10M4 9.5v5M20 9.5v5M7 12h10',
+    FIRE: 'M12 3c.5 3.5 5.5 5.5 5.5 11a5.5 5.5 0 0 1-11 0c0-2.5 1.5-3.5 2-5.5 1 .5 1.8 1.5 2 2.5 1.5-2 2-5 1.5-8z',
+    HEART: 'M12 20s-7.5-4.7-7.5-10A4.3 4.3 0 0 1 12 7.5 4.3 4.3 0 0 1 19.5 10c0 5.3-7.5 10-7.5 10z',
+  };
+  export type IconName = keyof typeof shapes;
+</script>
+
+<script lang="ts">
+  let { name, size = 24, filled = false }: { name: IconName; size?: number; filled?: boolean } = $props();
+</script>
+
+<svg
+  class="shrink-0"
+  width={size}
+  height={size}
+  viewBox="0 0 24 24"
+  fill={filled ? 'currentColor' : 'none'}
+  stroke="currentColor"
+  stroke-width={name === 'more' ? 3 : 1.8}
+  stroke-linecap="round"
+  stroke-linejoin="round"
+  aria-hidden="true"
+>
+  <path d={shapes[name]} />
+</svg>

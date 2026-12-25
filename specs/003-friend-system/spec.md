@@ -1,6 +1,6 @@
 # Feature Specification: Profile and Friend System
 
-**Status**: approved for building by the owner's instruction of 2026-12-25 to implement Phase 1; not reviewed line by line.
+**Status**: approved for building by the owner's instruction of 2026-12-25, "implement phase 1"; not reviewed line by line.
 
 **Feature Branch**: `002-phase-1-private-social`, shared by all Phase 1 features
 
@@ -8,7 +8,7 @@
 
 **Feature ID**: F02 (User Profile) and F03 (Friend System)
 
-**Input**: "implement phase 1", and the [shared Phase 1 design](../phase-1-design.md). The design takes precedence over this file. Where it leaves a question open, see [Open points](#open-points).
+**Input**: "implement phase 1", and the [shared Phase 1 design](../phase-1-design.md). The design takes precedence over this file. R1 to R31 are its [settled rules](../phase-1-design.md#rules-settled-by-the-specification-review).
 
 ## Objective
 
@@ -51,10 +51,13 @@ Binh opens the Friends tab, accepts or declines each request, and sees the list 
 1. **Given** a request from An, **When** Binh accepts it, **Then** each appears in the other's friends list.
 2. **Given** a request from An, **When** Binh declines it, **Then** it leaves Binh's "Received" list, and An still sees "Request sent" everywhere.
 3. **Given** a declined request, **When** An sends it again, **Then** An sees "Request sent" and Binh receives nothing new.
-4. **Given** Binh declined An's request, **When** Binh later wants to be friends, **Then** Binh can send a request to An.
+4. **Given** Binh declined An's request, **When** Binh later sends a request to An, **Then** they are friends at once, because An still appears to be asking.
 5. **Given** An cancelled the request a moment ago, **When** Binh accepts it, **Then** no friendship is made, and the app says that the item is not available and refreshes the list.
 6. **Given** Chi is not the recipient, **When** Chi tries to accept or decline An's request to Binh, **Then** the answer is the same as for a request that does not exist.
 7. **Given** more than 20 friends, **When** An scrolls to the end of the list, **Then** the next page is added without missing or repeated people.
+8. **Given** a declined request, **When** An cancels it, **Then** An sees no relationship. **When** An sends it again, **Then** An sees "Request sent", and Binh still receives nothing.
+9. **Given** two requests sent at the same time, one pending and one declined, **When** 30 days pass, **Then** both disappear for An on the same day.
+10. **Given** Binh accepted a request and the answer was lost, **When** Binh accepts again, **Then** Binh sees that they are friends, without an error.
 
 ---
 
@@ -74,6 +77,7 @@ An ends a friendship, or blocks a person so that neither can reach the other.
 4. **Given** An has blocked Binh, **When** An opens "Blocked people", **Then** Binh is listed and can be unblocked. Binh's list does not mention An.
 5. **Given** An unblocks Binh, **When** either looks at the other, **Then** there is no relationship. The earlier friendship does not return.
 6. **Given** An removed Binh, **When** Binh next asks for An's profile, **Then** Binh sees only the basic details.
+7. **Given** An and Binh have blocked each other, **When** An unblocks Binh, **Then** the app shows no relationship, and nothing tells An that Binh's block remains.
 
 ---
 
@@ -160,10 +164,12 @@ An creates a code and gives it to Binh in person or in another app. Binh types i
 
 1. **Given** the Friends tab, **When** An creates a code, **Then** the app shows the code, when it expires, that it works once, and that whoever uses it becomes a friend at once.
 2. **Given** a valid code, **When** Binh types it in lower case or with spaces or dashes, **Then** An and Binh are friends and An's profile opens on Binh's phone.
-3. **Given** a code that is wrong, used, expired, An's own, or from a person in a block with the caller, **When** it is entered, **Then** the answer is the same in every case: the code cannot be used.
+3. **Given** a code that is wrong, used, expired, cancelled, the caller's own, from a person in a block with the caller, or from a person being deleted, **When** it is entered, **Then** the answer is the same in every case: the code cannot be used.
 4. **Given** a request between An and Binh, pending or declined, **When** one uses the other's code, **Then** they are friends and no request remains.
-5. **Given** 10 open codes, **When** An creates another, **Then** it is refused, and the app explains the limit and that codes last 7 days.
+5. **Given** 10 open codes, **When** An creates another, **Then** it is refused, and the app explains the limit, says that codes last 7 days and offers to cancel all open codes.
 6. **Given** two people enter the same code at the same moment, **When** both are processed, **Then** exactly one becomes a friend.
+7. **Given** a code sent to the wrong person, **When** An cancels all open codes and confirms, **Then** none of them works any more.
+8. **Given** An and Binh are friends, **When** Binh enters An's code, **Then** An's profile opens and the code can still be used by someone else.
 
 ### Who sees what
 
@@ -174,8 +180,9 @@ An creates a code and gives it to Binh in person or in another app. Binh types i
 | Request sent, received or declined | Yes | Yes | No |
 | Former friend, or unrelated | Yes | Yes | No |
 | Blocked by the person | No | Not found | Not found |
-| Has blocked the person | No | Only in their own blocked list; see OP-4 | No |
-| Signed out, or no profile | Refused | Refused | Refused |
+| Has blocked the person | No | Not found, except name and username in their own blocked list | Not found |
+| Anyone, while the person is being deleted | No | Not found | Not found |
+| Signed out, without a profile, or being deleted | Refused | Refused | Refused |
 
 "Yes" in search applies only while the person allows being found. Turning search off does not hide a profile from someone who already has a way to it, such as a list.
 
@@ -187,7 +194,7 @@ An creates a code and gives it to Binh in person or in another app. Binh types i
 - The connection drops after the server has acted but before the phone hears it. The app loads the real state instead of guessing. After an unclear code entry it loads the friends list.
 - The app is killed during an action. At the next start the screen shows the server's state: the action happened fully or not at all.
 - The app is killed while a profile is being edited. Unsaved text is lost; saved values are not.
-- The app is killed after a code is shown. The code cannot be shown again, because only its hash is kept. It still works and counts as open until it is used or expires.
+- The app is killed after a code is shown. The code cannot be shown again, because only its hash is kept. It still works and counts as open until it is used, cancelled or expires.
 - The session ends while a screen is open. The app asks An to sign in again.
 
 **Repeated and simultaneous actions**
@@ -196,6 +203,7 @@ An creates a code and gives it to Binh in person or in another app. Binh types i
 - Both people send a request at the same moment: they become friends, with one relationship.
 - One person blocks while the other accepts: the block wins, whatever the order.
 - Two phones are signed in to one account: the second shows the new state at its next refresh.
+- A request, block, close-friend mark or removal is aimed at oneself: the answer is "not available", and nothing changes.
 - A limit is reached: the app says to wait, and does not repeat the action by itself.
 
 **Text and languages**
@@ -239,10 +247,10 @@ An creates a code and gives it to Binh in person or in another app. Binh types i
 **Requests and friends**
 
 - **FR-011**: Each pair of people MUST have at most one relationship. Friendship MUST need the consent of both.
-- **FR-012**: People MUST be able to send and cancel their own requests. A request to someone who has already asked MUST make both friends.
-- **FR-013**: Only the recipient of a pending request MUST be able to accept or decline it.
-- **FR-014**: A declined request MUST look pending to its sender in every answer, list and order. The person who declined MUST be able to send their own request.
-- **FR-015**: People MUST be able to list their friends, close friends, received requests, sent requests and blocked people, in pages. Nobody MUST be able to list another person's.
+- **FR-012**: People MUST be able to send and cancel their own requests. A request to someone who has already asked MUST make both friends, also when that person's request was declined and still looks sent.
+- **FR-013**: Only the recipient of a pending request MUST be able to accept or decline it. Repeating an answer MUST give the recipient the current state. The sender MUST get "not found" while they are not friends (R19).
+- **FR-014**: A declined request MUST look pending to its sender in every answer, list and order, also after cancelling it and sending it again. The recipient MUST NOT see it again. Pending and declined requests MUST both be removed 30 days after they were sent (R17).
+- **FR-015**: People MUST be able to list their friends, close friends, received requests, sent requests and blocked people, in pages. Friends MUST be ordered by the time of friendship and requests by the time of sending, newest first (R19). Nobody MUST be able to list another person's.
 - **FR-016**: Either friend MUST be able to end the friendship. This MUST remove both close-friend marks in the same step.
 
 **Close friends**
@@ -253,11 +261,11 @@ An creates a code and gives it to Binh in person or in another app. Binh types i
 **Blocks**
 
 - **FR-019**: Blocking MUST remove the friendship, requests and close-friend marks in one step, and MUST prevent search, viewing, requests and codes in both directions.
-- **FR-020**: Only the person who blocked MUST be able to unblock. Unblocking MUST NOT restore anything.
+- **FR-020**: Only the person who blocked MUST be able to unblock. Unblocking MUST always succeed, MUST NOT restore anything, and MUST NOT reveal a block by the other person. Blocking someone again MUST be harmless (R18).
 
 **Codes**
 
-- **FR-021**: A code MUST work once, last 7 days and make both people friends at once. A person MUST have at most 10 open codes.
+- **FR-021**: A code MUST work once, last 7 days and make both people friends at once. A person MUST have at most 10 open codes and MUST be able to cancel all of them together. A code entered by a friend of its creator MUST stay unused (R20).
 - **FR-022**: The server MUST store only a hash of a code. The code MUST NOT appear in logs.
 - **FR-023**: Every code that cannot be used MUST give the same answer, whatever the reason.
 
@@ -289,10 +297,10 @@ An creates a code and gives it to Binh in person or in another app. Binh types i
 
 ## Success Criteria *(mandatory)*
 
-- **SC-001**: Every action and view in this feature is tested as each of the nine viewer types in the [security model](../../docs/SECURITY_MODEL.md#test-matrix), and no result differs from the expected one.
+- **SC-001**: Every action and view in this feature is tested as each of the nine viewer types in the [security model](../../docs/SECURITY_MODEL.md#test-matrix), as a person without a profile and as a person being deleted, and no result differs from the expected one.
 - **SC-002**: Two people can become friends through search and through a code on two phones or emulators, in both languages.
 - **SC-003**: The first request made after a removal or a block is refused, or limited to basic details, in every test.
-- **SC-004**: Every answer the sender can get is identical just before and just after their request is declined.
+- **SC-004**: Every answer the sender can get is identical for a pending and a declined request, from sending it until it is removed after 30 days.
 - **SC-005**: Ten quick taps on each action leave one relationship and show no error.
 - **SC-006**: Force-stopping the app during each action, 5 times each, never leaves a half-finished relationship.
 - **SC-007**: Every screen can be completed with TalkBack only, and at 320 dp with 200% text, in both languages, without cut-off text or an unreachable action.
@@ -304,27 +312,9 @@ An creates a code and gives it to Binh in person or in another app. Binh types i
 - Choosing, taking and uploading a photo use the parts built in 004-private-photo-sharing.
 - The "Blocked people" screen is built once, in 006-privacy-settings. Blocking, unblocking and the list behind the screen belong here.
 - A profile picture is not queued like a post. If saving fails, the person tries again.
-- The switch for being found in search, and the default audience, belong to 006-privacy-settings. This feature obeys the search setting.
+- The switches for being found in search and for the default audience are shown in 006-privacy-settings. This feature stores both on the server and obeys the search setting.
 - There are no notifications in Phase 1. A person sees new requests when they open or refresh the Friends tab.
 - 320 dp, 200% and 48 dp are this specification's own test values. The design does not set any.
-
-## Open points
-
-The design does not settle these. None is decided here. Task T001 records the answers. OP-9 is the same question as O7 in [006](../006-privacy-settings/spec.md), whose O5 also covers unblocking when two people have blocked each other.
-
-| # | Question | Recommendation |
-|---|---|---|
-| OP-1 | Declined requests are cleared after 30 days and pending ones are not. The sender then sees "Request sent" disappear, which reveals the decline | Clear both 30 days after the request was sent |
-| OP-2 | If the sender cancels a declined request, is the decline forgotten? If so, they can ask again at once | Accept this in Phase 1, since blocking stops it, and record it as a known limit |
-| OP-3 | When the person who declined later sends a request, is it a new request, or are both friends at once? A new request shows the first sender that theirs was declined | Make them friends at once, because the first sender still appears to be asking |
-| OP-4 | The design hides a profile from the blocked person only. The shared function `is_visible` hides it from the blocker too | Hide it from both. The blocker uses the blocked list to unblock, without a picture |
-| OP-5 | Repeating an accept, decline, cancel, removal or picture change after a lost answer can give 404 although it worked. The design says so for accept and decline, and is silent on the rest | Answer with the current relationship or profile when the wanted result already exists |
-| OP-6 | A code sent to the wrong person cannot be cancelled | Add `DELETE /invites`, which cancels all of one's open codes |
-| OP-7 | What happens when a friend enters a friend's code? | Open the profile and leave the code unused |
-| OP-8 | The answer for "10 open codes" has no field, so the app would show "This changed in the meantime" | Add the field `code` with the reason `limit` |
-| OP-9 | The saved copy of one's own profile must show its time, but `MyProfile` has no time | Let `profile_me` return the profile together with an optional saved time |
-| OP-10 | The order of lists is not stated | Newest first, using the time of friendship for friends, and the time of sending for requests |
-| OP-11 | The answer for a request, block or close-friend mark aimed at oneself is not stated | 404, as for one's own code |
 
 ## Out of Scope
 
@@ -332,4 +322,4 @@ The design does not settle these. None is decided here. Task T001 records the an
 - Reading the phone's contacts, friend suggestions, mutual friends, and showing one person's friends to another.
 - Links, QR codes, the Android share sheet, and a list of open codes.
 - Notifications about requests (F07) and groups (F18).
-- Posts on a person's profile (005) and reporting a person (005 and 006).
+- Posts on a person's profile and reporting a person (005).

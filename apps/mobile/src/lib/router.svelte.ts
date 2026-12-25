@@ -1,0 +1,135 @@
+import { tick } from 'svelte';
+
+import type { PeopleFilter, ReportTarget } from './ipc';
+
+export type TabName = 'feed' | 'friends' | 'activity' | 'profile';
+export type Route =
+  | { name: TabName }
+  | { name: 'compose' | 'search' | 'invite' | 'edit-profile' | 'settings' | 'appearance' | 'terms' }
+  | { name: 'post' | 'edit-post' | 'person'; id: string }
+  | { name: 'people'; filter: Exclude<PeopleFilter, 'FRIENDS' | 'RECEIVED'> }
+  | { name: 'report'; kind: ReportTarget; id: string }
+  | { name: 'delete'; what: 'content' | 'account' };
+
+export type Choice = { value: string; label: string; danger?: boolean };
+export type Question = { title: string; text: string[]; choices: Choice[] };
+
+class Dialog {
+  answer: string | undefined;
+  constructor(
+    readonly question: Question,
+    readonly close: (answer: string | undefined) => void,
+  ) {}
+}
+
+type Entry = { id: number; route: Route; dialog?: Dialog; scroll: number; focus: Element | null };
+
+let lastId = 0;
+const entry = (route: Route, dialog?: Dialog): Entry => ({
+  id: ++lastId,
+  route,
+  scroll: 0,
+  focus: null,
+  ...(dialog ? { dialog } : {}),
+});
+
+/** The browser history holds one step for each open screen or dialog, so Android's back gesture closes the last one. */
+class Router {
+  stack = $state.raw<Entry[]>([entry({ name: 'feed' })]);
+  #going: { done: Promise<void>; finish: () => void } | undefined;
+
+  current = $derived(this.stack.at(-1) as Entry);
+  /** The screen under any dialog. */
+  screen = $derived(this.stack.filter((item) => !item.dialog).at(-1) as Entry);
+
+  start() {
+    history.replaceState({ depth: 0 }, '');
+    addEventListener('popstate', this.#popped);
+  }
+
+  stop() {
+    removeEventListener('popstate', this.#popped);
+    this.stack = [entry({ name: 'feed' })];
+    this.#going = undefined;
+  }
+
+  async push(route: Route) {
+    await this.#open(entry(route));
+  }
+
+  async replace(route: Route) {
+    await this.#going?.done;
+    this.stack = [...this.stack.slice(0, -1), entry(route)];
+  }
+
+  back = (steps = 1): Promise<void> => {
+    if (this.#going) return this.#going.done;
+    const count = Math.min(steps, this.stack.length - 1);
+    if (count < 1) return Promise.resolve();
+    let finish = () => {};
+    const done = new Promise<void>((resolve) => (finish = resolve));
+    this.#going = { done, finish };
+    history.go(-count);
+    return done;
+  };
+
+  home = () => this.back(this.stack.length - 1);
+
+  /** The feed is always the first step, so back leads there from every other tab. */
+  async tab(name: TabName) {
+    if (name === 'feed') await this.home();
+    else if (this.stack.length === 1) await this.push({ name });
+    else await this.replace({ name });
+  }
+
+  /** Answers with the chosen value, or nothing when the dialog was closed. */
+  ask(question: Question): Promise<string | undefined> {
+    return new Promise((close) => {
+      void this.#open(entry(this.current.route, new Dialog(question, close)));
+    });
+  }
+
+  async confirm(title: string, text: string[], label: string): Promise<boolean> {
+    const choices = [{ value: 'yes', label, danger: true }];
+    return (await this.ask({ title, text, choices })) === 'yes';
+  }
+
+  answer(value?: string) {
+    if (this.current.dialog) this.current.dialog.answer = value;
+    void this.back();
+  }
+
+  /** Moves the focus to the screen's heading when the focused element has gone. */
+  async refocus() {
+    await tick();
+    if (document.activeElement && document.activeElement !== document.body) return;
+    document.querySelector<HTMLElement>('[data-current] h1')?.focus({ preventScroll: true });
+  }
+
+  async #open(next: Entry) {
+    await this.#going?.done;
+    this.current.scroll = window.scrollY;
+    this.current.focus = document.activeElement;
+    history.pushState({ depth: this.stack.length }, '', `#/${this.stack.length}`);
+    this.stack = [...this.stack, next];
+  }
+
+  #popped = (event: PopStateEvent) => {
+    const depth = (event.state as { depth?: number } | null)?.depth ?? 0;
+    const closed = this.stack.slice(depth + 1);
+    if (closed.length) this.stack = this.stack.slice(0, depth + 1);
+    this.#going?.finish();
+    this.#going = undefined;
+    for (const { dialog } of closed) dialog?.close(dialog.answer);
+    if (closed.length) void this.#restore(this.current);
+  };
+
+  async #restore({ focus, scroll }: Entry) {
+    await tick();
+    if (focus instanceof HTMLElement && focus.isConnected) focus.focus({ preventScroll: true });
+    await this.refocus();
+    window.scrollTo(0, scroll);
+  }
+}
+
+export const router = new Router();

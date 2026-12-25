@@ -177,6 +177,18 @@
       "description": "Permission identifier",
       "oneOf": [
         {
+          "description": "Enables the account_delete command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-account-delete",
+          "markdownDescription": "Enables the account_delete command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the account_delete_content command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-account-delete-content",
+          "markdownDescription": "Enables the account_delete_content command without any pre-configured scope."
+        },
+        {
           "description": "Enables the activity_create command without any pre-configured scope.",
           "type": "string",
           "const": "allow-activity-create",
@@ -195,6 +207,90 @@
           "markdownDescription": "Enables the app_status command without any pre-configured scope."
         },
         {
+          "description": "Enables the auth_sign_in_google command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-auth-sign-in-google",
+          "markdownDescription": "Enables the auth_sign_in_google command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the auth_sign_out command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-auth-sign-out",
+          "markdownDescription": "Enables the auth_sign_out command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the comment_create command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-comment-create",
+          "markdownDescription": "Enables the comment_create command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the comment_delete command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-comment-delete",
+          "markdownDescription": "Enables the comment_delete command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the comment_list command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-comment-list",
+          "markdownDescription": "Enables the comment_list command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the feed_list command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-feed-list",
+          "markdownDescription": "Enables the feed_list command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the friends_cancel command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-friends-cancel",
+          "markdownDescription": "Enables the friends_cancel command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the friends_list command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-friends-list",
+          "markdownDescription": "Enables the friends_list command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the friends_remove command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-friends-remove",
+          "markdownDescription": "Enables the friends_remove command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the friends_request command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-friends-request",
+          "markdownDescription": "Enables the friends_request command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the friends_respond command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-friends-respond",
+          "markdownDescription": "Enables the friends_respond command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the friends_search command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-friends-search",
+          "markdownDescription": "Enables the friends_search command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the friends_set_blocked command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-friends-set-blocked",
+          "markdownDescription": "Enables the friends_set_blocked command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the friends_set_close command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-friends-set-close",
+          "markdownDescription": "Enables the friends_set_close command without any pre-configured scope."
+        },
+        {
           "description": "Enables the health_request_permissions command without any pre-configured scope.",
           "type": "string",
           "const": "allow-health-request-permissions",
@@ -211,6 +307,138 @@
           "type": "string",
           "const": "allow-health-sync",
           "markdownDescription": "Enables the health_sync command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the invite_accept command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-invite-accept",
+          "markdownDescription": "Enables the invite_accept command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the invite_cancel_all command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-invite-cancel-all",
+          "markdownDescription": "Enables the invite_cancel_all command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the invite_create command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-invite-create",
+          "markdownDescription": "Enables the invite_create command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the media_capture command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-media-capture",
+          "markdownDescription": "Enables the media_capture command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the media_discard command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-media-discard",
+          "markdownDescription": "Enables the media_discard command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the media_pick command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-media-pick",
+          "markdownDescription": "Enables the media_pick command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the post_cancel command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-post-cancel",
+          "markdownDescription": "Enables the post_cancel command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the post_delete command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-post-delete",
+          "markdownDescription": "Enables the post_delete command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the post_get command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-post-get",
+          "markdownDescription": "Enables the post_get command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the post_list command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-post-list",
+          "markdownDescription": "Enables the post_list command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the post_pending command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-post-pending",
+          "markdownDescription": "Enables the post_pending command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the post_publish command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-post-publish",
+          "markdownDescription": "Enables the post_publish command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the post_retry command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-post-retry",
+          "markdownDescription": "Enables the post_retry command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the post_set_hidden command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-post-set-hidden",
+          "markdownDescription": "Enables the post_set_hidden command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the post_update command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-post-update",
+          "markdownDescription": "Enables the post_update command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the profile_create command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-profile-create",
+          "markdownDescription": "Enables the profile_create command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the profile_get command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-profile-get",
+          "markdownDescription": "Enables the profile_get command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the profile_me command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-profile-me",
+          "markdownDescription": "Enables the profile_me command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the profile_set_avatar command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-profile-set-avatar",
+          "markdownDescription": "Enables the profile_set_avatar command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the profile_update command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-profile-update",
+          "markdownDescription": "Enables the profile_update command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the reaction_set command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-reaction-set",
+          "markdownDescription": "Enables the reaction_set command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the report_create command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-report-create",
+          "markdownDescription": "Enables the report_create command without any pre-configured scope."
         },
         {
           "description": "Enables the run_current command without any pre-configured scope.",
@@ -255,6 +483,30 @@
           "markdownDescription": "Enables the run_watch command without any pre-configured scope."
         },
         {
+          "description": "Enables the settings_get command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-settings-get",
+          "markdownDescription": "Enables the settings_get command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the settings_update command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-settings-update",
+          "markdownDescription": "Enables the settings_update command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the account_delete command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-account-delete",
+          "markdownDescription": "Denies the account_delete command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the account_delete_content command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-account-delete-content",
+          "markdownDescription": "Denies the account_delete_content command without any pre-configured scope."
+        },
+        {
           "description": "Denies the activity_create command without any pre-configured scope.",
           "type": "string",
           "const": "deny-activity-create",
@@ -273,6 +525,90 @@
           "markdownDescription": "Denies the app_status command without any pre-configured scope."
         },
         {
+          "description": "Denies the auth_sign_in_google command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-auth-sign-in-google",
+          "markdownDescription": "Denies the auth_sign_in_google command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the auth_sign_out command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-auth-sign-out",
+          "markdownDescription": "Denies the auth_sign_out command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the comment_create command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-comment-create",
+          "markdownDescription": "Denies the comment_create command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the comment_delete command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-comment-delete",
+          "markdownDescription": "Denies the comment_delete command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the comment_list command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-comment-list",
+          "markdownDescription": "Denies the comment_list command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the feed_list command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-feed-list",
+          "markdownDescription": "Denies the feed_list command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the friends_cancel command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-friends-cancel",
+          "markdownDescription": "Denies the friends_cancel command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the friends_list command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-friends-list",
+          "markdownDescription": "Denies the friends_list command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the friends_remove command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-friends-remove",
+          "markdownDescription": "Denies the friends_remove command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the friends_request command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-friends-request",
+          "markdownDescription": "Denies the friends_request command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the friends_respond command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-friends-respond",
+          "markdownDescription": "Denies the friends_respond command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the friends_search command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-friends-search",
+          "markdownDescription": "Denies the friends_search command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the friends_set_blocked command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-friends-set-blocked",
+          "markdownDescription": "Denies the friends_set_blocked command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the friends_set_close command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-friends-set-close",
+          "markdownDescription": "Denies the friends_set_close command without any pre-configured scope."
+        },
+        {
           "description": "Denies the health_request_permissions command without any pre-configured scope.",
           "type": "string",
           "const": "deny-health-request-permissions",
@@ -289,6 +625,138 @@
           "type": "string",
           "const": "deny-health-sync",
           "markdownDescription": "Denies the health_sync command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the invite_accept command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-invite-accept",
+          "markdownDescription": "Denies the invite_accept command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the invite_cancel_all command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-invite-cancel-all",
+          "markdownDescription": "Denies the invite_cancel_all command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the invite_create command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-invite-create",
+          "markdownDescription": "Denies the invite_create command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the media_capture command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-media-capture",
+          "markdownDescription": "Denies the media_capture command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the media_discard command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-media-discard",
+          "markdownDescription": "Denies the media_discard command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the media_pick command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-media-pick",
+          "markdownDescription": "Denies the media_pick command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the post_cancel command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-post-cancel",
+          "markdownDescription": "Denies the post_cancel command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the post_delete command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-post-delete",
+          "markdownDescription": "Denies the post_delete command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the post_get command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-post-get",
+          "markdownDescription": "Denies the post_get command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the post_list command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-post-list",
+          "markdownDescription": "Denies the post_list command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the post_pending command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-post-pending",
+          "markdownDescription": "Denies the post_pending command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the post_publish command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-post-publish",
+          "markdownDescription": "Denies the post_publish command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the post_retry command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-post-retry",
+          "markdownDescription": "Denies the post_retry command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the post_set_hidden command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-post-set-hidden",
+          "markdownDescription": "Denies the post_set_hidden command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the post_update command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-post-update",
+          "markdownDescription": "Denies the post_update command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the profile_create command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-profile-create",
+          "markdownDescription": "Denies the profile_create command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the profile_get command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-profile-get",
+          "markdownDescription": "Denies the profile_get command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the profile_me command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-profile-me",
+          "markdownDescription": "Denies the profile_me command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the profile_set_avatar command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-profile-set-avatar",
+          "markdownDescription": "Denies the profile_set_avatar command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the profile_update command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-profile-update",
+          "markdownDescription": "Denies the profile_update command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the reaction_set command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-reaction-set",
+          "markdownDescription": "Denies the reaction_set command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the report_create command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-report-create",
+          "markdownDescription": "Denies the report_create command without any pre-configured scope."
         },
         {
           "description": "Denies the run_current command without any pre-configured scope.",
@@ -331,6 +799,18 @@
           "type": "string",
           "const": "deny-run-watch",
           "markdownDescription": "Denies the run_watch command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the settings_get command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-settings-get",
+          "markdownDescription": "Denies the settings_get command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the settings_update command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-settings-update",
+          "markdownDescription": "Denies the settings_update command without any pre-configured scope."
         },
         {
           "description": "Default core plugins set.\n#### This default permission set includes:\n\n- `core:path:default`\n- `core:event:default`\n- `core:window:default`\n- `core:webview:default`\n- `core:app:default`\n- `core:image:default`\n- `core:resources:default`\n- `core:menu:default`\n- `core:tray:default`",

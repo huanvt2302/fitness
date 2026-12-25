@@ -1,6 +1,6 @@
 # Architecture
 
-Status: proposed. Parts marked with a spike number (S1 to S8) are confirmed or replaced by the Phase 0 results. Decision records are in [decisions/](decisions/).
+Status: Phase 0 is built, Phase 1 follows its [shared design](../specs/phase-1-design.md), and later parts are proposed. Parts marked with a spike number (S1 to S8) are confirmed or replaced by the Phase 0 results. Decision records are in [decisions/](decisions/).
 
 ## Overview
 
@@ -12,15 +12,16 @@ graph TB
     APP[Rust application services]
     DOM[Rust domain and fitness rules]
     DB[(SQLite, one file per account)]
-    KT[Kotlin plugin<br/>Health Connect, camera, picker, alarms, keystore]
+    KT[Kotlin plugin<br/>Google sign-in, Health Connect, camera, picker, alarms, keystore]
     SVC[Recording foreground service<br/>location updates]
   end
   subgraph Server
     API[Rust Axum API]
     PG[(PostgreSQL)]
     OBJ[(Private object storage)]
-    AUTH[Supabase Auth]
+    AUTH[Sign-in service<br/>self-run Supabase Auth]
   end
+  GOOGLE[Google]
   UI -- typed IPC --> CMD --> APP --> DOM
   APP --> DB
   APP -- plugin calls --> KT
@@ -29,7 +30,9 @@ graph TB
   APP -- HTTPS --> AUTH
   API --> PG
   API --> OBJ
-  API -- public signing keys --> AUTH
+  API -- public signing keys, account erasure --> AUTH
+  KT -- identity token --> GOOGLE
+  AUTH -- checks identity token --> GOOGLE
 ```
 
 Dependencies point inward: UI to application to domain. Infrastructure implements interfaces that the domain or application defines. The domain has no knowledge of Tauri, SQL, HTTP or Android.
@@ -42,9 +45,9 @@ Dependencies point inward: UI to application to domain. Infrastructure implement
 
 **Kotlin plugin.** One plugin, `android-platform`, with a module per Android API. See [ANDROID_INTEGRATION.md](ANDROID_INTEGRATION.md).
 
-**Backend (Axum).** One binary with the modules `identity`, `profiles`, `friends`, `posts`, `media`, `feed`, `interactions`, `reports`, `notifications` and `account`. A module calls another through its public service functions, not its tables. Background work (deleting stored files, clearing unused uploads, account deletion) runs inside the same binary from a PostgreSQL job table.
+**Backend (Axum).** One binary with the modules `auth` (token check), `people` (profiles, search, friends, blocks, invites), `media`, `posts` (posts, feed, hiding), `interactions` (comments, reactions), `reports`, `account` (deletions), `limits` and `jobs`. `notifications` arrives with F07. Who may see a post is decided only by the SQL function `can_view_post`. Background work (deleting stored files, clearing unused uploads and old requests, erasing content and accounts, writing the deletion log) runs inside the same binary from a PostgreSQL job table, every 30 seconds.
 
-**External services.** Supabase Auth, PostgreSQL, private object storage, and Firebase Cloud Messaging in Phase 2. The API verifies tokens locally with the public keys Supabase publishes, which requires asymmetric signing keys on the project. The storage is reached through the S3 protocol, so the provider can change.
+**External services.** Google for identity, a self-run copy of Supabase Auth for sessions, PostgreSQL, private object storage, and Firebase Cloud Messaging in Phase 2. The phone gets an identity token from Google and exchanges it at the sign-in service. The API verifies the tokens of that service locally with its public keys, which requires asymmetric signing keys. The storage is reached through the S3 protocol, so the provider can change.
 
 ## Rules for state
 
@@ -53,7 +56,10 @@ Dependencies point inward: UI to application to domain. Infrastructure implement
 | Personal activity, plans, goals | SQLite through Rust | UI reads by command |
 | Active recording | Recording service and Rust recorder | UI subscribes; closing the UI changes nothing |
 | Social data | PostgreSQL through the API | Phone keeps a disposable cache |
-| Session tokens | Rust, encrypted with an Android Keystore key | UI only knows signed in or signed out |
+| Posts waiting to be sent | SQLite through Rust, with picture files | UI reads by command |
+| Which account is open | Rust, in the file `active-account` | Android services read it through Rust |
+| Language and theme | Rust, in a settings file of the phone | Not tied to an account |
+| Session | Rust. Refresh token encrypted with an Android Keystore key, access token in memory | UI only knows signed out, profile needed or signed in |
 | Screen state | Svelte | Not persisted, except drafts through Rust |
 
 Only Rust opens the database. All writes go through one connection, and reads use a small pool in WAL mode. Kotlin never opens the file, so there are no competing writers.
@@ -75,9 +81,9 @@ Types belong to `crates/domain`; calculations to its `fitness` module.
 
 | Area | Entities and value objects | Rules owned here |
 |---|---|---|
-| Identity | `UserId`, `Username`, `Profile`, `AdultConfirmation` | Username format, required confirmations |
-| Social graph | `Friendship` (Pending, Accepted, Declined), `CloseFriendList`, `Block` | One relationship per pair, mutual friendship, block ends friendship |
-| Content | `Post`, `Visibility`, `MediaItem`, `Comment`, `Reaction`, `SharedActivitySummary` | Default ONLY_ME, `can_view`, what a summary may contain |
+| Identity | Username, display name, bio, adult confirmation, terms version | Text limits, username format, age. In `social.rs`, called by phone and API |
+| Social graph | Friendship (pending, accepted, declined), close friends, block, invite code | Code format in `social.rs`. One relationship per pair and its changes are rules of the API, inside database transactions |
+| Content | Post, visibility, media, comment, reaction, report; activity summary later | Text limits in `social.rs`. Default ONLY_ME and `can_view_post` in the API and its database |
 | Activity | `ActivitySession`, `ActivityType`, `ActiveDuration`, `Distance`, `HeartRate`, `DataSource` | Duration excludes pauses, missing is not zero, valid ranges |
 | Gym | `Routine`, `Exercise`, `WorkoutExercise`, `WorkoutSet`, `Weight` | Set validation, progress, unit conversion |
 | Running | `RunRecorder`, `RoutePoint`, `RouteSegment`, `Pace`, `Gap`, `SanitizedRoute` | Sample filtering, distance, pace, endpoint hiding |
@@ -103,7 +109,7 @@ stateDiagram-v2
   Completed --> [*]
 ```
 
-Friendship: none to Pending (request), Pending to Accepted or Declined (recipient), Pending to none (requester cancels), Accepted to none (either removes). A block from any state deletes the friendship and prevents a new request in both directions.
+Friendship: none to Pending (request), Pending to Accepted or Declined (recipient), Pending to none (requester cancels), Accepted to none (either removes). A request to someone who has already asked, or an invite code, leads to Accepted at once. Declined still looks Pending to its sender, also after cancelling and asking again. Pending and Declined both end 30 days after the request was sent. A block from any state deletes the friendship and prevents a new request in both directions.
 
 ### Key interfaces
 
@@ -120,17 +126,18 @@ pub trait Clock { fn now(&self) -> OffsetDateTime; fn monotonic(&self) -> Durati
 
 ## Synchronization
 
-There is no general two-way sync. Three separate mechanisms cover the product:
+There is no general two-way sync. Four separate mechanisms cover the product:
 
 | Mechanism | Direction | Safety |
 |---|---|---|
 | Health Connect import | Android to SQLite | Upsert on external ID; cursor saved in the same transaction as the data |
-| Post publishing | Phone to server | Client-generated ID and idempotency key; states stored in `pending_uploads` |
-| Social cache | Server to phone | Read-only, short-lived, cleared at logout |
+| Post publishing | Phone to server | IDs chosen on the phone, so that a repeat returns the first result; states stored in `pending_uploads` |
+| Social cache | Server to phone | First feed page and own profile, read-only, shown only while offline and marked with their time. Deleted at sign-out and when a session ends by itself |
+| Saved pictures | Server to phone | Shown after the API confirms permission for the view, or while offline. Deleted on a 404. At most 100 MB |
 
 ## Error handling
 
-Every layer uses typed errors. The UI receives a stable code, a translation key and whether a retry makes sense. Codes are listed in [IPC_CONTRACTS.md](IPC_CONTRACTS.md). Logs contain codes and internal IDs, never health values, coordinates, captions or tokens.
+Every layer uses typed errors. The UI receives a stable code, a translation key and whether a retry makes sense. Codes are listed in [IPC_CONTRACTS.md](IPC_CONTRACTS.md). 502, 503 and 504 without problem details count as offline. Logs contain codes and internal IDs, never health values, coordinates, captions, names, email addresses, links or tokens.
 
 ## Verified versions
 

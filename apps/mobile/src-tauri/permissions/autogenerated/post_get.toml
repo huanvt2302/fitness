@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-post-get"
+description = "Enables the post_get command without any pre-configured scope."
+commands.allow = ["post_get"]
+
+[[permission]]
+identifier = "deny-post-get"
+description = "Denies the post_get command without any pre-configured scope."
+commands.deny = ["post_get"]

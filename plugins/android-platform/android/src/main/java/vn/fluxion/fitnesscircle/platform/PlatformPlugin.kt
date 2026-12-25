@@ -3,13 +3,22 @@ package vn.fluxion.fitnesscircle.platform
 import android.Manifest
 import android.app.Activity
 import android.app.ForegroundServiceStartNotAllowedException
+import android.content.ActivityNotFoundException
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.RemoteException
 import androidx.activity.result.ActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
+import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import androidx.credentials.CredentialManager
 import androidx.health.connect.client.PermissionController
+import androidx.lifecycle.Lifecycle
 import app.tauri.annotation.ActivityCallback
 import app.tauri.annotation.Command
 import app.tauri.annotation.Permission
@@ -18,10 +27,14 @@ import app.tauri.annotation.TauriPlugin
 import app.tauri.plugin.Invoke
 import app.tauri.plugin.JSObject
 import app.tauri.plugin.Plugin
+import app.tauri.plugin.PluginManager
 import java.io.IOException
 import java.security.GeneralSecurityException
+import java.util.concurrent.CancellationException
+import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import org.json.JSONObject
@@ -40,6 +53,15 @@ class PlatformPlugin(private val activity: Activity) : Plugin(activity) {
     private val context = activity.applicationContext
     private val health = HealthReader(context)
     private val secrets = SecretStore(context)
+    private val pictures = Pictures(context)
+    private val google by lazy { GoogleSignIn(CredentialManager.create(context)) }
+    private val openPicture = AtomicReference<PictureRequest?>()
+    private var signIn: Job? = null
+
+    init {
+        // Left behind if Android ended the app while the camera was open.
+        pictures.deleteOriginals()
+    }
 
     // Health Connect
 
@@ -156,26 +178,135 @@ class PlatformPlugin(private val activity: Activity) : Plugin(activity) {
         null
     }
 
-    private fun value(value: String?) = JSONObject().put("value", value ?: JSONObject.NULL)
+    // Pictures
+
+    private class PictureRequest(val invoke: Invoke) {
+        /** The picker or camera has answered, and the picture is being prepared. */
+        var answered = false
+    }
+
+    @Command
+    fun photoPick(invoke: Invoke) = openForPicture(invoke, "photoPickResult") {
+        PickVisualMedia().createIntent(activity, PickVisualMediaRequest(PickVisualMedia.ImageOnly))
+    }
+
+    @Command
+    fun photoCapture(invoke: Invoke) = openForPicture(invoke, "photoCaptureResult") { pictures.cameraIntent() }
+
+    @ActivityCallback
+    fun photoPickResult(invoke: Invoke, result: ActivityResult) = pictureResult(invoke) {
+        PickVisualMedia().parseResult(result.resultCode, result.data)?.let { pictures.prepare(it) }
+    }
+
+    @ActivityCallback
+    fun photoCaptureResult(invoke: Invoke, result: ActivityResult) = pictureResult(invoke) {
+        pictures.takeOriginal(accepted = result.resultCode == Activity.RESULT_OK)
+    }
+
+    @Command
+    fun photosClear(invoke: Invoke) = answer(invoke) {
+        pictures.clear()
+        null
+    }
+
+    /** A second tap is refused, because Android would open a second picker over the first. */
+    private fun openForPicture(invoke: Invoke, callback: String, intent: () -> Intent) {
+        val request = PictureRequest(invoke)
+        if (!openPicture.compareAndSet(null, request)) return invoke.reject("BUSY", "BUSY")
+        try {
+            startActivityForResult(invoke, intent(), callback)
+        } catch (e: Exception) {
+            openPicture.set(null)
+            reject(invoke, e)
+        }
+    }
+
+    private fun pictureResult(invoke: Invoke, work: suspend () -> Pictures.Photo?) {
+        val request = openPicture.get()?.takeIf { it.invoke === invoke } ?: return
+        request.answered = true
+        answer(invoke) {
+            try {
+                value(work()?.let(::photo))
+            } finally {
+                openPicture.compareAndSet(request, null)
+            }
+        }
+    }
+
+    private fun photo(photo: Pictures.Photo) = JSONObject()
+        .put("path", photo.file.path)
+        .put("width", photo.width)
+        .put("height", photo.height)
+
+    /**
+     * Android gives no answer when the activity that opened the picker was closed for good. Without this check
+     * no other picture could be chosen. An activity that is recreated under an open picker is "resumed" for a
+     * moment too, so the state is read again a little later.
+     */
+    override fun onResume(activity: AppCompatActivity) {
+        val request = openPicture.get() ?: return
+        Handler(Looper.getMainLooper()).postDelayed({
+            val visible = activity.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
+            if (visible && !request.answered && openPicture.compareAndSet(request, null)) {
+                pictures.deleteOriginals()
+                resolve(request.invoke, value(null))
+            }
+        }, ANSWER_WAIT_MS)
+    }
+
+    // Google
+
+    /** The newest request counts: the earlier one, whose sheet cannot be open any more, answers null. */
+    @Command
+    fun googleIdToken(invoke: Invoke) {
+        val args = invoke.getArgs()
+        val clientId = args.getString("serverClientId")
+        val nonce = args.getString("hashedNonce")
+        signIn?.cancel()
+        signIn = answer(invoke) {
+            try {
+                // The activity this plugin started with may have been replaced.
+                value(google.idToken(PluginManager.activity ?: activity, clientId, nonce))
+            } catch (_: CancellationException) {
+                value(null)
+            }
+        }
+    }
+
+    @Command
+    fun googleClearState(invoke: Invoke) = answer(invoke) {
+        google.clear()
+        null
+    }
+
+    private fun value(value: Any?) = JSONObject().put("value", value ?: JSONObject.NULL)
 
     private fun resolve(invoke: Invoke, data: JSONObject?) =
         if (data == null) invoke.resolve() else invoke.resolve(JSObject(data.toString()))
 
-    /** Runs off the main thread. Replies with an error name only, because messages could hold personal data. */
-    private fun answer(invoke: Invoke, work: suspend () -> JSONObject?) {
-        scope.launch {
-            try {
-                resolve(invoke, work())
-            } catch (_: SecurityException) {
-                invoke.reject("permission", "PERMISSION_DENIED")
-            } catch (e: Exception) {
-                val name = when (e) {
-                    is RemoteException, is IOException -> "IO"
-                    is GeneralSecurityException -> "KEYSTORE"
-                    else -> e.javaClass.simpleName
-                }
-                invoke.reject(name, name)
-            }
+    /** Runs off the main thread. */
+    private fun answer(invoke: Invoke, work: suspend () -> JSONObject?) = scope.launch {
+        try {
+            resolve(invoke, work())
+        } catch (e: Exception) {
+            reject(invoke, e)
         }
+    }
+
+    /** Replies with an error name only, because messages could hold personal data. */
+    private fun reject(invoke: Invoke, error: Exception) {
+        val name = when (error) {
+            is CodedException -> error.code
+            is SecurityException -> "PERMISSION_DENIED"
+            is ActivityNotFoundException -> "UNAVAILABLE"
+            is RemoteException, is IOException -> "IO"
+            is GeneralSecurityException -> "KEYSTORE"
+            else -> error.javaClass.simpleName
+        }
+        invoke.reject(name, name)
+    }
+
+    private companion object {
+        const val ANSWER_WAIT_MS = 1_000L
     }
 }

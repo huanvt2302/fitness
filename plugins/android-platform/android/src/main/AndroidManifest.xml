@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
@@ -10,6 +11,10 @@
     <uses-permission android:name="android.permission.health.READ_STEPS" />
     <uses-permission android:name="android.permission.health.READ_DISTANCE" />
     <uses-permission android:name="android.permission.health.READ_HEART_RATE" />
+
+    <!-- Added by the sign-in library for passkeys, which this app does not use. -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" tools:node="remove" />
+    <uses-permission android:name="android.permission.USE_FINGERPRINT" tools:node="remove" />
 
     <uses-feature android:name="android.hardware.location.gps" android:required="false" />
 
@@ -24,6 +29,29 @@
             android:foregroundServiceType="location" />
 
         <receiver android:name=".AlarmReceiver" android:exported="false" />
+
+        <!-- Lets the camera app write one picture. Name and address differ from the app's own provider. -->
+        <provider
+            android:name=".CameraFileProvider"
+            android:authorities="${applicationId}.platform.camera"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/platform_camera_paths" />
+        </provider>
+
+        <!-- Asks Google Play services for its photo picker on phones older than Android 11. Never started. -->
+        <service
+            android:name="com.google.android.gms.metadata.ModuleDependencies"
+            android:enabled="false"
+            android:exported="false"
+            tools:ignore="MissingClass">
+            <intent-filter>
+                <action android:name="com.google.android.gms.metadata.MODULE_DEPENDENCIES" />
+            </intent-filter>
+            <meta-data android:name="photopicker_activity:0:required" android:value="" />
+        </service>
 
         <!-- Only the system can send these. -->
         <receiver android:name=".RescheduleReceiver" android:exported="false">

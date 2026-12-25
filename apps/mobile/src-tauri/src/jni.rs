@@ -11,7 +11,7 @@ use jni::{
     sys::jstring,
 };
 
-use crate::bridge;
+use crate::{bridge, core};
 
 fn text(env: &mut JNIEnv<'_>, value: &JString<'_>) -> String {
     env.get_string(value).map(Into::into).unwrap_or_default()
@@ -31,7 +31,12 @@ extern "system" fn Java_vn_fluxion_fitnesscircle_platform_CoreBridge_recorderApp
     samples: JString<'a>,
 ) -> jstring {
     let (dir, session, samples) = (text(&mut env, &dir), text(&mut env, &session), text(&mut env, &samples));
-    reply(&env, &bridge::answer(bridge::append(Path::new(&dir), &session, &samples)))
+    reply(
+        &env,
+        &bridge::answer(async {
+            bridge::append(core::get(Path::new(&dir)).await?, &session, &samples).await
+        }),
+    )
 }
 
 #[unsafe(no_mangle)]
@@ -43,7 +48,12 @@ extern "system" fn Java_vn_fluxion_fitnesscircle_platform_CoreBridge_recorderCom
     command: JString<'a>,
 ) -> jstring {
     let (dir, session, command) = (text(&mut env, &dir), text(&mut env, &session), text(&mut env, &command));
-    reply(&env, &bridge::answer(bridge::command(Path::new(&dir), &session, &command)))
+    reply(
+        &env,
+        &bridge::answer(async {
+            bridge::command(core::get(Path::new(&dir)).await?, &session, &command).await
+        }),
+    )
 }
 
 #[unsafe(no_mangle)]
@@ -53,7 +63,7 @@ extern "system" fn Java_vn_fluxion_fitnesscircle_platform_CoreBridge_recorderCur
     dir: JString<'a>,
 ) -> jstring {
     let dir = text(&mut env, &dir);
-    reply(&env, &bridge::answer(bridge::current(Path::new(&dir))))
+    reply(&env, &bridge::answer(async { bridge::current(core::get(Path::new(&dir)).await?).await }))
 }
 
 #[unsafe(no_mangle)]
@@ -64,5 +74,8 @@ extern "system" fn Java_vn_fluxion_fitnesscircle_platform_CoreBridge_remindersRe
     zone: JString<'a>,
 ) -> jstring {
     let (dir, zone) = (text(&mut env, &dir), text(&mut env, &zone));
-    reply(&env, &bridge::answer(bridge::rebuild_reminders(Path::new(&dir), &zone)))
+    reply(
+        &env,
+        &bridge::answer(async { bridge::rebuild_reminders(core::get(Path::new(&dir)).await?, &zone).await }),
+    )
 }

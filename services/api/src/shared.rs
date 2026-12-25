@@ -1,17 +1,20 @@
 //! Small parts that several modules use.
 
-use axum::{extract::FromRequestParts, http::request::Parts};
+use axum::{
+    extract::FromRequestParts,
+    http::{Method, request::Parts},
+};
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use fitness_contracts::{ActivityKind, PostVisibility, UserCard};
 use sqlx::{PgPool, Row, postgres::PgRow};
 use uuid::Uuid;
 
-use crate::{App, auth::Viewer, error::ApiError};
+use crate::{App, auth::Viewer, error::ApiError, limits::Limit};
 
 pub const PAGE_SIZE: i64 = 20;
 pub const MAX_PAGE_SIZE: i64 = 50;
 
-/// A signed-in person with a profile that is not being deleted.
+/// A signed-in person with a profile that is not being deleted. Counts the request as a read or a write.
 #[derive(Debug, Clone, Copy)]
 pub struct Member(pub Uuid);
 
@@ -20,6 +23,8 @@ impl FromRequestParts<App> for Member {
 
     async fn from_request_parts(parts: &mut Parts, app: &App) -> Result<Self, ApiError> {
         let Viewer(id) = Viewer::from_request_parts(parts, app).await?;
+        let read = matches!(parts.method, Method::GET | Method::HEAD);
+        app.limits.check(id, if read { Limit::Read } else { Limit::Write })?;
         let active: bool = sqlx::query_scalar(
             "SELECT EXISTS (SELECT 1 FROM profiles WHERE id = $1 AND deletion_requested_at IS NULL)",
         )

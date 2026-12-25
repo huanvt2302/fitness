@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-friends-search"
+description = "Enables the friends_search command without any pre-configured scope."
+commands.allow = ["friends_search"]
+
+[[permission]]
+identifier = "deny-friends-search"
+description = "Denies the friends_search command without any pre-configured scope."
+commands.deny = ["friends_search"]

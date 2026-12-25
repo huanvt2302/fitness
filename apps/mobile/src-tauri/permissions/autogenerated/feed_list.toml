@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-feed-list"
+description = "Enables the feed_list command without any pre-configured scope."
+commands.allow = ["feed_list"]
+
+[[permission]]
+identifier = "deny-feed-list"
+description = "Denies the feed_list command without any pre-configured scope."
+commands.deny = ["feed_list"]

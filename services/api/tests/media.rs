@@ -8,7 +8,7 @@ use std::{sync::Arc, time::Duration};
 use axum::{Router, http::StatusCode};
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use common::*;
-use fitness_api::{App, auth::Verifier, router};
+use fitness_api::{App, auth::Verifier, jobs::Worker, router};
 use image::{ExtendedColorType, ImageEncoder, codecs::jpeg::JpegEncoder};
 use serde_json::{Value, json};
 use sqlx::PgPool;
@@ -315,4 +315,141 @@ async fn without_sign_in_and_storage_nothing_private_is_reachable(db: PgPool) {
     });
     assert_eq!(send(&closed, "GET", "/health", None, None).await.0, StatusCode::OK);
     assert_eq!(send(&closed, "GET", &path, Some(&token(author)), None).await.0, StatusCode::UNAUTHORIZED);
+}
+
+async fn call(app: &Router, who: Uuid, method: &str, path: &str) -> StatusCode {
+    send(app, method, &format!("/api/v1{path}"), Some(&token(who)), None).await.0
+}
+
+async fn stored(key: &str) -> bool {
+    store().get(key, 1 << 20).await.unwrap().is_some()
+}
+
+async fn key_of(db: &PgPool, media: Uuid) -> String {
+    sqlx::query_scalar("SELECT object_key FROM post_media WHERE id = $1")
+        .bind(media)
+        .fetch_one(db)
+        .await
+        .unwrap()
+}
+
+/// Makes every waiting job due and runs them twice, as after a crash.
+async fn run_jobs(db: &PgPool) {
+    let worker = Worker::new(db.clone(), Some(store()), None, None);
+    for _ in 0..2 {
+        sqlx::query("UPDATE jobs SET run_after = now() - interval '1 second'").execute(db).await.unwrap();
+        worker.tick().await;
+    }
+    let left: i64 = sqlx::query_scalar("SELECT count(*) FROM jobs").fetch_one(db).await.unwrap();
+    assert_eq!(left, 0);
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn an_unused_picture_can_be_deleted(db: PgPool) {
+    let app = app(&db);
+    let (owner, other) = (person(&db, "owner").await, person(&db, "other").await);
+    let (media, status, _) = upload(&app, owner, picture(40, 20)).await;
+    assert_eq!(status, StatusCode::OK);
+    let (path, key) = (format!("/media/{media}"), key_of(&db, media).await);
+    assert_eq!(call(&app, other, "DELETE", &path).await, StatusCode::NOT_FOUND);
+    // A file that arrives late, through a link that is still valid.
+    store().put(&format!("uploads/{media}"), "image/jpeg", vec![1]).await.unwrap();
+    assert_eq!(call(&app, owner, "DELETE", &path).await, StatusCode::NO_CONTENT);
+    assert_eq!(call(&app, owner, "DELETE", &path).await, StatusCode::NOT_FOUND);
+    assert_eq!(call(&app, owner, "POST", &format!("{path}/complete")).await, StatusCode::NOT_FOUND);
+    let late: bool = sqlx::query_scalar(
+        "SELECT run_after > now() + interval '5 minutes' FROM jobs WHERE payload->>'key' LIKE 'uploads/%'",
+    )
+    .fetch_one(&db)
+    .await
+    .unwrap();
+    assert!(late, "the original is deleted after its upload link has ended");
+    run_jobs(&db).await;
+    assert!(!stored(&key).await && !stored(&format!("uploads/{media}")).await);
+
+    // An upload that never finished.
+    let waiting = Uuid::new_v4();
+    ask_upload(&app, owner, waiting, 10).await;
+    assert_eq!(call(&app, owner, "DELETE", &format!("/media/{waiting}")).await, StatusCode::NO_CONTENT);
+    assert_eq!(call(&app, owner, "DELETE", "/media/x").await, StatusCode::BAD_REQUEST);
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn a_published_picture_is_erased_with_its_post(db: PgPool) {
+    let app = app(&db);
+    let author = person(&db, "author").await;
+    let (media, _, info) = upload(&app, author, picture(40, 20)).await;
+    let key = key_of(&db, media).await;
+    // The clean-up that was planned before the file was stored finds it in use.
+    run_jobs(&db).await;
+    assert!(stored(&key).await);
+
+    let post = Uuid::new_v4();
+    let body = json!({ "id": post, "mediaIds": [media] });
+    let (status, created) = send(&app, "POST", "/api/v1/posts", Some(&token(author)), Some(body)).await;
+    assert_eq!((status, &created["media"][0]), (StatusCode::CREATED, &info));
+    assert_eq!(call(&app, author, "DELETE", &format!("/media/{media}")).await, StatusCode::CONFLICT);
+    let link = format!("/posts/{post}/media/{media}");
+    assert_eq!(call(&app, author, "GET", &link).await, StatusCode::OK);
+    assert_eq!(call(&app, author, "DELETE", &format!("/posts/{post}")).await, StatusCode::NO_CONTENT);
+    assert_eq!(call(&app, author, "GET", &link).await, StatusCode::NOT_FOUND);
+    run_jobs(&db).await;
+    assert!(!stored(&key).await);
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn a_picture_that_was_stored_but_not_recorded_is_removed(db: PgPool) {
+    let app = app(&db);
+    let author = person(&db, "author").await;
+    let id = Uuid::new_v4();
+    let bytes = picture(40, 20);
+    let (_, link) = ask_upload(&app, author, id, bytes.len()).await;
+    put(link["url"].as_str().unwrap(), "image/jpeg", bytes).await;
+    // The last step fails, as if the server had stopped after storing the new file.
+    sqlx::query("ALTER TABLE post_media ADD CONSTRAINT broken CHECK (status <> 'READY')")
+        .execute(&db)
+        .await
+        .unwrap();
+    let status = call(&app, author, "POST", &format!("/media/{id}/complete")).await;
+    assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
+    let key: String = sqlx::query_scalar(
+        "SELECT payload->>'key' FROM jobs WHERE run_after > now() + interval '59 minutes'",
+    )
+    .fetch_one(&db)
+    .await
+    .unwrap();
+    assert!(key.starts_with("media/") && stored(&key).await);
+    run_jobs(&db).await;
+    assert!(!stored(&key).await);
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn people_being_deleted_and_too_many_uploads_are_refused(db: PgPool) {
+    let app = app(&db);
+    let author = person(&db, "author").await;
+    let body = json!({ "id": Uuid::new_v4(), "contentType": "image/jpeg", "byteSize": 10 });
+    for _ in 0..60 {
+        let path = "/api/v1/media/uploads";
+        let (status, _) = send(&app, "POST", path, Some(&token(author)), Some(body.clone())).await;
+        assert_eq!(status, StatusCode::CREATED);
+    }
+    let (status, problem) = ask_upload(&app, author, Uuid::new_v4(), 10).await;
+    assert_eq!((status, &problem["code"]), (StatusCode::TOO_MANY_REQUESTS, &json!("RATE_LIMITED")));
+
+    let leaving = person(&db, "leaving").await;
+    let (media, ..) = upload(&app, leaving, picture(40, 20)).await;
+    let post = publish(&db, leaving, media, "ONLY_ME").await;
+    sqlx::query("UPDATE profiles SET deletion_requested_at = now() WHERE id = $1")
+        .bind(leaving)
+        .execute(&db)
+        .await
+        .unwrap();
+    for (method, path) in [
+        ("GET", format!("/posts/{post}/media/{media}")),
+        ("POST", format!("/media/{media}/complete")),
+        ("DELETE", format!("/media/{media}")),
+    ] {
+        assert_eq!(call(&app, leaving, method, &path).await, StatusCode::UNAUTHORIZED, "{method} {path}");
+    }
+    assert_eq!(ask_upload(&app, leaving, Uuid::new_v4(), 10).await.0, StatusCode::UNAUTHORIZED);
 }

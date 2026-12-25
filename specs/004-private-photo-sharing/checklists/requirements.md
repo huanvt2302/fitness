@@ -17,7 +17,7 @@ For a reviewer. Tick an item only after checking it yourself. A tick means that 
 ## Clarity
 
 - [ ] CHK006 Are all limits given as numbers: 2048 px, 10 MB, 1,000 characters, 60 seconds, 24 hours, 100 MB?
-- [ ] CHK007 Is it clear when the app retries alone and when the person must act? [FR-013, FR-015, OP-3]
+- [ ] CHK007 Is it clear when the app retries alone and when the person must act? [FR-013, FR-015]
 - [ ] CHK008 Is "next view" clear enough to test the end of access? [FR-025, FR-029]
 - [ ] CHK009 Can someone without technical knowledge understand the user stories?
 
@@ -28,7 +28,7 @@ For a reviewer. Tick an item only after checking it yourself. A tick means that 
 - [ ] CHK012 Is it required that friends cannot learn the audience of a post? [FR-027]
 - [ ] CHK013 Is removal of location data required on the phone and on the server, with proof? [FR-003, FR-018, SC-003]
 - [ ] CHK014 Are the limits of removing access stated honestly to the person? [US4, Assumptions]
-- [ ] CHK015 Is every local copy covered at sign-out: drafts, waiting posts and saved pictures? [FR-017, FR-025, SC-007]
+- [ ] CHK015 Is every local copy covered at sign-out and when a session ends by itself: drafts, waiting posts and saved pictures? [FR-017, FR-025, SC-007]
 - [ ] CHK016 Are log contents and test data restricted? [NFR-001, NFR-005]
 
 ## Accessibility and Language
@@ -45,9 +45,9 @@ For a reviewer. Tick an item only after checking it yourself. A tick means that 
 - [ ] CHK023 Is the boundary with F02, F03, F05 and F15 clear?
 - [ ] CHK024 Does every requirement appear in at least one task in [tasks.md](../tasks.md)?
 
-## Open Points
+## Settled rules and limits
 
-- [ ] CHK025 Has each point from OP-1 to OP-8 been answered, and the answer written into the shared design?
+- [ ] CHK025 Do the requirements follow rules R22, R27, R28, R29 and R30 of the shared design?
 - [ ] CHK026 Has the owner accepted the known limits: no sending while the app is not running, and no restored drafts?
 
 ## Notes

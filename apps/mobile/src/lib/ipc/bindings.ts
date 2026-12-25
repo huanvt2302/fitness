@@ -119,6 +119,7 @@ export type ReportRequest = { targetKind: ReportTarget, targetId: string, reason
 export type Language = "SYSTEM" | "EN" | "VI";
 export type Theme = "SYSTEM" | "LIGHT" | "DARK";
 export type Settings = { language: Language, theme: Theme, };
+export type AppEvent = "SESSION_CHANGED" | "SESSION_ENDED" | "ACCOUNT_DELETING" | "DELETION_REFUSED" | "POSTS_CHANGED";
 
 export type Commands = {
   app_status: { request: null; response: AppStatus };

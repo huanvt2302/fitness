@@ -93,6 +93,7 @@ pub fn bindings() -> String {
         Language,
         Theme,
         Settings,
+        AppEvent,
     );
     out.push_str("\nexport type Commands = {\n");
     commands!(
