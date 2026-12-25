@@ -1,6 +1,6 @@
 # Google Play: prepared answers
 
-For the owner. Nothing was entered or sent. The answers describe the app after Phase 5. **They are wrong for a build with Phase 6** until the [list of changes](../phase-6-design.md#public-statements) is applied; compare them with the build that is uploaded. Google changes its forms, so read each question again. Sources were read on 2026-12-25. Where a question depends on Google's reading of its own rule, this is marked **Check**.
+For the owner. Nothing was entered or sent. The answers describe the app after Phase 6; compare them with the build that is uploaded. Google changes its forms, so read each question again. Sources were read on 2026-12-25. Where a question depends on Google's reading of its own rule, this is marked **Check**.
 
 ## Before release
 
@@ -18,11 +18,11 @@ For the owner. Nothing was entered or sent. The answers describe the app after P
 
 ## Data safety
 
-"Collected" means sent from the phone to somebody. Data processed only on the phone need not be named ([source](https://support.google.com/googleplay/android-developer/answer/10787469)). Therefore workouts, positions, heart rate and steps are **not** collected.
+"Collected" means sent from the phone to somebody. Data processed only on the phone need not be named ([source](https://support.google.com/googleplay/android-developer/answer/10787469)). Therefore workouts, positions, heart rate and steps are **not** collected. The one exception is a number that a person shares in a challenge.
 
 | Question | Answer |
 |---|---|
-| Does the app collect or share data of the required types? | Collects: yes. Shares: no. Posts go to people whom the person chooses, which is an action by the person. Cloudflare works on the owner's behalf. **Check** |
+| Does the app collect or share data of the required types? | Collects: yes. Shares: no. Posts, and what is shared in a group, go to people whom the person chooses, which is an action by the person. Cloudflare works on the owner's behalf. **Check** |
 | Is all of it encrypted on the way? | Yes, HTTPS only |
 | Can people ask for deletion? | Yes, in the app and on the page |
 
@@ -31,10 +31,10 @@ For the owner. Nothing was entered or sent. The answers describe the app after P
 | Name | Yes | Yes | App functionality, account management | Display name; also the Google name, which the sign-in service receives |
 | Email address | Yes | Yes | Account management | Google address in the sign-in service |
 | User IDs | Yes | Yes | App functionality, account management | Username, account ID, Google's ID |
-| Other personal info | Yes | No | App functionality | Text about oneself, friends, blocked people |
+| Other personal info | Yes | No | App functionality | Text about oneself, friends, blocked people, groups |
 | Photos | Yes | No | App functionality | Pictures of posts and profile |
-| Other user-generated content | Yes | No | App functionality | Captions, comments, reactions, reports |
-| Fitness info | Yes, to be careful | No | App functionality | Only the kinds of activity a person likes, chosen for the profile. No workout and no measurement. **Check** if this counts |
+| Other user-generated content | Yes | No | App functionality | Captions, comments, reactions, reports, group names, challenges, events, answers |
+| Fitness info | Yes | No | App functionality | The kinds of activity a person likes, chosen for the profile. In a challenge the one number of workouts, active minutes or running distance that the person taps to share, counted without records from Health Connect. No single workout and no measurement |
 | Health info | **No** | | | Stays on the phone |
 | Approximate or precise location | **No** | | | Stays on the phone. The sign-in service keeps an internet address, but no place is worked out from it. **Check** |
 | Device or other IDs | **No** | | | No advertising ID or hardware number. The sign-in service keeps the text with which the app names itself |
@@ -61,7 +61,7 @@ Use case: **Fitness, wellness and coaching** ([source](https://support.google.co
 | `READ_HEART_RATE` | Shows the average heart rate of these workouts |
 | `READ_STEPS` | Shows the steps of each day |
 
-Common to all: the data stays on the phone, is not used for advertising, and can be deleted in the app. The app explains each type before Android asks.
+Common to all: the data stays on the phone, is never part of a number shared in a challenge, is not used for advertising, and can be deleted in the app. The app explains each type before Android asks.
 
 ## Precise location
 
@@ -101,14 +101,14 @@ Notifications are asked for at the first reminder, rest countdown or run. Exact 
 | Rule | Where it is met |
 |---|---|
 | Terms accepted before posting | New profile, version saved on the server |
-| Report posts, comments and people | In the menu of each |
+| Report posts, comments, people, group names, challenges and events | In the menu of each |
 | Block people | In the profile and in Settings |
 | Somebody acts on reports | Operator commands in [PRODUCTION_SERVER.md](../../docs/PRODUCTION_SERVER.md#handle-reports). **Open**: who, and how fast (D10) |
 
 ## Text for the store, proposal
 
-> **English.** Plan and record your training: gym sets, runs with GPS, goals and habits. See workouts from your watch through Health Connect. Share photos with friends you choose. Your fitness and health data stays on your phone. FitnessCircle is not a medical device.
+> **English.** Plan and record your training: gym sets, runs with GPS, goals and habits. See workouts from your watch through Health Connect. Share photos with friends or small private groups you choose. Your fitness and health data stays on your phone, except a number that you share in a challenge. FitnessCircle is not a medical device.
 >
-> **Tiếng Việt.** Lập kế hoạch và ghi lại việc tập luyện: hiệp tập gym, buổi chạy có GPS, mục tiêu và thói quen. Xem buổi tập từ đồng hồ qua Health Connect. Chia sẻ ảnh với những người bạn chọn. Dữ liệu tập luyện và sức khỏe ở lại trên điện thoại của bạn. FitnessCircle không phải thiết bị y tế.
+> **Tiếng Việt.** Lập kế hoạch và ghi lại việc tập luyện: hiệp tập gym, buổi chạy có GPS, mục tiêu và thói quen. Xem buổi tập từ đồng hồ qua Health Connect. Chia sẻ ảnh với bạn bè hoặc nhóm riêng nhỏ do bạn chọn. Dữ liệu tập luyện và sức khỏe ở lại trên điện thoại của bạn, trừ con số bạn chia sẻ trong thử thách. FitnessCircle không phải thiết bị y tế.
 
 Do not name a watch or phone that was not tested. Pictures for the store show invented people and no real place.

@@ -159,6 +159,8 @@ pub(crate) struct Inner {
     offline: AtomicBool,
     /// IDs of comments whose answer was lost, so that sending the same text again cannot double it.
     pub comments: StdMutex<HashMap<(Uuid, String), Uuid>>,
+    /// The same for new groups, challenges and events.
+    pub new_ids: StdMutex<HashMap<String, Uuid>>,
     /// The file that is being saved or restored.
     pub transfers: StdMutex<archive::Transfers>,
     /// How many problems the interface has reported since the start.
@@ -209,6 +211,7 @@ impl MobileCore {
             wake: Arc::new(Notify::new()),
             offline: AtomicBool::new(false),
             comments: StdMutex::new(HashMap::new()),
+            new_ids: StdMutex::default(),
             transfers: StdMutex::default(),
             page_problems: StdMutex::new(0),
         })))

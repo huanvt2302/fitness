@@ -3,7 +3,7 @@
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use crate::{ErrorCode, FieldError, PostVisibility, ReactionKind};
+use crate::{ChallengeKind, ErrorCode, EventAnswer, FieldError, PostVisibility, ReactionKind};
 
 /// RFC 9457 problem details, sent as `application/problem+json`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -75,6 +75,9 @@ pub struct CreatePostBody {
     pub caption: Option<String>,
     #[serde(default)]
     pub visibility: Option<PostVisibility>,
+    /// Left out without a value, for a server from before Phase 6.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub group_id: Option<Uuid>,
 }
 
 #[derive(Clone, Default, Serialize, Deserialize)]
@@ -103,6 +106,59 @@ pub struct ReactionBody {
     pub kind: ReactionKind,
 }
 
+// Groups. The phone chooses the IDs.
+
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct CreateGroupBody {
+    pub id: Uuid,
+    pub name: String,
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct GroupNameBody {
+    pub name: String,
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct CreateChallengeBody {
+    pub id: Uuid,
+    pub title: String,
+    pub kind: ChallengeKind,
+    pub target: u32,
+    pub start_date: String,
+    pub end_date: String,
+}
+
+/// The only value about activity that the API accepts.
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ChallengeNumberBody {
+    pub value: u32,
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct EventBody {
+    /// Only for a new event.
+    #[serde(default)]
+    pub id: Option<Uuid>,
+    pub title: String,
+    #[serde(default)]
+    pub place: Option<String>,
+    #[serde(default)]
+    pub note: Option<String>,
+    pub starts_at_ms: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct EventAnswerBody {
+    pub answer: EventAnswer,
+}
+
 /// `GET /me/export?part=`: what no other route gives a person about themselves.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
@@ -112,6 +168,7 @@ pub enum ExportPart {
     HiddenPosts,
     Reports,
     Account,
+    Groups,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -120,8 +177,8 @@ pub struct ExportEntry {
     pub created_at_ms: i64,
     /// Null when there is none, or when the person cannot see that post any more.
     pub post_id: Option<Uuid>,
-    /// The reaction, the reason of a report, or the event for `ACCOUNT`.
+    /// The reaction, the reason of a report, the event for `ACCOUNT`, or what a row of `GROUPS` is about.
     pub value: Option<String>,
-    /// The comment, or the details of a report.
+    /// The comment, the details of a report, or the words about a group, challenge or event.
     pub text: Option<String>,
 }

@@ -16,6 +16,7 @@
   import { notice } from '../../lib/notice.svelte';
   import { posts } from '../../lib/posts.svelte';
   import { router } from '../../lib/router.svelte';
+  import { groupName } from '../groups/texts';
   import AudienceChoice from './AudienceChoice.svelte';
 
   let { id }: { id: string } = $props();
@@ -35,15 +36,30 @@
   let again = $state(false);
   /** What the server has, when it is not what the person chose. */
   let other = $state<PostVisibility>();
+  const inGroup = $derived({ group: groupName(post?.group?.name) });
   const otherText = $derived(
-    other && t('post.edit.otherAudience', { audience: t(`post.audience.${other}`) }),
+    other && t('post.edit.otherAudience', { audience: t(`post.audience.${other}`, inGroup) }),
   );
+
+  /** The group of a post never changes. Without a name of a group, its author is not in it any more. */
+  const isForGroup = $derived(Boolean(post?.group) || post?.visibility === 'SELECTED_GROUP');
+  const audiences = $derived<PostVisibility[]>([
+    'ONLY_ME',
+    ...(!isForGroup
+      ? (['FRIENDS', 'CLOSE_FRIENDS'] as const)
+      : post?.group
+        ? (['SELECTED_GROUP'] as const)
+        : []),
+  ]);
 
   const choiceMissing = $derived(again && !visibility);
   const savedNow = $derived.by(() => {
     if (!outdated || !post?.visibility) return [];
     const words = post.caption ? t('post.edit.saved', { text: post.caption }) : t('post.edit.savedNone');
-    return [t(`post.audience.${post.visibility}`), ...((post.caption ?? '') === caption ? [] : [words])];
+    return [
+      t(`post.audience.${post.visibility}`, inGroup),
+      ...((post.caption ?? '') === caption ? [] : [words]),
+    ];
   });
 
   /** The copy on the screen before can be old, and would show another audience than the real one. */
@@ -138,11 +154,12 @@
       />
       <AudienceChoice
         bind:value={visibility}
+        {audiences}
         error={choiceMissing ? t('audience.again') : undefined}
         onchange={() => (chosen = true)}
       />
       {#if visibility}
-        <p role="status" class="font-semibold">{t(`compose.audience.${visibility}`)}</p>
+        <p role="status" class="font-semibold">{t(`compose.audience.${visibility}`, inGroup)}</p>
       {:else if !post.visibility}
         <p role="status" class="rounded-2xl border border-control p-4">{t('post.edit.unsure')}</p>
       {/if}

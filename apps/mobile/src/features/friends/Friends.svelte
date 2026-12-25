@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { onMount } from 'svelte';
+
   import { Action } from '../../lib/action.svelte';
   import Button from '../../lib/components/Button.svelte';
   import Empty from '../../lib/components/Empty.svelte';
@@ -7,13 +9,18 @@
   import LinkRows from '../../lib/components/LinkRows.svelte';
   import Screen from '../../lib/components/Screen.svelte';
   import Section from '../../lib/components/Section.svelte';
-  import { t } from '../../lib/i18n';
+  import { groups } from '../../lib/groups.svelte';
+  import { plural, t } from '../../lib/i18n';
   import { people } from '../../lib/people.svelte';
   import { router } from '../../lib/router.svelte';
   import PeopleList from './PeopleList.svelte';
   import { respond } from './relations';
 
   const action = new Action();
+  const invitations = $derived(groups.view?.lists.invites.length ?? 0);
+
+  /** Only for the number of invitations. The groups have their own screen, which shows what went wrong. */
+  onMount(() => void groups.loadList().catch(() => undefined));
 </script>
 
 <Screen title={t('friends.title')} back={false}>
@@ -26,6 +33,16 @@
     </Button>
     <Button icon="code" onclick={() => router.push({ name: 'invite' })}>{t('friends.code')}</Button>
   </div>
+  <LinkRows
+    rows={[
+      {
+        label: t('groups.title'),
+        icon: 'friends',
+        route: { name: 'groups' },
+        ...(invitations ? { note: plural('groups.waiting', invitations) } : {}),
+      },
+    ]}
+  />
   <Section title={t('friends.received')}>
     <ErrorBox error={action.error} />
     <PeopleList filter="RECEIVED">

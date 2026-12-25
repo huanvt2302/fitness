@@ -56,6 +56,31 @@ pub fn report_details(input: &str) -> Checked<Option<String>> {
     optional(input, MAX_REPORT_CHARS, "details")
 }
 
+pub fn group_name(input: &str) -> Checked<String> {
+    required(input, 50, "name")
+}
+
+/// The title of a challenge or an event.
+pub fn item_title(input: &str) -> Checked<String> {
+    required(input, 60, "title")
+}
+
+pub fn event_place(input: &str) -> Checked<Option<String>> {
+    optional(input, 100, "place")
+}
+
+pub fn event_note(input: &str) -> Checked<Option<String>> {
+    optional(input, 300, "note")
+}
+
+/// An event is in the future, at most a year ahead. Five minutes are allowed for a clock that is wrong.
+pub fn event_start(starts_at_ms: i64, now_ms: i64) -> Checked<()> {
+    const MINUTE: i64 = 60_000;
+    let ahead = starts_at_ms.saturating_sub(now_ms);
+    let allowed = (-5 * MINUTE..=365 * 24 * 60 * MINUTE).contains(&ahead);
+    if allowed { Ok(()) } else { Err(ValidationError::new("startsAt", "outOfRange")) }
+}
+
 /// Removes spaces and dashes that people add when typing a code.
 pub fn invite_code(input: &str) -> Checked<String> {
     let code: String =

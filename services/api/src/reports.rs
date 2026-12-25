@@ -1,4 +1,4 @@
-//! Reports about people, posts and comments, and the commands that handle them.
+//! Reports about people, posts, comments and what is in groups, and the commands that handle them.
 
 use std::{error::Error, fmt::Write as _, io::Write as _, time::Duration};
 
@@ -39,6 +39,9 @@ fn target_text(kind: ReportTarget) -> &'static str {
         ReportTarget::User => "USER",
         ReportTarget::Post => "POST",
         ReportTarget::Comment => "COMMENT",
+        ReportTarget::Group => "GROUP",
+        ReportTarget::Challenge => "CHALLENGE",
+        ReportTarget::Event => "EVENT",
     }
 }
 
@@ -66,6 +69,9 @@ async fn create(
         ReportTarget::User => body.target_id,
         ReportTarget::Post => visible_author(&app.db, viewer, body.target_id).await?,
         ReportTarget::Comment => visible_writer(&app.db, viewer, body.target_id).await?,
+        ReportTarget::Group | ReportTarget::Challenge | ReportTarget::Event => {
+            visible_maker(&app.db, viewer, body.target_kind, body.target_id).await?
+        }
     };
     if responsible == viewer {
         return Err(ApiError::Conflict);
@@ -88,6 +94,23 @@ async fn create(
     .execute(&app.db)
     .await?;
     Ok(StatusCode::NO_CONTENT)
+}
+
+/// Who made a group, challenge or event that `viewer` can see. A group's name can be seen with an invitation too.
+async fn visible_maker(db: &PgPool, viewer: Uuid, kind: ReportTarget, id: Uuid) -> Result<Uuid, ApiError> {
+    let sql = match kind {
+        ReportTarget::Group => {
+            "SELECT g.owner_id FROM groups g JOIN group_members m ON m.group_id = g.id
+             WHERE g.id = $2 AND m.user_id = $1 AND m.withdrawn_at IS NULL AND NOT is_blocked($1, g.owner_id)"
+        }
+        ReportTarget::Challenge => {
+            "SELECT creator_id FROM challenges WHERE id = $2 AND can_view_in_group($1, group_id, creator_id)"
+        }
+        _ => {
+            "SELECT creator_id FROM group_events WHERE id = $2 AND can_view_in_group($1, group_id, creator_id)"
+        }
+    };
+    sqlx::query_scalar(sql).bind(viewer).bind(id).fetch_optional(db).await?.ok_or(ApiError::NotFound)
 }
 
 /// The operator's commands. `args[0]` is `reports` or `resolve`.
@@ -118,8 +141,9 @@ async fn list(db: &PgPool) -> Result<String, Box<dyn Error>> {
     let rows = sqlx::query(
         "SELECT r.id, r.target_kind, r.target_id, r.reason, r.details,
            to_char(r.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI') AS reported_at,
-           COALESCE(p.id, c.id, u.id) IS NOT NULL AS available,
-           COALESCE(p.caption, c.body, concat_ws(E'\\n', u.username, u.display_name, u.bio)) AS content,
+           COALESCE(p.id, c.id, u.id, g.id, h.id, e.id) IS NOT NULL AS available,
+           COALESCE(p.caption, c.body, g.name, h.title, concat_ws(E'\\n', e.title, e.place, e.note,
+             u.username, u.display_name, u.bio)) AS content,
            u.avatar_object_key IS NOT NULL OR EXISTS (
              SELECT 1 FROM post_media m WHERE m.post_id = p.id AND m.status = 'READY') AS has_picture
          FROM content_reports r
@@ -129,6 +153,9 @@ async fn list(db: &PgPool) -> Result<String, Box<dyn Error>> {
            AND c.removed_by_moderation_at IS NULL
          LEFT JOIN profiles u ON r.target_kind = 'USER' AND u.id = r.target_id
            AND u.deletion_requested_at IS NULL
+         LEFT JOIN groups g ON r.target_kind = 'GROUP' AND g.id = r.target_id AND g.name IS NOT NULL
+         LEFT JOIN challenges h ON r.target_kind = 'CHALLENGE' AND h.id = r.target_id
+         LEFT JOIN group_events e ON r.target_kind = 'EVENT' AND e.id = r.target_id
          WHERE r.status = 'OPEN' ORDER BY r.created_at, r.id",
     )
     .fetch_all(db)
@@ -201,6 +228,7 @@ async fn remove(db: &PgPool, report: Uuid) -> Result<String, Box<dyn Error>> {
     let found = match kind.as_str() {
         "POST" => remove_post(&mut tx, target).await?,
         "COMMENT" => remove_comment(&mut tx, target).await?,
+        "GROUP" | "CHALLENGE" | "EVENT" => remove_from_group(&mut tx, &kind, target).await?,
         _ => clear_profile(&mut tx, target).await?,
     };
     if !found {
@@ -263,6 +291,16 @@ async fn remove_comment(db: &mut PgConnection, id: Uuid) -> Result<bool, ApiErro
         enqueue(db, &Job::EraseComment(id), Duration::ZERO).await?;
     }
     Ok(found)
+}
+
+/// Takes the name from a group. A challenge or event goes at once, with its numbers and answers.
+async fn remove_from_group(db: &mut PgConnection, kind: &str, id: Uuid) -> Result<bool, ApiError> {
+    let sql = match kind {
+        "GROUP" => "UPDATE groups SET name = NULL, updated_at = now() WHERE id = $1 AND name IS NOT NULL",
+        "CHALLENGE" => "DELETE FROM challenges WHERE id = $1",
+        _ => "DELETE FROM group_events WHERE id = $1",
+    };
+    Ok(sqlx::query(sql).bind(id).execute(db).await?.rows_affected() > 0)
 }
 
 /// Takes picture, text and chosen name from a profile. The account itself stays.

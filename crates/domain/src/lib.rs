@@ -1,9 +1,11 @@
 //! FitnessCircle business rules. No Tauri, SQL, HTTP or Android dependency is allowed here.
 
 pub mod activity;
+pub mod challenge;
 pub mod fitness;
 pub mod gym;
 pub mod health;
+pub mod journey;
 pub mod progress;
 pub mod schedule;
 pub mod social;

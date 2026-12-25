@@ -17,7 +17,9 @@ async fn deleting_leaves_only_what_is_not_fitness() {
     sql(&core, "UPDATE health_connection SET connected = 1, changes_token = 'secret-token', last_success_ms = 5;
         INSERT INTO data_exports VALUES (1, 5);
         INSERT INTO scheduled_notifications VALUES (1,'10000000-0000-4000-8000-000000000005','2026-12-09',5,'SCHEDULED');
-        INSERT INTO pending_uploads VALUES ('p','m','f.jpg','kept',  'ONLY_ME','FAILED',0,NULL,NULL,1);").await;
+        INSERT INTO pending_uploads VALUES ('p','m','f.jpg','kept',  'ONLY_ME','FAILED',0,NULL,NULL,1,NULL);
+        INSERT INTO own_posts VALUES ('p','m',4,3,5,'2026-12-01');
+        INSERT INTO widget_settings VALUES (1,1,0);").await;
     let draft = phone.draft(&core).await;
     let storage = &core.account().unwrap().storage;
     core.data_delete_local().await.unwrap();
@@ -44,12 +46,14 @@ async fn deleting_leaves_only_what_is_not_fitness() {
             "copy_clock",
             "exercises",
             "health_connection",
+            "own_posts",
             "pending_uploads",
-            "social_cache"
+            "social_cache",
+            "widget_settings"
         ]
     );
     assert_eq!(kept[2].1, 40, "the built-in exercises");
-    assert_eq!(tables.len(), 27, "a new table needs a decision: {tables:?}");
+    assert_eq!(tables.len(), 29, "a new table needs a decision: {tables:?}");
     let connection: (bool, Option<String>, Option<i64>) =
         sqlx::query_as("SELECT connected, changes_token, last_success_ms FROM health_connection")
             .fetch_one(storage.reader())

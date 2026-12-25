@@ -17,7 +17,10 @@ use sqlx::SqliteConnection;
 use tokio::sync::{Mutex, watch};
 use uuid::Uuid;
 
-use crate::{Clock, CoreError, MobileCore, Storage, copies, core::View, files, problems, runs::RunService};
+use crate::{
+    Clock, CoreError, MobileCore, Storage, copies, core::View, files, groups::Order, problems,
+    runs::RunService,
+};
 
 const ACTIVE: &str = "active-account";
 const TASK: &str = "unfinished-task";
@@ -44,7 +47,9 @@ pub struct Account {
     pub(crate) own_posts: StdMutex<HashSet<Uuid>>,
     /// The highest privacy and words revisions that the server has answered for something of one's own, by path.
     pub(crate) revisions: StdMutex<HashMap<String, (i32, i32)>>,
-    /// Held while the copy of the profile is compared and replaced.
+    /// Which answer about each group is the newest.
+    pub(crate) groups: StdMutex<Order>,
+    /// Held while the copy of the profile or of a group is compared and replaced.
     pub(crate) keeping: Mutex<()>,
     /// The paths of the privacy choices whose request is running or waits here.
     pub(crate) choices: StdMutex<Vec<String>>,
@@ -91,6 +96,7 @@ impl Account {
             published: StdMutex::default(),
             own_posts: StdMutex::default(),
             revisions: StdMutex::default(),
+            groups: StdMutex::default(),
             keeping: Mutex::default(),
             choices: StdMutex::default(),
             noted: AtomicU64::default(),
@@ -188,6 +194,7 @@ fn social_folder(dir: &Path, id: Uuid) -> PathBuf {
 
 async fn delete_copies(tx: &mut SqliteConnection) -> Result<(), CoreError> {
     sqlx::query("DELETE FROM social_cache").execute(&mut *tx).await?;
+    sqlx::query("DELETE FROM own_posts").execute(&mut *tx).await?;
     sqlx::query("DELETE FROM saved_pictures").execute(tx).await?;
     Ok(())
 }
@@ -385,6 +392,7 @@ impl MobileCore {
         self.transfer_cancel();
         let sending = account.sending.lock().await;
         crate::core::locked(&self.0.comments).clear();
+        crate::core::locked(&self.0.new_ids).clear();
         let wiped = account.wipe_social(step == Step::SessionEnded).await;
         drop(sending);
         let mut done = self.log("delete social data", wiped);

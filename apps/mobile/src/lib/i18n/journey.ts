@@ -1,0 +1,53 @@
+const en = {
+  'journey.title': 'Journey',
+  'journey.private': 'Only you see this page.',
+  'journey.empty': 'Your first workout or photo will appear here.',
+  'journey.photosAsOf': 'Photos as of {time}',
+  'journey.photosMissing': 'Your photos appear here after a connection.',
+  'journey.photo': 'Your photo of {day}',
+  'journey.time': '{count} min',
+  'milestone.FIRST_WORKOUT': 'First workout',
+  'milestone.WORKOUTS_TOTAL': '{count} workouts so far',
+  'milestone.RUN_DISTANCE': 'First run of {km} km',
+  'milestone.RUN_DISTANCE_TOTAL': '{km} km of running in total',
+  'milestone.WEEKS_IN_A_ROW': '{count} weeks in a row with a workout',
+  'widget.title': 'Home screen widget',
+  'widget.week': 'Show this week',
+  'widget.week.hint': 'Example: "3 workouts this week · 125 min"',
+  'widget.plan': 'Show the next workout',
+  'widget.plan.hint': 'Example: "Sat 26 Dec, 18:00 · Leg day"',
+  'widget.off': 'Both are off, so the widget shows only the name of the app.',
+  'widget.seen':
+    'Anyone who looks at your home screen can read this. It can be up to an hour old, or older while the phone saves battery.',
+  'widget.placed': 'The widget is on your home screen.',
+  'widget.add': 'Add to home screen',
+  'widget.byHand': 'Press and hold an empty place on the home screen, then choose Widgets.',
+};
+
+const vi: Record<keyof typeof en, string> = {
+  'journey.title': 'Hành trình',
+  'journey.private': 'Chỉ mình bạn thấy trang này.',
+  'journey.empty': 'Buổi tập hoặc ảnh đầu tiên sẽ hiện ở đây.',
+  'journey.photosAsOf': 'Ảnh tính đến {time}',
+  'journey.photosMissing': 'Ảnh của bạn sẽ hiện ở đây khi có mạng.',
+  'journey.photo': 'Ảnh của bạn ngày {day}',
+  'journey.time': '{count} phút',
+  'milestone.FIRST_WORKOUT': 'Buổi tập đầu tiên',
+  'milestone.WORKOUTS_TOTAL': 'Đã tập {count} buổi',
+  'milestone.RUN_DISTANCE': 'Lần đầu chạy {km} km',
+  'milestone.RUN_DISTANCE_TOTAL': 'Tổng cộng đã chạy {km} km',
+  'milestone.WEEKS_IN_A_ROW': '{count} tuần liên tiếp có tập',
+  'widget.title': 'Tiện ích màn hình chính',
+  'widget.week': 'Hiện tuần này',
+  'widget.week.hint': 'Ví dụ: "Tuần này 3 buổi · 125 phút"',
+  'widget.plan': 'Hiện buổi tập tới',
+  'widget.plan.hint': 'Ví dụ: "Th 7, 26 thg 12, 18:00 · Tập chân"',
+  'widget.off': 'Cả hai đang tắt nên tiện ích chỉ hiện tên ứng dụng.',
+  'widget.seen':
+    'Ai nhìn màn hình chính của bạn cũng đọc được. Nội dung có thể cũ tới một giờ, hoặc lâu hơn khi máy tiết kiệm pin.',
+  'widget.placed': 'Tiện ích đang ở trên màn hình chính.',
+  'widget.add': 'Thêm vào màn hình chính',
+  'widget.byHand': 'Nhấn giữ chỗ trống trên màn hình chính, rồi chọn Tiện ích.',
+};
+
+export const journey = { en, vi };

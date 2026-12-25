@@ -465,6 +465,7 @@ async fn the_social_part_is_whole_or_missing() {
         [
             "account.json",
             "comments.json",
+            "groups.json",
             "hidden-posts.json",
             "people.json",
             "pictures/70000000-0000-4000-8000-000000000002.jpg",

@@ -10,6 +10,7 @@
   import { draftPicture } from '../../lib/pictures';
   import { posts } from '../../lib/posts.svelte';
   import { router } from '../../lib/router.svelte';
+  import { groupName } from '../groups/texts';
 
   const action = new Action();
 
@@ -45,7 +46,9 @@
                 )}
               </p>
               {#if post.errorKey}<p class="text-sm">{translateKey(post.errorKey)}</p>{/if}
-              <p class="text-sm text-muted">{t(`post.audience.${post.visibility}`)}</p>
+              <p class="text-sm text-muted">
+                {t(`post.audience.${post.visibility}`, { group: groupName(post.group?.name) })}
+              </p>
               {#if post.caption}<p class="line-clamp-2 text-sm">{post.caption}</p>{/if}
             </div>
           </div>

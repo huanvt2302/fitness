@@ -153,7 +153,8 @@ mod tests {
         std::fs::write(&picture, JPEG).unwrap();
         let draft = block_on(core.accept_picture(&picture)).unwrap();
         assert!(events.try_recv().is_err());
-        let request = PublishRequest { draft_id: draft.draft_id, caption: None, visibility: None };
+        let request =
+            PublishRequest { draft_id: draft.draft_id, caption: None, visibility: None, group_id: None };
         block_on(core.publish(request)).unwrap();
         assert_eq!(next(&events), AppEvent::PostsChanged);
 

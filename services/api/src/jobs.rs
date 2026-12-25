@@ -16,6 +16,7 @@ use crate::{
     account::{is_being_deleted, lock_person, mark_deleted, remove_content},
     auth::AuthAdmin,
     error::ApiError,
+    groups::delete_group,
     media::{forget_upload, upload_key},
     store::Store,
 };
@@ -38,6 +39,8 @@ pub enum Job {
     EraseContent(Uuid),
     /// Only for the deletion log: the comment is gone already, or [`sweep`] erases it later.
     EraseComment(Uuid),
+    /// Only for the deletion log: the group is gone already.
+    EraseGroup(Uuid),
     /// Deletes one stored file. With `only_if_unused`, only when no row names it.
     DeleteObject { key: String, only_if_unused: bool },
     /// Files and content first, then the sign-in user after an hour, then the profile after a day.
@@ -50,6 +53,7 @@ pub async fn enqueue(db: &mut PgConnection, job: &Job, delay: Duration) -> Resul
         Job::ErasePost(id) => ("ERASE_POST", serde_json::json!({ "id": id })),
         Job::EraseContent(id) => ("ERASE_CONTENT", serde_json::json!({ "id": id })),
         Job::EraseComment(id) => ("ERASE_COMMENT", serde_json::json!({ "id": id })),
+        Job::EraseGroup(id) => ("ERASE_GROUP", serde_json::json!({ "id": id })),
         Job::DeleteObject { key, only_if_unused } => {
             ("DELETE_OBJECT", serde_json::json!({ "key": key, "onlyIfUnused": only_if_unused }))
         }
@@ -220,7 +224,7 @@ impl Worker {
         match kind {
             "ERASE_POST" => erase_posts(db, Some(id()?), None).await.map(|()| Outcome::Done),
             "ERASE_CONTENT" => erase_posts(db, None, Some(id()?)).await.map(|()| Outcome::Done),
-            "ERASE_COMMENT" => Ok(Outcome::Done),
+            "ERASE_COMMENT" | "ERASE_GROUP" => Ok(Outcome::Done),
             "DELETE_OBJECT" => {
                 let key = payload["key"].as_str().ok_or(JobError::Unknown)?;
                 self.delete_object(db, key, payload["onlyIfUnused"] == true).await
@@ -476,6 +480,11 @@ async fn sweep(db: &PgPool) -> Result<(), JobError> {
         "DELETE FROM friendships
          WHERE status IN ('PENDING', 'DECLINED') AND created_at < now() - interval '30 days'",
         "DELETE FROM friend_invites WHERE expires_at <= now()",
+        // The same for invitations to groups.
+        "DELETE FROM group_members WHERE status <> 'JOINED' AND created_at < now() - interval '30 days'",
+        "DELETE FROM challenges WHERE end_date < (now() AT TIME ZONE 'UTC')::date - 30",
+        "DELETE FROM group_events WHERE starts_at < now() - interval '30 days'",
+        "DELETE FROM notifications WHERE created_at < now() - interval '90 days'",
         "DELETE FROM content_reports WHERE status <> 'OPEN' AND resolved_at < now() - interval '1 year'",
     ] {
         sqlx::query(sql).execute(&mut *tx).await?;
@@ -510,7 +519,7 @@ struct Deletion {
 fn parse(line: &str) -> Option<Deletion> {
     let mut parts = line.split(' ');
     let (micros, kind, id) = (parts.next()?, parts.next()?, parts.next()?);
-    let known = ["POST", "COMMENT", "CONTENT", "ACCOUNT"].contains(&kind) && parts.next().is_none();
+    let known = ["POST", "COMMENT", "CONTENT", "ACCOUNT", "GROUP"].contains(&kind) && parts.next().is_none();
     known.then_some(())?;
     Some(Deletion { micros: micros.parse().ok()?, kind: kind.to_owned(), id: id.parse().ok()? })
 }
@@ -550,6 +559,15 @@ async fn reapply(db: &PgPool, deletion: &Deletion) -> Result<(), JobError> {
         }
         "COMMENT" => {
             sqlx::query("DELETE FROM comments WHERE id = $1").bind(deletion.id).execute(&mut *tx).await?;
+        }
+        "GROUP" => {
+            let found: Option<i32> = sqlx::query_scalar("SELECT 1 FROM groups WHERE id = $1 FOR UPDATE")
+                .bind(deletion.id)
+                .fetch_optional(&mut *tx)
+                .await?;
+            if found.is_some() {
+                delete_group(&mut tx, deletion.id).await?;
+            }
         }
         _ => {
             sqlx::query("UPDATE posts SET deleted_at = now(), updated_at = now() WHERE id = $1 AND deleted_at IS NULL")

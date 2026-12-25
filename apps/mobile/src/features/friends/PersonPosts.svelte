@@ -23,7 +23,7 @@
   const none = $derived(pager.loaded && !pager.cursor && !posts.visible(pager.items, false).length);
 
   $effect(() => {
-    void posts.version;
+    void [posts.version, posts.published];
     untrack(() => void pager.reload());
   });
 </script>

@@ -104,10 +104,11 @@ pub fn visibility_text(value: PostVisibility) -> &'static str {
         PostVisibility::OnlyMe => "ONLY_ME",
         PostVisibility::Friends => "FRIENDS",
         PostVisibility::CloseFriends => "CLOSE_FRIENDS",
+        PostVisibility::SelectedGroup => "SELECTED_GROUP",
     }
 }
 
-/// An unknown value reads as the most private one.
+/// For answers, which never hold `SELECTED_GROUP`. An unknown value reads as the most private one.
 #[must_use]
 pub fn visibility(text: &str) -> PostVisibility {
     match text {

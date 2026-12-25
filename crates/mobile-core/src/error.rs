@@ -14,6 +14,9 @@ pub enum CoreError {
     Validation(#[from] ValidationError),
     #[error("not found")]
     NotFound,
+    /// Something in a group, while the group itself is still there.
+    #[error("not found in the group")]
+    ItemGone,
     #[error("conflict: {0}")]
     Conflict(&'static str),
     #[error("conflict in {0}: {1}")]
@@ -112,6 +115,7 @@ impl From<&CoreError> for IpcError {
         match error {
             CoreError::Validation(e) => with_field(ErrorCode::Validation, e.field, e.reason),
             CoreError::NotFound => ErrorCode::NotFound.into(),
+            CoreError::ItemGone => with_field(ErrorCode::NotFound, "item", "gone"),
             CoreError::Conflict(_) | CoreError::Transition(_) => ErrorCode::Conflict.into(),
             CoreError::ConflictIn(field, reason) => with_field(ErrorCode::Conflict, field, reason),
             CoreError::Health(HealthError::PermissionDenied) => ErrorCode::PermissionDenied.into(),

@@ -25,4 +25,15 @@
     <string name="rest_over">Rest is over</string>
     <string name="health_rationale_title">How FitnessCircle uses health data</string>
     <string name="health_rationale_text">FitnessCircle reads the workouts, distance, heart rate and steps that you allow, to show your own history and progress. It is read only: nothing is written to Health Connect. The data stays on this phone and is never sent to a server. It is not used for advertising. You can turn off each permission at any time in Health Connect.</string>
+    <string name="widget_name" translatable="false">FitnessCircle</string>
+    <string name="widget_description">Your week and next workout</string>
+    <string name="widget_open">Open the app</string>
+    <plurals name="widget_week">
+        <item quantity="one">%1$d workout this week · %2$d min</item>
+        <item quantity="other">%1$d workouts this week · %2$d min</item>
+    </plurals>
+    <string name="widget_goal">%1$d of %2$d</string>
+    <!-- Day, time and name of a planned workout. -->
+    <string name="widget_plan">%1$s, %2$s · %3$s</string>
+    <string name="widget_no_plan">Nothing planned</string>
 </resources>

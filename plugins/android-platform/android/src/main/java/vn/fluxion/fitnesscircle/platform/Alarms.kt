@@ -197,7 +197,10 @@ class ReminderAnswerReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val answer = intent.data?.scheme ?: return
         val id = intent.data?.schemeSpecificPart?.toLongOrNull() ?: return
-        inBackground { Alarms.answer(context, id, answer) }
+        inBackground {
+            Alarms.answer(context, id, answer)
+            FitnessWidget.read(context)
+        }
     }
 }
 
@@ -210,6 +213,7 @@ class RescheduleReceiver : BroadcastReceiver() {
             if (intent.action == Intent.ACTION_BOOT_COMPLETED || intent.action == Intent.ACTION_MY_PACKAGE_REPLACED) {
                 RecordingService.showInterrupted(context)
             }
+            FitnessWidget.read(context)
         }
     }
 }

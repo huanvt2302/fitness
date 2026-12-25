@@ -14,6 +14,7 @@
   import { people } from '../../lib/people.svelte';
   import { posts } from '../../lib/posts.svelte';
   import { router } from '../../lib/router.svelte';
+  import Bell from '../notifications/Bell.svelte';
   import PendingPosts from './PendingPosts.svelte';
   import PostList from './PostList.svelte';
 
@@ -74,6 +75,7 @@
 
 <Screen title={t('feed.title')} back={false}>
   {#snippet actions()}
+    <Bell />
     <IconButton icon="refresh" label={t('app.refresh')} busy={pager.busy} onclick={refresh} />
   {/snippet}
   <Button kind="primary" icon="photo" onclick={() => router.push({ name: 'compose' })}>

@@ -150,6 +150,15 @@ pub struct ReminderState {
     pub background_restricted: bool,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WidgetState {
+    /// The home screen lets an app ask for a place.
+    pub can_add: bool,
+    /// Widgets on the home screen now.
+    pub placed: u32,
+}
+
 #[derive(Deserialize)]
 struct BootCount {
     count: i64,
@@ -325,6 +334,20 @@ impl<R: Runtime> AndroidPlatform<R> {
 
     pub async fn rest_hide(&self) -> Result<(), PlatformError> {
         self.call("restHide", Nothing {}).await
+    }
+
+    pub async fn widget_state(&self) -> Result<WidgetState, PlatformError> {
+        self.call("widgetState", Nothing {}).await
+    }
+
+    /// Android asks the person where the widget goes. `Unavailable` when the home screen cannot do that.
+    pub async fn widget_add(&self) -> Result<(), PlatformError> {
+        self.call("widgetAdd", Nothing {}).await
+    }
+
+    /// The widget reads its text from the core again, soon after this has returned.
+    pub async fn widget_refresh(&self) -> Result<(), PlatformError> {
+        self.call("widgetRefresh", Nothing {}).await
     }
 
     pub async fn secret_store(&self, name: &str, value: &str) -> Result<(), PlatformError> {

@@ -50,12 +50,26 @@ pub async fn now(app: &AppHandle) -> Now {
     Now::read(&SystemClock, *count.await, TimeZone::system())
 }
 
-/// Gives Android the alarms of the plan. A failure does not undo what the person did.
+/// Gives Android the alarms of the plan, and the widget its new text. A failure does not undo what the person did.
 pub async fn set_reminders(app: &AppHandle, account: &Account) {
-    let _order = ALARMS.lock().await;
-    match reminders::rebuild(&account.storage, &now(app).await).await {
-        Ok(alarms) => replace_alarms(app, alarms).await,
-        Err(error) => eprintln!("reminders could not be calculated: {error}"),
+    {
+        let _order = ALARMS.lock().await;
+        match reminders::rebuild(&account.storage, &now(app).await).await {
+            Ok(alarms) => replace_alarms(app, alarms).await,
+            Err(error) => eprintln!("reminders could not be calculated: {error}"),
+        }
+    }
+    refresh_widget(app, account).await;
+}
+
+/// The widget reads its text itself, later and without this lock.
+pub async fn refresh_widget(app: &AppHandle, _account: &Account) {
+    show_widget(app).await;
+}
+
+async fn show_widget(app: &AppHandle) {
+    if let Err(error) = app.android_platform().widget_refresh().await {
+        eprintln!("the widget could not be refreshed: {error}");
     }
 }
 
@@ -148,6 +162,7 @@ impl AccountObserver for Android {
         let _order = ALARMS.lock().await;
         replace_alarms(&self.0, Alarms::default()).await;
         show_rest(&self.0, 0, None).await;
+        show_widget(&self.0).await;
     }
 }
 

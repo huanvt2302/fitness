@@ -33,15 +33,17 @@
   const cancel = () => apply(change(action, () => call('friends_cancel', { userId })));
   const setClose = (on: boolean) => apply(change(action, () => call('friends_set_close', { userId, on })));
 
-  async function confirmed(what: 'remove' | 'block', work: () => Promise<Relationship>) {
+  async function confirmed(what: 'remove' | 'block', more: string, work: () => Promise<Relationship>) {
     const title = t(`person.${what}.title`, { name: user.displayName });
-    if (await router.confirm(title, [t(`person.${what}.text`)], t(`person.${what}`))) {
+    if (await router.confirm(title, [t(`person.${what}.text`), more], t(`person.${what}`))) {
       await apply(change(action, work));
     }
   }
 
-  const remove = () => confirmed('remove', () => call('friends_remove', { userId }));
-  const block = () => confirmed('block', () => call('friends_set_blocked', { userId, on: true }));
+  const remove = () =>
+    confirmed('remove', t('person.remove.groups'), () => call('friends_remove', { userId }));
+  const block = () =>
+    confirmed('block', t('block.groups'), () => call('friends_set_blocked', { userId, on: true }));
 </script>
 
 {#if kind !== 'MYSELF'}

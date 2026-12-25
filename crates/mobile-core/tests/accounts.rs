@@ -47,7 +47,14 @@ fn db(dir: &Path, id: Uuid, suffix: &str) -> std::path::PathBuf {
 
 async fn publish(phone: &Phone, core: &MobileCore, caption: &str) -> Uuid {
     let draft_id = phone.draft(core).await.draft_id;
-    core.publish(PublishRequest { draft_id, caption: Some(caption.into()), visibility: None }).await.unwrap();
+    core.publish(PublishRequest {
+        draft_id,
+        caption: Some(caption.into()),
+        visibility: None,
+        group_id: None,
+    })
+    .await
+    .unwrap();
     draft_id
 }
 

@@ -2,13 +2,17 @@
 
 pub mod account;
 pub mod auth;
+pub mod challenges;
 pub mod config;
 pub mod error;
+pub mod events;
 pub mod export;
+pub mod groups;
 pub mod interactions;
 pub mod jobs;
 pub mod limits;
 pub mod media;
+pub mod notifications;
 pub mod pages;
 pub mod people;
 pub mod posts;
@@ -59,6 +63,10 @@ pub fn router(app: App) -> Router {
                 .merge(interactions::routes())
                 .merge(reports::routes())
                 .merge(export::routes())
+                .merge(groups::routes())
+                .merge(challenges::routes())
+                .merge(events::routes())
+                .merge(notifications::routes())
                 .merge(pages::routes()),
         )
         .fallback(|| async { error::ApiError::NotFound })

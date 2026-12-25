@@ -9,6 +9,7 @@ use tauri::{AppHandle, State, Wry};
 use tauri_plugin_android_platform::{AndroidPlatformExt, HealthState, PlatformError};
 
 use crate::{
+    android,
     commands::{Reply, failed},
     health_source::{HealthConnect, health_error},
 };
@@ -49,7 +50,10 @@ pub async fn health_sync(
     let source = HealthConnect::<Wry>(platform.inner());
     let account = core.signed_in().await.map_err(failed)?;
     let now = SystemClock.wall_ms();
-    health::sync(&account.storage, &source, now, request.automatic).await.map_err(failed)
+    let result = health::sync(&account.storage, &source, now, request.automatic).await;
+    // Also after a failure, because a part may have arrived.
+    android::refresh_widget(&app, &account).await;
+    result.map_err(failed)
 }
 
 #[tauri::command]
@@ -60,6 +64,7 @@ pub async fn health_disconnect(
 ) -> Reply<HealthStatus> {
     let account = core.signed_in().await.map_err(failed)?;
     health::disconnect(&account.storage, request.delete_imported).await.map_err(failed)?;
+    android::refresh_widget(&app, &account).await;
     status(&core, read(app.android_platform().health_state().await)?).await
 }
 
@@ -95,9 +100,15 @@ pub async fn activity_origin(
 }
 
 #[tauri::command]
-pub async fn overlap_resolve(core: State<'_, MobileCore>, request: OverlapRequest) -> Reply<ActivityOrigin> {
+pub async fn overlap_resolve(
+    app: AppHandle,
+    core: State<'_, MobileCore>,
+    request: OverlapRequest,
+) -> Reply<ActivityOrigin> {
     let account = core.signed_in().await.map_err(failed)?;
-    overlap::choose(&account.storage, request).await.map_err(failed)
+    let origin = overlap::choose(&account.storage, request).await.map_err(failed)?;
+    android::refresh_widget(&app, &account).await;
+    Ok(origin)
 }
 
 fn read(state: Result<HealthState, PlatformError>) -> Reply<Read> {

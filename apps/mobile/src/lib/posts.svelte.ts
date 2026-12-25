@@ -10,6 +10,8 @@ class Posts {
   pending = $state.raw<PendingPost[]>([]);
   /** Counts the changes of unsent posts that Rust reported. The feed reads them again. */
   reports = $state(0);
+  /** Counts the times that unsent posts were published. Lists read again when this changes too. */
+  published = $state(0);
   #latest = new SvelteMap<string, Post>();
   #removed = new SvelteSet<string>();
   /** Posts with a change whose answer was lost, until the server says what they are now. */
@@ -107,7 +109,9 @@ class Posts {
     const before = this.pending;
     const now = (await call('post_pending')).filter((post) => post.state !== 'PUBLISHED');
     this.pending = now;
-    return before.map((post) => post.postId).filter((id) => !now.some((post) => post.postId === id));
+    const gone = before.map((post) => post.postId).filter((id) => !now.some((post) => post.postId === id));
+    if (gone.length) this.published++;
+    return gone;
   }
 
   /** Shows the answer of a command at once. */

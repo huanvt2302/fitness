@@ -11,6 +11,7 @@
   import { postPicture } from '../../lib/pictures';
   import { router } from '../../lib/router.svelte';
   import { posts } from '../../lib/posts.svelte';
+  import { groupName } from '../groups/texts';
   import Picture from './Picture.svelte';
   import { dropMissing, openPostMenu } from './postActions';
   import Reactions from './Reactions.svelte';
@@ -73,11 +74,19 @@
     {#if post.privacyRevision !== null}
       <p class="flex gap-2 text-sm text-muted">
         <Icon name="lock" size={18} /><span class="min-w-0">
-          {t(`post.audience.${(!unsure && post.visibility) || 'unsure'}`)}
+          {t(`post.audience.${(!unsure && post.visibility) || 'unsure'}`, {
+            group: groupName(post.group?.name),
+          })}
         </span>
       </p>
     {:else if unsure}
       <p class="text-sm text-muted">{t('post.unsure')}</p>
+    {:else if post.group}
+      <p class="flex gap-2 text-sm text-muted">
+        <Icon name="friends" size={18} /><span class="min-w-0">
+          {t('post.inGroup', { group: groupName(post.group.name) })}
+        </span>
+      </p>
     {/if}
     <Reactions {post} action={reacting} />
     <ErrorBox error={action.error ?? reacting.error} />

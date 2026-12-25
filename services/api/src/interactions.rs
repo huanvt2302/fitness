@@ -15,7 +15,7 @@ use fitness_contracts::{
     Comment, Page, Post, ReactionKind,
     rest::{CreateCommentBody, ReactionBody},
 };
-use sqlx::{AssertSqlSafe, PgPool, Row, postgres::PgRow};
+use sqlx::{AssertSqlSafe, PgConnection, PgPool, Row, postgres::PgRow};
 use uuid::Uuid;
 
 use crate::{
@@ -23,17 +23,21 @@ use crate::{
     error::ApiError,
     jobs::{Job, enqueue},
     limits::Limit,
+    notifications::{Kind, notify},
     posts::{PageQuery, Window, one, visible_author},
     shared::{CARD, Cursor, Member, Path, card},
 };
 
 macro_rules! writer_shown {
     () => {
-        "u.deletion_requested_at IS NULL AND NOT is_blocked($1, u.id) AND NOT is_blocked(p.author_id, u.id)"
+        "u.deletion_requested_at IS NULL AND NOT is_blocked($1, u.id) AND NOT is_blocked(p.author_id, u.id)
+         AND (p.group_id IS NULL OR u.id = $1 OR (is_group_member(p.group_id, $1)
+           AND (u.id = p.author_id OR is_group_member(p.group_id, u.id))))"
     };
 }
 /// Leaves out reactions of people being deleted, and of people in a block with the viewer (`$1`) or with the
-/// author of the post (`p`). The writer's profile has the alias `u`.
+/// author of the post (`p`). Below a post for a group, also of people who are not in it now. Someone who has left it
+/// sees only their own words. The writer's profile has the alias `u`.
 pub const WRITER_SHOWN: &str = writer_shown!();
 
 /// The same rule for a comment `c`. Whether the viewer can see the post is a separate question.
@@ -62,18 +66,32 @@ async fn react(
     body: Result<Json<ReactionBody>, JsonRejection>,
 ) -> Result<Json<Post>, ApiError> {
     let Json(body) = body?;
-    sqlx::query(
+    let mut tx = app.db.begin().await?;
+    // `xmax` is 0 for a new row.
+    let is_first: Option<bool> = sqlx::query_scalar(
         "INSERT INTO reactions (post_id, user_id, kind)
          SELECT p.id, $1, $3 FROM posts p WHERE p.id = $2 AND can_view_post($1, p.id)
-         ON CONFLICT (post_id, user_id) DO UPDATE SET kind = excluded.kind",
+         ON CONFLICT (post_id, user_id) DO UPDATE SET kind = excluded.kind RETURNING xmax = 0",
     )
     .bind(viewer)
     .bind(post)
     .bind(reaction_text(body.kind))
-    .execute(&app.db)
+    .fetch_optional(&mut *tx)
     .await?;
+    if is_first == Some(true) {
+        tell_author(&mut tx, Kind::PostReaction, viewer, post).await?;
+    }
+    tx.commit().await?;
     // Answers 404 when the person cannot see the post. Nothing was stored then.
     Ok(Json(one(&app.db, viewer, post).await?))
+}
+
+async fn tell_author(db: &mut PgConnection, kind: Kind, viewer: Uuid, post: Uuid) -> Result<(), ApiError> {
+    let author: Uuid = sqlx::query_scalar("SELECT author_id FROM posts WHERE id = $1")
+        .bind(post)
+        .fetch_one(&mut *db)
+        .await?;
+    notify(db, kind, viewer, post, &[author]).await
 }
 
 async fn take_back(
@@ -149,6 +167,7 @@ async fn create(
     app.limits.check(viewer, Limit::Comment)?;
     let Json(body) = body?;
     let text = fitness_domain::social::comment(&body.body)?;
+    let mut tx = app.db.begin().await?;
     let stored = sqlx::query(
         "INSERT INTO comments (id, post_id, author_id, body)
          SELECT $3, p.id, $1, $4 FROM posts p WHERE p.id = $2 AND can_view_post($1, p.id)
@@ -158,9 +177,13 @@ async fn create(
     .bind(post)
     .bind(body.id)
     .bind(text)
-    .execute(&app.db)
+    .execute(&mut *tx)
     .await?
     .rows_affected();
+    if stored > 0 {
+        tell_author(&mut tx, Kind::PostComment, viewer, post).await?;
+    }
+    tx.commit().await?;
     if stored == 0 {
         check_repeat(&app.db, viewer, post, body.id).await?;
     }

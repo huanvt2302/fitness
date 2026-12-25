@@ -77,7 +77,8 @@ async fn upload(app: &Router, user: Uuid, bytes: Vec<u8>) -> (Uuid, StatusCode, 
 
 async fn publish(db: &PgPool, author: Uuid, media: Uuid, visibility: &str) -> Uuid {
     let post = Uuid::new_v4();
-    sqlx::query("INSERT INTO posts (id, author_id, visibility) VALUES ($1, $2, $3)")
+    // The group is one that nobody is in.
+    sqlx::query("INSERT INTO posts (id, author_id, visibility, group_id) VALUES ($1, $2, $3, CASE WHEN $3 = 'SELECTED_GROUP' THEN gen_random_uuid() END)")
         .bind(post)
         .bind(author)
         .bind(visibility)

@@ -194,7 +194,7 @@ impl Board {
         }
     }
 
-    fn day(&self, day: Date) -> PlanDay {
+    pub fn day(&self, day: Date) -> PlanDay {
         let mut workouts: Vec<PlannedWorkout> = Vec::new();
         for plan in self.plans.iter().filter(|plan| !plan.schedule.is_rest_day) {
             for at in plan.schedule.occurrences(day, day) {

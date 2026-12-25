@@ -175,7 +175,7 @@ async fn a_new_sign_in_never_continues_an_old_deletion() {
 async fn waiting_post(phone: &Phone, core: &MobileCore) {
     phone.server.fault("POST /media/uploads", Fault::Before(500));
     let draft_id = phone.draft(core).await.draft_id;
-    core.publish(PublishRequest { draft_id, caption: None, visibility: None }).await.unwrap();
+    core.publish(PublishRequest { draft_id, caption: None, visibility: None, group_id: None }).await.unwrap();
     eventually("tried", async || phone.server.with(|s| s.faults.is_empty())).await;
 }
 

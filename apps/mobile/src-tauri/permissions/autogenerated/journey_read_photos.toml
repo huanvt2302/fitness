@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-journey-read-photos"
+description = "Enables the journey_read_photos command without any pre-configured scope."
+commands.allow = ["journey_read_photos"]
+
+[[permission]]
+identifier = "deny-journey-read-photos"
+description = "Denies the journey_read_photos command without any pre-configured scope."
+commands.deny = ["journey_read_photos"]

@@ -21,7 +21,7 @@ const ANONYMOUS: (u32, Duration) = (60, MINUTE);
 /// A few megabytes at most for each table.
 const MAX_ENTRIES: usize = 50_000;
 
-/// Values are in specs/phase-1-design.md.
+/// Values are in specs/phase-1-design.md and specs/phase-6-design.md.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Limit {
     Read,
@@ -34,6 +34,9 @@ pub enum Limit {
     Post,
     Comment,
     Report,
+    GroupInvite,
+    /// New groups, challenges and events together.
+    GroupItem,
 }
 
 impl Limit {
@@ -45,6 +48,8 @@ impl Limit {
             Self::FriendRequest => (20, HOUR),
             Self::InviteAccept => (10, HOUR),
             Self::InviteCreate | Self::Report => (20, DAY),
+            Self::GroupInvite => (50, DAY),
+            Self::GroupItem => (30, DAY),
             Self::Upload => (60, HOUR),
             Self::Post => (30, HOUR),
         }

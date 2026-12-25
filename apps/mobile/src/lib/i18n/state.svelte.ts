@@ -5,8 +5,10 @@ import { common } from './common';
 import { data } from './data';
 import { fields } from './fields';
 import { friends } from './friends';
+import { groups } from './groups';
 import { gym } from './gym';
 import { health } from './health';
+import { journey } from './journey';
 import { plan } from './plan';
 import { posts } from './posts';
 import { progress } from './progress';
@@ -27,6 +29,8 @@ export const parts = {
   health,
   run,
   data,
+  groups,
+  journey,
 };
 
 const en = {
@@ -43,6 +47,8 @@ const en = {
   ...health.en,
   ...run.en,
   ...data.en,
+  ...groups.en,
+  ...journey.en,
 };
 
 export type MessageKey = keyof typeof en;
@@ -61,6 +67,8 @@ const vi: Record<MessageKey, string> = {
   ...health.vi,
   ...run.vi,
   ...data.vi,
+  ...groups.vi,
+  ...journey.vi,
 };
 
 export const messages = { en, vi };
@@ -85,7 +93,16 @@ export function t(key: MessageKey, values: Values = {}): string {
   return messages[locale][key].replace(/\{(\w+)\}/g, (_, name: string) => String(values[name] ?? ''));
 }
 
-type Counted = 'signOut.unsent' | 'post.comments' | 'count.workouts' | 'count.sets' | 'gym.set.reps';
+type Counted =
+  | 'signOut.unsent'
+  | 'post.comments'
+  | 'count.workouts'
+  | 'count.sets'
+  | 'count.people'
+  | 'gym.set.reps'
+  | 'groups.waiting'
+  | 'challenge.imported'
+  | 'challenge.noDistance';
 
 export function plural(key: Counted, count: number): string {
   const form = new Intl.PluralRules(locale).select(count) === 'one' ? 'one' : 'other';

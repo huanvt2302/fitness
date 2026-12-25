@@ -7,9 +7,12 @@ import { useLanguage } from '../lib/i18n';
 import type {
   ActiveRun,
   AppEvent,
+  Challenge,
   Commands,
   ErrorCode,
   FieldError,
+  GroupDetail,
+  GroupEvent,
   IpcError,
   MyProfile,
   OwnProfile,
@@ -23,6 +26,8 @@ import { addDays, today } from '../lib/dates';
 import { me } from '../lib/me.svelte';
 import { notice } from '../lib/notice.svelte';
 import { posts } from '../lib/posts.svelte';
+import { groups } from '../lib/groups.svelte';
+import { notifications } from '../lib/notifications.svelte';
 import { healthStatus } from './fitness';
 import { run } from '../lib/run.svelte';
 import { settings } from '../lib/settings.svelte';
@@ -68,12 +73,52 @@ export const post = (id: string, changes: Partial<Post> = {}): Post => ({
   reactions: [],
   myReaction: null,
   commentCount: 0,
+  group: null,
   ...changes,
 });
 
 export const person = (kind: RelationshipKind, isCloseFriend = false): Person => ({
   user: binh,
   relationship: { kind, isCloseFriend },
+});
+
+/** A group that An owns, with Binh in it. */
+export const group = (changes: Partial<GroupDetail> = {}): GroupDetail => ({
+  id: 'g1',
+  name: 'Lake runners',
+  owner: an,
+  isOwner: true,
+  members: [{ user: an, relationship: { kind: 'MYSELF', isCloseFriend: false } }, person('FRIEND')],
+  invited: [],
+  challenges: [],
+  events: [],
+  ...changes,
+});
+
+export const challenge = (changes: Partial<Challenge> = {}): Challenge => ({
+  id: 'c1',
+  creator: an,
+  title: 'December moves',
+  kind: 'WORKOUTS',
+  target: 10,
+  startDate: addDays(today(), -5),
+  endDate: addDays(today(), 5),
+  numbers: [],
+  canDelete: true,
+  ...changes,
+});
+
+export const groupEvent = (changes: Partial<GroupEvent> = {}): GroupEvent => ({
+  id: 'e1',
+  creator: an,
+  title: 'Sunday run',
+  place: 'At the lake',
+  note: 'Bring water',
+  startsAtMs: Date.now() + 86_400_000,
+  answers: [],
+  canChange: true,
+  canDelete: true,
+  ...changes,
 });
 
 const RETRYABLE: ErrorCode[] = ['OFFLINE', 'RATE_LIMITED', 'STORAGE', 'INTERNAL'];
@@ -178,6 +223,10 @@ export async function open(state: SessionState, handlers: Handlers = {}) {
     post_get: ({ postId }) => post(postId),
     comment_list: () => empty,
     friends_list: () => empty,
+    group_list: () => ({ lists: { groups: [], invites: [], declined: [] }, savedAtMs: null }),
+    group_get: () => ({ group: group(), savedAtMs: null }),
+    group_posts: () => empty,
+    notification_unread: () => ({ count: 0 }),
     activity_list: () => empty,
     plan_get: ({ fromDate, toDate }) => {
       const days = [];
@@ -240,6 +289,8 @@ export async function closeApp() {
   session.status = undefined;
   me.reset();
   posts.reset();
+  groups.reset();
+  notifications.reset();
   run.tell(null);
   notice.clear();
   // Without a core, the settings follow the phone again.

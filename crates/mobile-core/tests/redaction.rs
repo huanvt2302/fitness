@@ -98,7 +98,8 @@ async fn the_log_of_a_whole_visit_holds_nothing_personal() {
     problems::write_panic(phone.dir.path(), "0.5.0", 1, "src/runs.rs:1:2");
     core.problems_at_start("0.5.0", Some((2, "ANR")));
     let draft_id = phone.draft(&core).await.draft_id;
-    let post = PublishRequest { draft_id, caption: Some("secret caption".into()), visibility: None };
+    let post =
+        PublishRequest { draft_id, caption: Some("secret caption".into()), visibility: None, group_id: None };
     core.publish(post).await.unwrap();
     eventually("refused", async || {
         phone.clock.advance(1000);

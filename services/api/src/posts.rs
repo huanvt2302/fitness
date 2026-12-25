@@ -12,20 +12,22 @@ use axum::{
     routing::{get, post, put},
 };
 use fitness_contracts::{
-    Page, Post,
+    GroupRef, Page, Post, PostVisibility,
     rest::{CreatePostBody, UpdatePostBody},
 };
 use fitness_domain::social::caption;
 use serde::{Deserialize, de::DeserializeOwned};
-use sqlx::{AssertSqlSafe, PgPool, Row, postgres::PgRow};
+use sqlx::{AssertSqlSafe, PgConnection, PgPool, Row, postgres::PgRow};
 use uuid::Uuid;
 
 use crate::{
     App,
     error::ApiError,
+    groups::{hold_membership, others},
     interactions::{COMMENT_SHOWN, WRITER_SHOWN},
     jobs::{Job, enqueue},
     limits::Limit,
+    notifications::{Kind, notify},
     shared::{
         CARD, Cursor, MAX_PAGE_SIZE, Member, PAGE_SIZE, Path, card, is_visible, not_widened_by, visibility,
         visibility_text,
@@ -33,7 +35,7 @@ use crate::{
 };
 
 /// The years 1970 to 9999. PostgreSQL would answer other times in a made-up cursor with an error.
-const CURSOR_MICROS: RangeInclusive<i64> = 0..=253_402_300_799_999_999;
+pub const CURSOR_MICROS: RangeInclusive<i64> = 0..=253_402_300_799_999_999;
 
 pub fn routes() -> Router<App> {
     Router::new()
@@ -135,14 +137,17 @@ async fn page(
     Ok(Page { items: assemble(db, viewer, &ids).await?, next_cursor })
 }
 
-/// Makes the posts as `viewer` may see them, in the given order. Leaves out what they may not see.
+/// Makes the posts as `viewer` may see them, in the given order. Leaves out what they may not see. The audience
+/// `SELECTED_GROUP` is never named, because an app from before groups could not read the answer. See
+/// `Post::name_group_audience`.
 pub async fn assemble(db: &PgPool, viewer: Uuid, ids: &[Uuid]) -> Result<Vec<Post>, ApiError> {
     if ids.is_empty() {
         return Ok(Vec::new());
     }
     let sql = format!(
         "SELECT p.id, {CARD}, p.caption,
-           CASE WHEN p.author_id = $1 THEN p.visibility END AS visibility,
+           CASE WHEN p.author_id = $1 AND p.visibility <> 'SELECTED_GROUP' THEN p.visibility END AS visibility,
+           g.id AS group_id, g.name AS group_name,
            CASE WHEN p.author_id = $1 THEN p.words_revision END AS words_revision,
            CASE WHEN p.author_id = $1 THEN p.privacy_revision END AS privacy_revision,
            (extract(epoch FROM p.published_at) * 1000000)::bigint AS micros,
@@ -160,6 +165,7 @@ pub async fn assemble(db: &PgPool, viewer: Uuid, ids: &[Uuid]) -> Result<Vec<Pos
          FROM unnest($2::uuid[]) WITH ORDINALITY AS wanted (id, place)
          JOIN posts p ON p.id = wanted.id
          JOIN profiles u ON u.id = p.author_id
+         LEFT JOIN groups g ON g.id = p.group_id AND is_group_member(g.id, $1)
          WHERE can_view_post($1, p.id)
          ORDER BY wanted.place"
     );
@@ -169,6 +175,8 @@ pub async fn assemble(db: &PgPool, viewer: Uuid, ids: &[Uuid]) -> Result<Vec<Pos
 
 fn from_row(row: &PgRow) -> Result<Post, sqlx::Error> {
     let micros: i64 = row.try_get("micros")?;
+    let group: Option<Uuid> = row.try_get("group_id")?;
+    let group_name = row.try_get("group_name")?;
     Ok(Post {
         id: row.try_get("id")?,
         author: card(row)?,
@@ -181,6 +189,7 @@ fn from_row(row: &PgRow) -> Result<Post, sqlx::Error> {
         reactions: json(row, "reactions")?,
         my_reaction: json(row, "my_reaction")?,
         comment_count: row.try_get("comment_count")?,
+        group: group.map(|id| GroupRef { id, name: group_name }),
     })
 }
 
@@ -244,6 +253,11 @@ async fn create(
     let &[media] = body.media_ids.as_slice() else {
         return Err(ApiError::Invalid("mediaIds", "count"));
     };
+    match (body.visibility, body.group_id) {
+        (Some(PostVisibility::SelectedGroup), None) => return Err(ApiError::Invalid("groupId", "required")),
+        (Some(PostVisibility::SelectedGroup), Some(_)) | (_, None) => {}
+        _ => return Err(ApiError::Invalid("groupId", "invalid")),
+    }
     body.caption = body.caption.as_deref().map(caption).transpose()?.flatten();
     store(&app.db, viewer, media, &body).await?;
     Ok((StatusCode::CREATED, Json(one(&app.db, viewer, body.id).await?)))
@@ -254,13 +268,14 @@ async fn store(db: &PgPool, author: Uuid, media: Uuid, body: &CreatePostBody) ->
     let mut tx = db.begin().await?;
     // A second request with the same ID waits here until the first one has finished.
     let created = sqlx::query(
-        "INSERT INTO posts (id, author_id, caption, visibility) VALUES ($1, $2, $3, $4)
+        "INSERT INTO posts (id, author_id, caption, visibility, group_id) VALUES ($1, $2, $3, $4, $5)
          ON CONFLICT (id) DO NOTHING",
     )
     .bind(body.id)
     .bind(author)
     .bind(&body.caption)
-    .bind(visibility_text(body.visibility.unwrap_or(fitness_contracts::PostVisibility::OnlyMe)))
+    .bind(visibility_text(body.visibility.unwrap_or(PostVisibility::OnlyMe)))
+    .bind(body.group_id)
     .execute(&mut *tx)
     .await?
     .rows_affected()
@@ -272,6 +287,9 @@ async fn store(db: &PgPool, author: Uuid, media: Uuid, body: &CreatePostBody) ->
         .await?;
     if own && !created {
         return Ok(());
+    }
+    if let Some(group) = body.group_id {
+        hold_membership(&mut tx, author, group).await?;
     }
     let attached = sqlx::query(
         "UPDATE post_media SET post_id = $1, updated_at = now()
@@ -291,6 +309,10 @@ async fn store(db: &PgPool, author: Uuid, media: Uuid, body: &CreatePostBody) ->
     if !own {
         return Err(ApiError::Conflict);
     }
+    if let Some(group) = body.group_id {
+        let recipients = others(&mut tx, group, author).await?;
+        notify(&mut tx, Kind::GroupPost, author, group, &recipients).await?;
+    }
     tx.commit().await?;
     Ok(())
 }
@@ -308,6 +330,9 @@ async fn update(
     let Json(body) = body?;
     let new_caption = body.caption.as_deref().map(caption).transpose()?;
     let mut tx = app.db.begin().await?;
+    if let Some(to) = body.visibility {
+        check_audience(&mut tx, viewer, id, to).await?;
+    }
     let checked: Option<(bool, bool)> = sqlx::query_as(
         "WITH found AS (
            SELECT id, NOT $3 OR COALESCE(words_revision = $5, false) AS words,
@@ -349,6 +374,30 @@ async fn update(
         Some((true, true)) => Ok(Json(one(&app.db, viewer, id).await?)),
         Some((words, privacy)) => Err(ApiError::Outdated { words: !words, privacy: !privacy }),
         None => Err(refusal(&app.db, viewer, id).await),
+    }
+}
+
+/// A post made for a group can only be for that group or for its author, and any other post never for a group (J3).
+/// The group of a post never changes, so this needs no lock on the post.
+async fn check_audience(
+    db: &mut PgConnection,
+    viewer: Uuid,
+    id: Uuid,
+    to: PostVisibility,
+) -> Result<(), ApiError> {
+    let group: Option<Option<Uuid>> = sqlx::query_scalar(
+        "SELECT group_id FROM posts WHERE id = $2 AND author_id = $1 AND can_view_post($1, $2)",
+    )
+    .bind(viewer)
+    .bind(id)
+    .fetch_optional(&mut *db)
+    .await?;
+    match (group, to) {
+        // Someone else's, or not there. The caller answers that.
+        (None, _) | (Some(_), PostVisibility::OnlyMe) => Ok(()),
+        (Some(Some(group)), PostVisibility::SelectedGroup) => hold_membership(db, viewer, group).await,
+        (Some(None), PostVisibility::Friends | PostVisibility::CloseFriends) => Ok(()),
+        _ => Err(ApiError::Invalid("visibility", "groupFixed")),
     }
 }
 

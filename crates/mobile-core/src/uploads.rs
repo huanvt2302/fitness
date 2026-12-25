@@ -18,7 +18,9 @@ use crate::{
     accounts::draft_name,
     api::{Call, is_final},
     core::locked,
-    files,
+    files, groups,
+    storage::Storage,
+    text::{id, invalid},
 };
 
 const FIRST_DELAY: Duration = Duration::from_secs(5);
@@ -39,17 +41,25 @@ struct Row {
     attempts: i64,
     last_error_key: Option<String>,
     created_at_ms: i64,
+    group_id: Option<String>,
 }
 
 const COLUMNS: &str =
-    "post_id, media_id, caption, visibility, state, attempts, last_error_key, created_at_ms";
+    "post_id, media_id, caption, visibility, state, attempts, last_error_key, created_at_ms, group_id";
 
 impl Row {
     fn id(&self) -> Result<Uuid, CoreError> {
         Uuid::parse_str(&self.post_id).map_err(|_| CoreError::Corrupt("post id"))
     }
 
+    fn group(&self) -> Result<Option<Uuid>, CoreError> {
+        self.group_id.as_deref().map(id).transpose()
+    }
+
     fn visibility(&self) -> PostVisibility {
+        if self.group_id.is_some() {
+            return PostVisibility::SelectedGroup;
+        }
         match self.visibility.as_str() {
             "FRIENDS" => PostVisibility::Friends,
             "CLOSE_FRIENDS" => PostVisibility::CloseFriends,
@@ -57,11 +67,15 @@ impl Row {
         }
     }
 
-    fn view(&self) -> Result<PendingPost, CoreError> {
+    async fn view(&self, storage: &Storage) -> Result<PendingPost, CoreError> {
         let state = match self.state.as_str() {
             "WAITING" => UploadState::Waiting,
             "UPLOADING" => UploadState::Uploading,
             _ => UploadState::Failed,
+        };
+        let group = match self.group()? {
+            Some(group) => Some(groups::known(storage, group).await?),
+            None => None,
         };
         Ok(PendingPost {
             post_id: self.id()?,
@@ -69,6 +83,7 @@ impl Row {
             visibility: self.visibility(),
             state,
             error_key: self.last_error_key.clone().filter(|_| state == UploadState::Failed),
+            group,
         })
     }
 
@@ -77,9 +92,10 @@ impl Row {
     }
 }
 
+/// With a group the column `group_id` says who can see the post. An app that does not know it sends a private one.
 fn visibility_text(value: PostVisibility) -> &'static str {
     match value {
-        PostVisibility::OnlyMe => "ONLY_ME",
+        PostVisibility::OnlyMe | PostVisibility::SelectedGroup => "ONLY_ME",
         PostVisibility::Friends => "FRIENDS",
         PostVisibility::CloseFriends => "CLOSE_FRIENDS",
     }
@@ -96,9 +112,9 @@ fn error_key(error: &CoreError) -> String {
     }
 }
 
-/// The keys that `error_key` gives for a broken rule.
+/// The keys that `error_key` gives for a broken rule about the picture or the words.
 fn is_broken_rule(key: &str) -> bool {
-    key == "error.validation" || key.starts_with("field.")
+    key == "error.validation" || (key.starts_with("field.") && !key.starts_with("field.groupId."))
 }
 
 enum Sent {
@@ -114,9 +130,14 @@ impl MobileCore {
     pub async fn publish(&self, request: PublishRequest) -> Result<PendingPost, CoreError> {
         let account = self.signed_in().await?;
         let caption = request.caption.as_deref().map(social::caption).transpose()?.flatten();
+        match (request.visibility, request.group_id) {
+            (Some(PostVisibility::SelectedGroup), None) => return invalid("groupId", "required"),
+            (Some(PostVisibility::SelectedGroup), Some(_)) | (_, None) => {}
+            _ => return invalid("groupId", "invalid"),
+        }
         let id = request.draft_id;
         if let Some(row) = self.row(&account, id).await? {
-            return row.view();
+            return row.view(&account.storage).await;
         }
         if let Some(post) = locked(&account.published).get(&id) {
             return Ok(post.clone());
@@ -127,8 +148,9 @@ impl MobileCore {
         // Two quick taps can both come here. The second insert changes nothing. The new row is read in the same
         // step, because it can be on its way, or sent and gone, a moment later.
         let new: Option<Row> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
-            "INSERT INTO pending_uploads (post_id, media_id, local_file, caption, visibility, state, created_at_ms)
-             VALUES (?1, ?2, ?3, ?4, ?5, 'WAITING', ?6) ON CONFLICT (post_id) DO NOTHING RETURNING {COLUMNS}"
+            "INSERT INTO pending_uploads (post_id, media_id, local_file, caption, visibility, state, created_at_ms,
+               group_id)
+             VALUES (?1, ?2, ?3, ?4, ?5, 'WAITING', ?6, ?7) ON CONFLICT (post_id) DO NOTHING RETURNING {COLUMNS}"
         )))
         .bind(id.to_string())
         .bind(Uuid::now_v7().to_string())
@@ -136,6 +158,7 @@ impl MobileCore {
         .bind(caption)
         .bind(visibility_text(request.visibility.unwrap_or(PostVisibility::OnlyMe)))
         .bind(self.0.clock.wall_ms())
+        .bind(request.group_id.map(|id| id.to_string()))
         .fetch_optional(account.storage.writer())
         .await?;
         self.posts_changed();
@@ -152,7 +175,7 @@ impl MobileCore {
     ) -> Result<PendingPost, CoreError> {
         let row = if written.is_some() { written } else { self.row(account, id).await? };
         match row {
-            Some(row) => row.view(),
+            Some(row) => row.view(&account.storage).await,
             // It is noted as published before its row goes.
             None => locked(&account.published).get(&id).cloned().ok_or(CoreError::NotFound),
         }
@@ -166,7 +189,11 @@ impl MobileCore {
         )))
         .fetch_all(account.storage.reader())
         .await?;
-        rows.iter().map(Row::view).collect()
+        let mut posts = Vec::with_capacity(rows.len());
+        for row in rows {
+            posts.push(row.view(&account.storage).await?);
+        }
+        Ok(posts)
     }
 
     pub async fn retry_post(&self, request: PostRequest) -> Result<PendingPost, CoreError> {
@@ -326,7 +353,11 @@ impl MobileCore {
         self.posts_changed();
         match self.send(account, id, row).await {
             Ok(Sent::Published) => {
-                let post = PendingPost { state: UploadState::Published, error_key: None, ..row.view()? };
+                let post = PendingPost {
+                    state: UploadState::Published,
+                    error_key: None,
+                    ..row.view(&account.storage).await?
+                };
                 locked(&account.published).insert(id, post);
                 self.delete_row(account, id).await?;
             }
@@ -400,6 +431,7 @@ impl MobileCore {
             media_ids: vec![media_id],
             caption: row.caption.clone(),
             visibility: Some(row.visibility()),
+            group_id: row.group()?,
         };
         match self.call::<Post>(account, Call::post("/posts").body(&body)?).await {
             Ok(_) => Ok(Sent::Published),

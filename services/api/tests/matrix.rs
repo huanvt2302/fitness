@@ -4,6 +4,8 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 mod common;
+#[path = "matrix/groups.rs"]
+mod groups;
 
 use std::{cell::RefCell, collections::BTreeSet, path::Path};
 
@@ -145,7 +147,7 @@ const OWN_204: &str = "204 204 204 204 204 204 204 204 204 204 401 401 401";
 /// The ID that a caller chooses for something new.
 const NEW: Uuid = Uuid::from_u128(0x99);
 
-/// Every method and path of the API, once.
+/// Every method and path of the API once, except the ones below a group, which are in `matrix/groups.rs`.
 #[rustfmt::skip]
 const ENTRIES: &[Entry] = &[
     // Columns:                        author close friend pending declined received former stranger blocked blocker | signed out, no profile, deleting
@@ -185,6 +187,11 @@ const ENTRIES: &[Entry] = &[
     each("DELETE", "/media/{unused}", nothing, "204 404 404 404 404 404 404 404 404 404 401 401 401"),
     each("POST", "/posts", |w, _| json!({ "id": NEW, "mediaIds": [w.own_picture] }), OWN_201),
     posts("/feed", "without"),
+    each("GET", "/groups", nothing, OWN_200),
+    each("POST", "/groups", |_, _| json!({ "id": NEW, "name": "Invented group" }), OWN_201),
+    each("GET", "/notifications", nothing, OWN_200),
+    each("GET", "/notifications/unread", nothing, OWN_200),
+    each("PUT", "/notifications/seen", |_, _| json!({ "untilMs": 1 }), OWN_204),
     post("GET", "/posts/{post}", nothing, "200", "200"),
     post("PATCH", "/posts/{post}", |_, _| json!({ "wordsRevision": 1, "caption": "Another invented caption" }), "200", "403"),
     post("DELETE", "/posts/{post}", nothing, "204", "403"),
@@ -274,8 +281,11 @@ impl Answer {
             match value {
                 Value::Array(items) => items.iter_mut().for_each(clear),
                 Value::Object(fields) => {
+                    // Its ID is made at that moment.
+                    let is_notification = fields.contains_key("isNew");
                     for (name, value) in fields {
-                        let varies = name.ends_with("AtMs") || name == "url";
+                        let varies =
+                            name.ends_with("AtMs") || name == "url" || (is_notification && name == "id");
                         let is_invite = name == "code" && value.as_str().is_some_and(|c| c.len() == 10);
                         if varies || is_invite { *value = Value::Null } else { clear(value) }
                     }
@@ -301,7 +311,9 @@ const FIELDS: &str = "title status code fields field reason \
     user relationship kind isCloseFriend items nextCursor expiresAtMs \
     author caption visibility media mediaId width height publishedAtMs reactions count myReaction commentCount \
     body createdAtMs canDelete url expiresInSeconds \
-    postId value text";
+    postId value text \
+    name isOwner memberCount owner invitedAtMs groups invites declined members invited challenges events target \
+    startDate endDate numbers sharedAtMs creator canChange place note startsAtMs answers answer actor targetId group isNew";
 
 /// Looks for things that no answer to `viewer` may hold.
 fn leaks(value: &Value, viewer: Option<Uuid>, found: &mut Vec<String>) {
@@ -316,8 +328,13 @@ fn leaks(value: &Value, viewer: Option<Uuid>, found: &mut Vec<String>) {
             }
             if fields.contains_key("visibility") {
                 let is_author = viewer.is_some_and(|v| fields["author"]["id"] == json!(v));
+                let is_for_group = !fields.get("group").unwrap_or(&Value::Null).is_null();
                 for name in ["visibility", "wordsRevision", "privacyRevision"] {
                     let value = &fields[name];
+                    // The author learns the audience "a group" from what is missing.
+                    if name == "visibility" && is_author && is_for_group && value.is_null() {
+                        continue;
+                    }
                     if value.is_null() == is_author {
                         found.push(format!("{name} is {value}, viewer is the author: {is_author}"));
                     }
@@ -379,14 +396,16 @@ async fn add_picture(db: &PgPool, id: Uuid, owner: Uuid) {
     .unwrap();
 }
 
-async fn add_post(db: &PgPool, id: Uuid, media: Uuid, author: Uuid, visibility: &str) {
+/// With the audience `SELECTED_GROUP`, `group` says which.
+async fn add_post(db: &PgPool, id: Uuid, media: Uuid, author: Uuid, visibility: &str, group: Option<Uuid>) {
     sqlx::query(
-        "INSERT INTO posts (id, author_id, visibility, caption, published_at)
-         VALUES ($1, $2, $3, 'Invented caption', '2026-12-01T08:00:00Z')",
+        "INSERT INTO posts (id, author_id, visibility, caption, published_at, group_id)
+         VALUES ($1, $2, $3, 'Invented caption', '2026-12-01T08:00:00Z', $4)",
     )
     .bind(id)
     .bind(author)
     .bind(visibility)
+    .bind(group)
     .execute(db)
     .await
     .unwrap();
@@ -457,7 +476,12 @@ impl World {
         add_person(db, author, "the_author").await;
         add_person(db, writer, "the_writer").await;
         befriend(db, writer, author).await;
-        add_post(db, world.target.post, world.target.media, author, visibility).await;
+        // A group that nobody else is in.
+        let group = (visibility == "SELECTED_GROUP").then_some(id(0x90));
+        if let Some(group) = group {
+            groups::add_group(db, group, author).await;
+        }
+        add_post(db, world.target.post, world.target.media, author, visibility, group).await;
         add_comment(db, world.target.comment, world.target.post, writer).await;
         execute(
             db,
@@ -564,7 +588,14 @@ impl World {
                SELECT 9, t::text FROM hidden_posts t UNION ALL
                SELECT 10, t::text FROM content_reports t UNION ALL
                SELECT 11, t::text FROM jobs t UNION ALL
-               SELECT 12, t::text FROM friend_invites t) all_rows
+               SELECT 12, t::text FROM friend_invites t UNION ALL
+               SELECT 13, t::text FROM groups t UNION ALL
+               SELECT 14, t::text FROM group_members t UNION ALL
+               SELECT 15, t::text FROM challenges t UNION ALL
+               SELECT 16, t::text FROM challenge_numbers t UNION ALL
+               SELECT 17, t::text FROM group_events t UNION ALL
+               SELECT 18, t::text FROM event_answers t UNION ALL
+               SELECT 19, t::text FROM notifications t) all_rows
              GROUP BY n ORDER BY n",
         )
         .fetch_all(&self.db)
@@ -634,7 +665,8 @@ fn every_route_has_one_entry() {
         }
         routes.extend(routes_in(&source));
     }
-    let listed: Vec<_> = ENTRIES.iter().map(|e| (e.method.to_owned(), anonymous(e.path))).collect();
+    let mut listed: Vec<_> = ENTRIES.iter().map(|e| (e.method.to_owned(), anonymous(e.path))).collect();
+    listed.extend(groups::new_routes());
     let (routes_set, listed_set): (BTreeSet<_>, BTreeSet<_>) =
         (routes.iter().cloned().collect(), listed.iter().cloned().collect());
     assert_eq!(listed_set.len(), listed.len(), "an entry is there twice");
@@ -1371,7 +1403,8 @@ async fn a_comment_can_be_reported_by_those_who_see_it(db: PgPool) {
             let answer = world.ask(world.viewer, "POST", "/reports", report(world.target.comment)).await;
             let right = match who {
                 _ if !who.is_member() => answer.status == 401 && answer == missing,
-                _ if who.may_see(visibility) => answer.status == 204,
+                // The writer is not in the group, so not even the author sees the comment.
+                _ if who.may_see(visibility) && visibility != "SELECTED_GROUP" => answer.status == 204,
                 _ => answer.status == 404 && answer == missing,
             };
             world.check(right, || format!("{who:?} ({visibility})\n  {answer:?}\n  {missing:?}"));

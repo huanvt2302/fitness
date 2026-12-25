@@ -1,8 +1,9 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
 
   import { Action } from '../../lib/action.svelte';
   import Button from '../../lib/components/Button.svelte';
+  import Choices from '../../lib/components/Choices.svelte';
   import ErrorBox from '../../lib/components/ErrorBox.svelte';
   import Field from '../../lib/components/Field.svelte';
   import Form from '../../lib/components/Form.svelte';
@@ -11,25 +12,43 @@
   import Screen from '../../lib/components/Screen.svelte';
   import { Draft } from '../../lib/draft.svelte';
   import { fieldText } from '../../lib/errors';
+  import { groups } from '../../lib/groups.svelte';
   import { t } from '../../lib/i18n';
-  import { call, type PostVisibility } from '../../lib/ipc';
+  import { call, type GroupRef, type PostVisibility } from '../../lib/ipc';
   import { me } from '../../lib/me.svelte';
   import { notice } from '../../lib/notice.svelte';
   import { draftPicture } from '../../lib/pictures';
   import { posts } from '../../lib/posts.svelte';
   import { router } from '../../lib/router.svelte';
+  import { wrong } from '../../lib/values';
+  import { groupName } from '../groups/texts';
   import AudienceChoice from './AudienceChoice.svelte';
   import Picture from './Picture.svelte';
+
+  let { group }: { group?: GroupRef | undefined } = $props();
 
   const draft = new Draft();
   const action = new Action();
   let caption = $state('');
   /** Unknown until the person's default was read, so that the choice never changes by itself on the screen. */
   let visibility = $state<PostVisibility>();
+  let groupId = $state(untrack(() => group?.id));
+  /** Also the one that the person comes from when the list could not be read. */
+  const offered = $derived.by<GroupRef[]>(() => {
+    const own = groups.view?.lists.groups ?? [];
+    return group && !own.some(({ id }) => id === group.id) ? [group, ...own] : own;
+  });
+  const audiences = $derived<PostVisibility[]>([
+    'ONLY_ME',
+    'FRIENDS',
+    'CLOSE_FRIENDS',
+    ...(offered.length ? (['SELECTED_GROUP'] as const) : []),
+  ]);
+  const chosen = $derived(offered.find(({ id }) => id === groupId));
 
   onMount(async () => {
-    await me.load().catch(() => undefined);
-    visibility = me.startAudience;
+    await Promise.all([me.load(), groups.loadList()].map((work) => work.catch(() => undefined)));
+    visibility = group ? 'SELECTED_GROUP' : me.startAudience;
   });
 
   function choose(from: 'media_pick' | 'media_capture') {
@@ -41,9 +60,18 @@
     action.run(async () => {
       draft.action.error = undefined;
       if (!draft.picture || !visibility) return;
+      const isForGroup = visibility === 'SELECTED_GROUP';
+      if (isForGroup && !groupId) throw wrong('groupId', 'required');
       const { draftId } = draft.picture;
       const screen = router.screen;
-      await posts.setPending(call('post_publish', { draftId, caption, visibility }));
+      await posts.setPending(
+        call('post_publish', {
+          draftId,
+          caption,
+          visibility,
+          groupId: isForGroup ? (groupId ?? null) : null,
+        }),
+      );
       draft.release();
       await router.close(screen);
       notice.show(t('compose.queued'));
@@ -73,17 +101,29 @@
   </div>
   <p class="text-sm text-muted">{t('compose.privacy')}</p>
   {#if visibility}
-    <Form {action} shown={['caption']} onsubmit={publish}>
+    <Form {action} shown={['caption', 'groupId']} onsubmit={publish}>
       <Field
         label={t('compose.caption')}
         bind:value={caption}
         error={fieldText(action.error, 'caption')}
         multiline
       />
-      <AudienceChoice bind:value={visibility} />
+      <AudienceChoice bind:value={visibility} {audiences} />
+      {#if visibility === 'SELECTED_GROUP'}
+        <Choices
+          label={t('audience.group')}
+          options={offered.map(({ id, name }) => ({ value: id, label: groupName(name) }))}
+          bind:value={groupId}
+          error={groupId ? undefined : fieldText(action.error, 'groupId')}
+        />
+      {/if}
       <p role="status" class="flex gap-2 rounded-2xl bg-accent-soft p-4 font-semibold text-accent-ink">
         <Icon name={visibility === 'ONLY_ME' ? 'lock' : 'friends'} />
-        <span class="min-w-0">{t(`compose.audience.${visibility}`)}</span>
+        <span class="min-w-0">
+          {visibility === 'SELECTED_GROUP' && !chosen
+            ? t('compose.audience.noGroup')
+            : t(`compose.audience.${visibility}`, { group: groupName(chosen?.name) })}
+        </span>
       </p>
       {#if draft.picture}
         <Button kind="primary" type="submit" busy={action.busy}>{t('compose.publish')}</Button>

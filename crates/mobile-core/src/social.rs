@@ -5,9 +5,9 @@ use std::sync::Arc;
 use fitness_contracts::{
     Comment, CommentPageRequest, CommentRequest, CreateCommentRequest, CreateProfileRequest, ErrorCode, Feed,
     Invite, InviteCodeRequest, MyProfile, OwnProfile, Page, PageRequest, PeopleRequest, Person, Post,
-    PostRequest, PostToggleRequest, Relationship, ReportRequest, RespondRequest, SearchRequest, SessionState,
-    SetAvatarRequest, SetReactionRequest, UpdatePostRequest, UpdateProfileRequest, UserPageRequest,
-    UserProfile, UserRequest, UserToggleRequest,
+    PostRequest, PostToggleRequest, PostVisibility, Relationship, ReportRequest, RespondRequest,
+    SearchRequest, SessionState, SetAvatarRequest, SetReactionRequest, UpdatePostRequest,
+    UpdateProfileRequest, UserPageRequest, UserProfile, UserRequest, UserToggleRequest,
     rest::{CreateCommentBody, CreateProfileBody, MediaIdBody, ReactionBody, UpdatePostBody},
 };
 use fitness_domain::{ValidationError, social};
@@ -21,7 +21,9 @@ use crate::{
     api::{Call, Http},
     copies::{self, FEED},
     core::locked,
-    files, pictures,
+    files,
+    journey::{OWN_POSTS, forget_photo},
+    pictures,
 };
 
 /// Keys of `social_cache`. The feed is in `copies.rs`, and unanswered privacy choices are in `privacy.rs`.
@@ -63,7 +65,7 @@ pub async fn uncache(storage: &Storage, key: &str) -> Result<(), CoreError> {
     Ok(())
 }
 
-fn is_missing(error: &CoreError) -> bool {
+pub(crate) fn is_missing(error: &CoreError) -> bool {
     matches!(error, CoreError::Refused { status: 404, code: ErrorCode::NotFound, .. })
 }
 
@@ -115,6 +117,9 @@ impl MobileCore {
 
     pub async fn update_profile(&self, request: UpdateProfileRequest) -> Result<MyProfile, CoreError> {
         let account = self.signed_in().await?;
+        if request.default_visibility == Some(PostVisibility::SelectedGroup) {
+            return Err(ValidationError { field: "defaultVisibility", reason: "invalid" }.into());
+        }
         let display_name = request.display_name.as_deref().map(social::display_name).transpose()?;
         let bio = request.bio.as_deref().map(social::bio).transpose()?.map(Option::unwrap_or_default);
         let body = UpdateProfileRequest { display_name, bio, ..request };
@@ -267,7 +272,7 @@ impl MobileCore {
         self.ask(Call::post("/invites/accept").body(&InviteCodeRequest { code })?).await
     }
 
-    async fn ask<T: DeserializeOwned>(&self, call: Call) -> Result<T, CoreError> {
+    pub(crate) async fn ask<T: DeserializeOwned>(&self, call: Call) -> Result<T, CoreError> {
         let account = self.signed_in().await?;
         self.call(&account, call).await
     }
@@ -282,10 +287,11 @@ impl MobileCore {
         let first = request.cursor.is_none();
         let call = Call::get("/feed").query("cursor", request.cursor);
         match self.call::<Page<Post>>(&account, call).await {
-            Ok(page) => {
+            Ok(mut page) => {
+                page.items.iter_mut().for_each(Post::name_group_audience);
                 account.note_own(&page.items);
                 if first {
-                    copies::save_feed(&account, &*self.0.clock, &page).await?;
+                    copies::save(&account, &*self.0.clock, FEED, &page).await?;
                 }
                 let items = self.settled_posts(&account, page.items).await?;
                 Ok(Feed { items, next_cursor: page.next_cursor, saved_at_ms: None })
@@ -311,9 +317,18 @@ impl MobileCore {
     pub async fn posts_of(&self, request: UserPageRequest) -> Result<Page<Post>, CoreError> {
         let account = self.signed_in().await?;
         let call = Call::get(format!("/users/{}/posts", request.user_id)).query("cursor", request.cursor);
-        let page: Page<Post> = self.call(&account, call).await?;
+        self.post_page(&account, call).await
+    }
+
+    pub(crate) async fn post_page(
+        &self,
+        account: &Arc<Account>,
+        call: Call,
+    ) -> Result<Page<Post>, CoreError> {
+        let mut page: Page<Post> = self.call(account, call).await?;
+        page.items.iter_mut().for_each(Post::name_group_audience);
         account.note_own(&page.items);
-        Ok(Page { items: self.settled_posts(&account, page.items).await?, ..page })
+        Ok(Page { items: self.settled_posts(account, page.items).await?, ..page })
     }
 
     async fn settled_posts(&self, account: &Arc<Account>, posts: Vec<Post>) -> Result<Vec<Post>, CoreError> {
@@ -384,7 +399,10 @@ impl MobileCore {
         id: Uuid,
         call: Call,
     ) -> Result<Post, CoreError> {
-        let result = self.call::<Post>(account, call).await;
+        let mut result = self.call::<Post>(account, call).await;
+        if let Ok(post) = &mut result {
+            post.name_group_audience();
+        }
         match &result {
             Ok(new) => {
                 account.note_own([new]);
@@ -409,18 +427,23 @@ impl MobileCore {
         account.delete_pictures(&pictures::avatar_prefix(id))?;
         // A saved picture does not say whose post it belongs to. The others can be downloaded again.
         account.delete_pictures(pictures::POST)?;
+        self.forget_groups(account).await?;
         copies::change_feed(account, |posts| posts.retain(|post| post.author.id != id)).await
     }
 
     pub(crate) async fn forget_post(&self, account: &Arc<Account>, id: Uuid) -> Result<(), CoreError> {
         account.delete_pictures(&pictures::post_prefix(id))?;
         self.forget_choice(account, id).await?;
+        forget_photo(&account.storage, id).await?;
         copies::change_feed(account, |posts| posts.retain(|post| post.id != id)).await
     }
 
-    /// After all content was deleted: the saved feed and every saved picture.
+    /// After all content was deleted: the saved feed, groups, photos of the journey and every saved picture.
     pub(crate) async fn forget_everything_seen(&self, account: &Arc<Account>) -> Result<(), CoreError> {
         uncache(&account.storage, FEED).await?;
+        uncache(&account.storage, OWN_POSTS).await?;
+        sqlx::query("DELETE FROM own_posts").execute(account.storage.writer()).await?;
+        self.forget_groups(account).await?;
         account.delete_pictures("")
     }
 }

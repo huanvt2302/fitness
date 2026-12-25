@@ -12,6 +12,7 @@ Meaning: **PASS** was run and seen to work. **PARTLY** names what is missing. **
 | Phase 3, 2026-12-26 | 391 passed | 250 passed | Build passed; `HealthReaderTest` 5 passed, 1 skipped (step totals, because the test app cannot add itself to the phone's list of step sources) |
 | Phase 4, 2026-12-26 | 428 passed | 269 passed | Build passed; `RecordingTest` 4 passed |
 | Phase 5, 2026-12-26 | 458 passed | 368 passed | Build and lint passed; all plugin tests 71 passed, 1 skipped (as in Phase 3) |
+| Phase 6, 2026-12-26 | 512 passed | 438 passed | Build and lint passed; all plugin tests 75 passed, 1 skipped (as in Phase 3) |
 
 Each run also includes formatting, Clippy without warnings, the check that the domain has no outside effects, `cargo deny`, ESLint, the type check, the interface build and `pnpm audit`.
 
@@ -67,3 +68,24 @@ Each run also includes formatting, Clippy without warnings, the check that the d
 | Known faults in Android libraries | PASS: 101 libraries, none open. Newer Guava and Jackson are forced |
 
 **Release build on the emulator** (an emulator says little about a phone, so these numbers only show that nothing is badly wrong): 28.9 MB for all processors; first picture after 248 ms and first screen with its data after 680 ms (medians of 20 cold starts); 166 MB of memory with the WebView; in 60 seconds with the screen off about 0.7 s of processor time, no wake lock held by the app, no alarm and no location request.
+
+## Phase 6: groups, challenges, events, Journey, widget (015 to 019)
+
+One person used the app; the others were invented accounts that called the local API directly. The numbers are those of the [design](phase-6-design.md#acceptance-for-the-phase).
+
+| Scenario | Result |
+|---|---|
+| 1. Invitation, bell, joining. A declined invitation still looks open to the owner, and a second one reaches nobody | PASS |
+| 2. A photo published to a group is seen by its members only there, not in the feed. A close friend outside the group gets 404 | PASS. The first try found a fault: the group did not show one's own new photo until it was opened again. It is fixed and has a test. An invitation made 31 days older in the database could still be accepted; that the hourly clearing removes such rows is tested automatically |
+| 3. Sharing 3 workouts, recording a fourth: the group still sees 3 until sharing again | PASS. That the request holds one number and nothing else: automated test |
+| 4. Answer to an event, own plan made from it, reading it without a connection, reminder | PASS. The reminder came 1.5 minutes late, which is expected of inexact alarms. The plan proposes "Gym" for every event, and the person chooses |
+| 5. A block inside a group hides photos, numbers and answers both ways, and the owner sees all | PASS |
+| 6. The owner deletes the account after reading which group ends. The member's photo becomes "Only me" | PASS |
+| 7. The Phase 1 app beside the new API | PARTLY: the Phase 1 core signed in with three accounts and read profile, feed, own posts, single posts and all lists of people without an error. The Phase 1 screens were not opened |
+| 8. The widget shows only the name of the app until a line is turned on, and again after signing out; light and dark | PASS. Lint found that its theme does not exist on Android 9, so the theme is removed |
+| Journey: month, distance, first workout | PASS. Own old photos: automated tests |
+| Text at 200% on a screen 320 dp wide: the 11 new screens | PASS |
+| TalkBack, other launchers, Android 9, a group of real people | NOT RUN: need a person or devices |
+| Sign-in protocol against the real sign-in service | PASS, local service |
+
+Release build with these screens: 30.2 MB for all processors, and an App Bundle for Google Play of about 23 MB, both signed with a test key.

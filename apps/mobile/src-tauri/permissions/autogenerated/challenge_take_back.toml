@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-challenge-take-back"
+description = "Enables the challenge_take_back command without any pre-configured scope."
+commands.allow = ["challenge_take_back"]
+
+[[permission]]
+identifier = "deny-challenge-take-back"
+description = "Denies the challenge_take_back command without any pre-configured scope."
+commands.deny = ["challenge_take_back"]

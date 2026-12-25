@@ -58,7 +58,10 @@
     </ul>
     <p>{t('settings.limits.offline')}</p>
   </Section>
-  <Section title={t('settings.appearance')}><Appearance /></Section>
+  <Section title={t('settings.appearance')}>
+    <Appearance />
+    <LinkRows rows={[{ label: t('widget.title'), icon: 'feed', route: { name: 'widget' } }]} />
+  </Section>
   <Section title={t('settings.account')}>
     <LinkRows
       rows={[

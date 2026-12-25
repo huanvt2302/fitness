@@ -4,48 +4,17 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 use uuid::Uuid;
 
-use crate::ActivityKind;
-
-macro_rules! dto {
-    ($(#[$meta:meta])* $name:ident { $($(#[$fmeta:meta])* $field:ident: $ty:ty),* $(,)? }) => {
-        $(#[$meta])*
-        #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
-        #[serde(rename_all = "camelCase")]
-        pub struct $name { $($(#[$fmeta])* pub $field: $ty),* }
-    };
-}
-/// A request. Unknown fields are refused.
-macro_rules! request {
-    ($(#[$meta:meta])* $name:ident { $($(#[$fmeta:meta])* $field:ident: $ty:ty),* $(,)? }) => {
-        $(#[$meta])*
-        #[derive(Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
-        #[serde(rename_all = "camelCase", deny_unknown_fields)]
-        pub struct $name { $($(#[$fmeta])* pub $field: $ty),* }
-        // Requests can hold codes and private text, so they never print their values.
-        impl std::fmt::Debug for $name {
-            fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-                f.write_str(stringify!($name))
-            }
-        }
-    };
-}
-macro_rules! choice {
-    ($(#[$meta:meta])* $name:ident { $($(#[$vmeta:meta])* $variant:ident),+ $(,)? }) => {
-        $(#[$meta])*
-        #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
-        #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
-        pub enum $name { $($(#[$vmeta])* $variant),+ }
-    };
-}
+use crate::{ActivityKind, GroupRef};
 
 // Profiles
 
 choice!(
-    /// From the narrowest to the widest. `SELECTED_GROUP` arrives with groups (F18).
-    PostVisibility { OnlyMe, CloseFriends, Friends }
+    /// From the narrowest to the widest. A post for a group can only be for that group or for its author, so the place
+    /// of `SELECTED_GROUP` between the others never matters.
+    PostVisibility { OnlyMe, SelectedGroup, CloseFriends, Friends }
 );
 impl PostVisibility {
-    pub const ALL: [Self; 3] = [Self::OnlyMe, Self::CloseFriends, Self::Friends];
+    pub const ALL: [Self; 4] = [Self::OnlyMe, Self::SelectedGroup, Self::CloseFriends, Self::Friends];
 
     /// Every audience holds the ones before it.
     #[must_use]
@@ -175,14 +144,33 @@ dto!(
         reactions: Vec<ReactionCount>,
         my_reaction: Option<ReactionKind>,
         comment_count: i64,
+        /// For a post that was made for a group, when the viewer is in that group.
+        #[serde(default)]
+        group: Option<GroupRef>,
     }
 );
+impl Post {
+    /// The server never sends `SELECTED_GROUP`, because an app from before Phase 6 could not read the whole answer.
+    /// It leaves `visibility` out instead. Call this on every post of an answer before anything else.
+    pub fn name_group_audience(&mut self) {
+        if self.privacy_revision.is_some() && self.visibility.is_none() && self.group.is_some() {
+            self.visibility = Some(PostVisibility::SelectedGroup);
+        }
+    }
+}
 request!(#[derive(Default)] PageRequest { cursor: Option<String> });
 request!(PostRequest { post_id: Uuid });
 request!(PostToggleRequest { post_id: Uuid, on: bool });
 request!(
     /// Without `visibility` the post is visible only to its author.
-    PublishRequest { draft_id: Uuid, caption: Option<String>, visibility: Option<PostVisibility> }
+    PublishRequest {
+        draft_id: Uuid,
+        caption: Option<String>,
+        visibility: Option<PostVisibility>,
+        /// Needed for `SELECTED_GROUP`, and only then.
+        #[serde(default)]
+        group_id: Option<Uuid>,
+    }
 );
 request!(
     /// `null` or a missing field keeps the current value. An empty caption removes it. The revisions work as in
@@ -209,6 +197,8 @@ dto!(
         state: UploadState,
         /// A translation key, when `state` is `FAILED`.
         error_key: Option<String>,
+        /// With `SELECTED_GROUP`.
+        group: Option<GroupRef>,
     }
 );
 dto!(
@@ -235,7 +225,7 @@ request!(
 
 // Reports
 
-choice!(ReportTarget { User, Post, Comment });
+choice!(ReportTarget { User, Post, Comment, Group, Challenge, Event });
 choice!(ReportReason { Harassment, Sexual, Violence, SelfHarm, Spam, Privacy, Other });
 request!(
     ReportRequest { target_kind: ReportTarget, target_id: Uuid, reason: ReportReason, details: Option<String> }

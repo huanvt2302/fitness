@@ -5,7 +5,7 @@ import { today } from '../lib/dates';
 import { messages, useLanguage, type Locale } from '../lib/i18n';
 import type { GoalWeek } from '../lib/ipc';
 import { router, type Route } from '../lib/router.svelte';
-import { an, binh, closeApp, goBack, open, person, post, profile } from './app';
+import { an, binh, challenge, closeApp, goBack, group, groupEvent, open, person, post, profile } from './app';
 import { activity, bench, detail, gym, healthStatus, inWorkout, own, planned, session } from './fitness';
 
 afterEach(closeApp);
@@ -45,8 +45,54 @@ const summary = {
   counted: true,
 };
 
+const card = { id: 'g1', name: 'Lake runners', isOwner: true, memberCount: 2 };
+const invite = { id: 'g2', name: null, owner: binh, memberCount: 3, invitedAtMs: 0 };
+const shared = { user: an, value: 2, sharedAtMs: 0 };
+const told = { id: 'n1', actor: binh, group: null, title: null, createdAtMs: 0, isNew: true };
+
 /** One invented record of every kind, so that no part of a screen stays empty. */
 const handlers = {
+  group_list: () => ({
+    lists: { groups: [card], invites: [invite], declined: [{ ...invite, id: 'g3' }] },
+    savedAtMs: null,
+  }),
+  group_get: () => ({
+    group: group({
+      invited: [person('FRIEND')],
+      challenges: [challenge({ numbers: [shared, { ...shared, user: binh }] })],
+      events: [groupEvent({ answers: [{ user: an, answer: 'GOING' }] })],
+    }),
+    savedAtMs: null,
+  }),
+  group_posts: () => ({
+    items: [post('p4', { group: { id: 'g1', name: 'Lake runners' } })],
+    nextCursor: null,
+  }),
+  challenge_preview: () => ({ value: 3, leftOutImported: 2, withoutDistance: 1, isOpen: true }),
+  notification_unread: () => ({ count: 120 }),
+  notification_list: () => ({
+    items: [
+      { ...told, kind: 'FRIEND_REQUEST' as const, targetId: 'binh' },
+      { ...told, id: 'n2', kind: 'GROUP_POST' as const, targetId: 'g1', group: { id: 'g1', name: null } },
+    ],
+    nextCursor: 'more',
+  }),
+  journey_get: () => ({
+    months: [
+      {
+        month: day.slice(0, 7),
+        workouts: 2,
+        activeMs: 60_000,
+        distanceM: 1000,
+        withoutDistance: 1,
+        milestones: [{ kind: 'FIRST_WORKOUT' as const, value: 1, date: day, sessionId: 'a1' }],
+        photos: [{ postId: 'p1', mediaId: 'm1', width: 8, height: 6, date: day }],
+      },
+    ],
+    nextBefore: null,
+    photosReadAtMs: 0,
+  }),
+  widget_status: () => ({ settings: { showWeek: true, showPlan: false }, canAdd: true, placed: 0 }),
   profile_get: () => ({ ...person('FRIEND', true), bio: 'Runs', preferredActivities: [] }),
   friends_list: () => ({ items: [person('FRIEND', true)], nextCursor: 'more' }),
   friends_search: () => [person('NONE')],
@@ -201,6 +247,17 @@ const routes: { [Name in Route['name']]: Extract<Route, { name: Name }> | Route 
   'routine-edit': { name: 'routine-edit', id: 'r1' },
   exercises: { name: 'exercises' },
   'plan-edit': { name: 'plan-edit', id: 'p1' },
+  groups: { name: 'groups' },
+  group: { name: 'group', id: 'g1' },
+  'group-edit': { name: 'group-edit', id: null },
+  'group-people': { name: 'group-people', id: 'g1' },
+  challenge: { name: 'challenge', groupId: 'g1', id: 'c1' },
+  'challenge-new': { name: 'challenge-new', groupId: 'g1' },
+  event: { name: 'event', groupId: 'g1', id: 'e1' },
+  'event-edit': { name: 'event-edit', groupId: 'g1', id: null },
+  notifications: { name: 'notifications' },
+  journey: { name: 'journey' },
+  widget: { name: 'widget' },
   'plan-move': { name: 'plan-move', workout: planned() },
 };
 

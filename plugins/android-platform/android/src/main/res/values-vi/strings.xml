@@ -25,4 +25,12 @@
     <string name="rest_over">Hết giờ nghỉ</string>
     <string name="health_rationale_title">FitnessCircle dùng dữ liệu sức khỏe thế nào</string>
     <string name="health_rationale_text">FitnessCircle đọc các buổi tập, quãng đường, nhịp tim và số bước mà bạn cho phép, để hiển thị lịch sử và tiến bộ của riêng bạn. Ứng dụng chỉ đọc và không ghi gì vào Health Connect. Dữ liệu chỉ nằm trên điện thoại này và không bao giờ được gửi lên máy chủ. Dữ liệu không dùng cho quảng cáo. Bạn có thể tắt từng quyền bất cứ lúc nào trong Health Connect.</string>
+    <string name="widget_description">Tuần này và buổi tập tới</string>
+    <string name="widget_open">Mở ứng dụng</string>
+    <plurals name="widget_week">
+        <item quantity="other">Tuần này %1$d buổi · %2$d phút</item>
+    </plurals>
+    <string name="widget_goal">%1$d trên %2$d</string>
+    <string name="widget_plan">%1$s, %2$s · %3$s</string>
+    <string name="widget_no_plan">Chưa có lịch tập</string>
 </resources>

@@ -69,9 +69,9 @@ test('an unreadable picture has its own text in both languages', () => {
 /** Pairs without a text of their own, by the reason why the text for the reason is enough. */
 const GENERAL = {
   'The screen offers only valid values, so nobody can cause it by hand.':
-    'adultConfirmed.required byteSize.empty contentType.unsupported cursor.invalid date.invalid date.outOfRange endDate.invalid fromDate.invalid localTime.invalid mediaId.notReady mediaIds.count newDate.invalid newTime.invalid occurrence.invalid originalDate.invalid plannedMinutes.outOfRange reminderMinutesBefore.outOfRange request.invalid restSeconds.outOfRange startDate.invalid toDate.invalid toDate.outOfRange toDate.tooLong utcOffsetMinutes.outOfRange weekdays.invalid distanceM.invalid',
+    'adultConfirmed.required byteSize.empty contentType.unsupported cursor.invalid date.invalid date.outOfRange endDate.invalid fromDate.invalid localTime.invalid mediaId.notReady mediaIds.count newDate.invalid newTime.invalid occurrence.invalid originalDate.invalid plannedMinutes.outOfRange reminderMinutesBefore.outOfRange request.invalid restSeconds.outOfRange startDate.invalid toDate.invalid toDate.outOfRange toDate.tooLong utcOffsetMinutes.outOfRange weekdays.invalid distanceM.invalid before.invalid defaultVisibility.invalid groupId.invalid value.outOfRange',
   'It stands beside the one field that it is about.':
-    'activeMs.outOfRange avgHeartRateBpm.outOfRange bio.format body.format caption.format daysPerWeek.outOfRange details.format displayName.format displayName.required distanceM.outOfRange endedAt.beforeStart endedAt.outOfRange name.required name.tooLong notes.tooLong sets.limit target.outOfRange targetReps.outOfRange targetSets.outOfRange title.required title.tooLong',
+    'activeMs.outOfRange avgHeartRateBpm.outOfRange bio.format body.format caption.format daysPerWeek.outOfRange details.format displayName.format displayName.required distanceM.outOfRange endedAt.beforeStart endedAt.outOfRange name.format name.required name.tooLong note.format note.tooLong notes.tooLong place.format place.tooLong sets.limit target.outOfRange targetReps.outOfRange targetSets.outOfRange title.format title.required title.tooLong',
 };
 
 test('every error that Rust can name has a text', () => {

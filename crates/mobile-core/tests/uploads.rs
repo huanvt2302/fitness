@@ -15,9 +15,14 @@ fn code(error: CoreError) -> ErrorCode {
 
 async fn publish(phone: &Phone, core: &MobileCore, caption: Option<&str>) -> PendingPost {
     let draft_id = phone.draft(core).await.draft_id;
-    core.publish(PublishRequest { draft_id, caption: caption.map(Into::into), visibility: None })
-        .await
-        .unwrap()
+    core.publish(PublishRequest {
+        draft_id,
+        caption: caption.map(Into::into),
+        visibility: None,
+        group_id: None,
+    })
+    .await
+    .unwrap()
 }
 
 fn posts(phone: &Phone) -> usize {
@@ -58,7 +63,7 @@ async fn a_post_is_sent_once_and_is_private_by_default() {
     assert_eq!(phone.server.with(|s| s.files.values().next().unwrap().clone()), common::JPEG);
     assert_eq!(drafts(&phone), 0);
     // A late second tap gets the published post.
-    let again = PublishRequest { draft_id: post.post_id, caption: None, visibility: None };
+    let again = PublishRequest { draft_id: post.post_id, caption: None, visibility: None, group_id: None };
     assert_eq!(core.publish(again).await.unwrap().state, UploadState::Published);
     assert_eq!(posts(&phone), 1);
 }
@@ -119,7 +124,8 @@ async fn a_post_that_was_settled_before_a_stop_is_forgotten() {
 async fn quick_taps_create_one_post() {
     let (phone, core) = Phone::signed_in().await;
     let draft_id = phone.draft(&core).await.draft_id;
-    let request = PublishRequest { draft_id, caption: None, visibility: Some(PostVisibility::Friends) };
+    let request =
+        PublishRequest { draft_id, caption: None, visibility: Some(PostVisibility::Friends), group_id: None };
     let taps = (0..10).map(|_| {
         let (core, request) = (core.clone(), request.clone());
         tokio::spawn(async move { core.publish(request).await })
@@ -410,10 +416,10 @@ async fn drafts_are_checked_and_cleaned() {
 
     // Too long a caption is refused before anything is saved, and the draft stays.
     let draft_id = phone.draft(&core).await.draft_id;
-    let long = PublishRequest { draft_id, caption: Some("x".repeat(1001)), visibility: None };
+    let long = PublishRequest { draft_id, caption: Some("x".repeat(1001)), visibility: None, group_id: None };
     assert_eq!(IpcError::from(core.publish(long).await.unwrap_err()).fields[0].reason, "tooLong");
     assert!(is_sent(&core).await && drafts(&phone) == 1);
-    let unknown = PublishRequest { draft_id: Uuid::nil(), caption: None, visibility: None };
+    let unknown = PublishRequest { draft_id: Uuid::nil(), caption: None, visibility: None, group_id: None };
     assert_eq!(code(core.publish(unknown).await.unwrap_err()), ErrorCode::NotFound);
 
     // A draft that was never published is gone after a restart, a waiting one is not.

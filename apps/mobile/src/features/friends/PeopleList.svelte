@@ -7,13 +7,21 @@
   import { people } from '../../lib/people.svelte';
   import PersonRow from './PersonRow.svelte';
 
-  type Props = { filter: PeopleFilter; empty: Snippet; actions?: Snippet<[Person]> };
-  let { filter, empty, actions }: Props = $props();
+  type Props = {
+    filter: PeopleFilter;
+    empty: Snippet;
+    actions?: Snippet<[Person]>;
+    /** People who are not shown, by ID. */
+    without?: string[];
+  };
+  let { filter, empty, actions, without = [] }: Props = $props();
 
   const pager = new Pager<Person>(
     (cursor) => call('friends_list', { filter, cursor }),
     (person) => person.user.id,
   );
+
+  const shown = $derived(pager.items.filter(({ user }) => !without.includes(user.id)));
 
   $effect(() => {
     void people.version;
@@ -21,9 +29,9 @@
   });
 </script>
 
-{#if pager.items.length}
+{#if shown.length}
   <ul class="overflow-hidden rounded-2xl border border-line bg-surface" aria-busy={pager.busy}>
-    {#each pager.items as person (person.user.id)}
+    {#each shown as person (person.user.id)}
       {#snippet own()}{@render actions?.(person)}{/snippet}
       <PersonRow {person} plain={filter === 'BLOCKED'} actions={actions && own} />
     {/each}

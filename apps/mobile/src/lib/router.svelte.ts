@@ -1,18 +1,32 @@
 import { tick } from 'svelte';
 
-import type { Exercise, OccurrenceRef, PeopleFilter, PlannedWorkout, ReportTarget } from './ipc';
+import type { Exercise, GroupRef, OccurrenceRef, PeopleFilter, PlannedWorkout, ReportTarget } from './ipc';
 
 export type TabName = 'feed' | 'friends' | 'activity' | 'profile';
 /** One type for each name, so that a check of the name tells which other values there are. */
 type Named<Name, Values = unknown> = Name extends string ? { name: Name } & Values : never;
 
 export type Route =
-  | Named<TabName | 'compose' | 'search' | 'invite' | 'edit-profile' | 'settings' | 'appearance' | 'terms'>
+  | Named<TabName | 'search' | 'invite' | 'edit-profile' | 'settings' | 'appearance' | 'terms'>
   | Named<'post' | 'edit-post' | 'person', { id: string }>
   | { name: 'people'; filter: Exclude<PeopleFilter, 'FRIENDS' | 'RECEIVED'> }
   | { name: 'report'; kind: ReportTarget; id: string }
   | { name: 'delete'; what: 'content' | 'account' }
+  | { name: 'compose'; group?: GroupRef }
+  | GroupRoute
   | FitnessRoute;
+
+/** `id: null` means new. */
+export type GroupRoute =
+  | Named<'groups' | 'notifications' | 'journey' | 'widget'>
+  | Named<'group' | 'group-people', { id: string }>
+  | { name: 'group-edit'; id: string | null }
+  | Named<'challenge' | 'event', { groupId: string; id: string }>
+  | { name: 'challenge-new'; groupId: string }
+  | { name: 'event-edit'; groupId: string; id: string | null };
+
+/** What a plan starts with. `remind`: an hour before. */
+export type PlanStart = { date?: string; time?: string; title?: string; remind?: boolean };
 
 /** `id: null` means new. */
 export type FitnessRoute =
@@ -26,7 +40,7 @@ export type FitnessRoute =
   | { name: 'activity-edit'; id: string | null; planned?: PlannedWorkout }
   | { name: 'routine-edit'; id: string | null }
   | { name: 'exercises'; pick?: (exercise: Exercise) => void }
-  | { name: 'plan-edit'; id: string | null; date?: string; rest?: boolean }
+  | ({ name: 'plan-edit'; id: string | null; rest?: boolean } & PlanStart)
   | { name: 'plan-move'; workout: PlannedWorkout };
 
 export type Choice = { value: string; label: string; danger?: boolean };

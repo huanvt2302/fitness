@@ -100,7 +100,10 @@ class RecordingService : Service() {
             ACTION_REFRESH -> onRun(startId) { append(emptyList()) }
             ACTION_PAUSE -> onRun(startId) { command("PAUSE") }
             ACTION_RESUME -> onRun(startId) { command("RESUME") }
-            ACTION_FINISH -> onRun(startId) { command("FINISH") }
+            ACTION_FINISH -> onRun(startId) {
+                command("FINISH")
+                FitnessWidget.read(this)
+            }
         }
         return START_STICKY
     }

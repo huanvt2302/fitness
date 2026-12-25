@@ -54,16 +54,19 @@ const en = {
   'delete.gone': 'What is deleted',
   'delete.stays': 'What stays',
   'delete.content.gone':
-    'All your posts with their pictures and comments, all comments you wrote, and all your reactions. Posts waiting to be sent are cancelled.',
+    'All your posts with their pictures and comments, all comments you wrote, and all your reactions. In groups also the challenges and events you made, your numbers and your answers. Posts waiting to be sent are cancelled.',
   'delete.content.stays':
-    'Your profile, profile picture, friends, blocked people, settings and all workouts on this phone.',
+    'Your profile, profile picture, friends, groups, blocked people, settings and all workouts on this phone.',
   'delete.account.gone':
-    'Your profile, posts, pictures, comments, reactions, friends and your sign-in. You disappear for everyone at once, and everything is erased within 30 days.',
+    'Your profile, posts, pictures, comments, reactions, friends, what you made or shared in groups, and your sign-in. You disappear for everyone at once, and everything is erased within 30 days.',
   'delete.account.phone':
     'All workouts and health records on this phone are deleted and cannot be recovered.',
   'delete.account.stays':
     'Backup copies until they expire, reports without your name, and records on your other phones.',
   'delete.final': 'This cannot be undone.',
+  'delete.groups': 'These groups are deleted for everyone',
+  'delete.groups.unknown': 'Groups that you own are deleted for everyone.',
+  'delete.groups.handOver': 'Hand over',
   'delete.google': 'Google asks you to confirm that it is you.',
   'delete.content.ask': 'Delete all your content?',
   'delete.account.ask': 'Delete your account and all records on this phone?',
@@ -133,16 +136,19 @@ const vi: Record<keyof typeof en, string> = {
   'delete.gone': 'Những gì bị xóa',
   'delete.stays': 'Những gì còn lại',
   'delete.content.gone':
-    'Mọi bài đăng cùng ảnh và bình luận trong bài, mọi bình luận bạn đã viết và mọi cảm xúc của bạn. Các bài đang chờ gửi bị hủy.',
+    'Mọi bài đăng cùng ảnh và bình luận trong bài, mọi bình luận bạn đã viết và mọi cảm xúc của bạn. Trong nhóm: thử thách và sự kiện bạn tạo, con số và câu trả lời của bạn. Các bài đang chờ gửi bị hủy.',
   'delete.content.stays':
-    'Hồ sơ, ảnh đại diện, bạn bè, người đã chặn, cài đặt và mọi buổi tập trên điện thoại này.',
+    'Hồ sơ, ảnh đại diện, bạn bè, nhóm, người đã chặn, cài đặt và mọi buổi tập trên điện thoại này.',
   'delete.account.gone':
-    'Hồ sơ, bài đăng, ảnh, bình luận, cảm xúc, bạn bè và thông tin đăng nhập. Bạn biến mất với mọi người ngay lập tức, và mọi thứ được xóa hẳn trong vòng 30 ngày.',
+    'Hồ sơ, bài đăng, ảnh, bình luận, cảm xúc, bạn bè, những gì bạn tạo hoặc chia sẻ trong nhóm và thông tin đăng nhập. Bạn biến mất với mọi người ngay lập tức, và mọi thứ được xóa hẳn trong vòng 30 ngày.',
   'delete.account.phone':
     'Mọi buổi tập và dữ liệu sức khỏe trên điện thoại này bị xóa và không lấy lại được.',
   'delete.account.stays':
     'Bản sao lưu cho đến khi hết hạn, các báo cáo không kèm tên bạn, và dữ liệu trên điện thoại khác của bạn.',
   'delete.final': 'Không thể hoàn tác việc này.',
+  'delete.groups': 'Những nhóm này bị xóa với tất cả mọi người',
+  'delete.groups.unknown': 'Nhóm mà bạn làm chủ sẽ bị xóa với tất cả mọi người.',
+  'delete.groups.handOver': 'Chuyển quyền',
   'delete.google': 'Google sẽ yêu cầu bạn xác nhận đúng là bạn.',
   'delete.content.ask': 'Xóa toàn bộ nội dung của bạn?',
   'delete.account.ask': 'Xóa tài khoản và mọi dữ liệu trên điện thoại này?',

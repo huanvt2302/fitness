@@ -6,6 +6,7 @@
   import Button from '../../lib/components/Button.svelte';
   import ErrorBox from '../../lib/components/ErrorBox.svelte';
   import IconButton from '../../lib/components/IconButton.svelte';
+  import LinkRows from '../../lib/components/LinkRows.svelte';
   import Loading from '../../lib/components/Loading.svelte';
   import SavedNote from '../../lib/components/SavedNote.svelte';
   import Screen from '../../lib/components/Screen.svelte';
@@ -46,6 +47,7 @@
     </div>
     <About bio={profile.bio} activities={profile.preferredActivities} />
     <Button onclick={() => router.push({ name: 'edit-profile' })}>{t('profile.edit')}</Button>
+    <LinkRows rows={[{ label: t('journey.title'), icon: 'photo', route: { name: 'journey' } }]} />
     <PersonPosts userId={profile.id} title="profile.posts" empty="profile.posts.empty" />
   {:else if loading.busy}
     <Loading />

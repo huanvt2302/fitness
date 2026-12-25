@@ -168,7 +168,7 @@ export type RunStartRequest = { utcOffsetMinutes: number,
  */
 occurrence: OccurrenceRef | null, };
 export type RunRequest = { sessionId: string, };
-export type PostVisibility = "ONLY_ME" | "CLOSE_FRIENDS" | "FRIENDS";
+export type PostVisibility = "ONLY_ME" | "SELECTED_GROUP" | "CLOSE_FRIENDS" | "FRIENDS";
 export type CreateProfileRequest = { username: string, displayName: string, 
 /**
  * `YYYY-MM-DD`
@@ -243,18 +243,30 @@ wordsRevision: number | null,
 /**
  * Rises with every accepted request about `visibility`.
  */
-privacyRevision: number | null, media: Array<PostMedia>, publishedAtMs: number, reactions: Array<ReactionCount>, myReaction: ReactionKind | null, commentCount: number, };
+privacyRevision: number | null, media: Array<PostMedia>, publishedAtMs: number, reactions: Array<ReactionCount>, myReaction: ReactionKind | null, commentCount: number, 
+/**
+ * For a post that was made for a group, when the viewer is in that group.
+ */
+group: GroupRef | null, };
 export type PageRequest = { cursor: string | null, };
 export type PostRequest = { postId: string, };
 export type PostToggleRequest = { postId: string, on: boolean, };
-export type PublishRequest = { draftId: string, caption: string | null, visibility: PostVisibility | null, };
+export type PublishRequest = { draftId: string, caption: string | null, visibility: PostVisibility | null, 
+/**
+ * Needed for `SELECTED_GROUP`, and only then.
+ */
+groupId: string | null, };
 export type UpdatePostRequest = { postId: string, wordsRevision: number | null, caption: string | null, privacyRevision: number | null, visibility: PostVisibility | null, };
 export type UploadState = "WAITING" | "UPLOADING" | "FAILED" | "PUBLISHED";
 export type PendingPost = { postId: string, caption: string | null, visibility: PostVisibility, state: UploadState, 
 /**
  * A translation key, when `state` is `FAILED`.
  */
-errorKey: string | null, };
+errorKey: string | null, 
+/**
+ * With `SELECTED_GROUP`.
+ */
+group: GroupRef | null, };
 export type Feed = { items: Array<Post>, nextCursor: string | null, 
 /**
  * Set when the phone is offline and shows the last saved page.
@@ -267,7 +279,7 @@ export type CommentPageRequest = { postId: string, cursor: string | null, };
 export type CreateCommentRequest = { postId: string, body: string, };
 export type CommentRequest = { commentId: string, };
 export type SetReactionRequest = { postId: string, kind: ReactionKind | null, };
-export type ReportTarget = "USER" | "POST" | "COMMENT";
+export type ReportTarget = "USER" | "POST" | "COMMENT" | "GROUP" | "CHALLENGE" | "EVENT";
 export type ReportReason = "HARASSMENT" | "SEXUAL" | "VIOLENCE" | "SELF_HARM" | "SPAM" | "PRIVACY" | "OTHER";
 export type ReportRequest = { targetKind: ReportTarget, targetId: string, reason: ReportReason, details: string | null, };
 export type Language = "SYSTEM" | "EN" | "VI";
@@ -345,6 +357,116 @@ export type DataOverview = { counts: DataCounts, imported: number, firstDate: st
 export type ExportReady = { counts: DataCounts, social: SocialPart, posts: number, bytes: number, openLeftOut: boolean, leftOut: number, };
 export type ImportPreview = { createdAtMs: number, appVersion: string, sameAccount: boolean, inFile: DataCounts, toAdd: DataCounts, };
 export type Problem = { atMs: number, appVersion: string, source: ProblemSource, place: string, };
+export type GroupRef = { id: string, name: string | null, };
+export type GroupCard = { id: string, name: string | null, isOwner: boolean, 
+/**
+ * Joined people that the viewer can see, themselves included.
+ */
+memberCount: number, };
+export type GroupInvite = { id: string, name: string | null, owner: UserCard, memberCount: number, invitedAtMs: number, };
+export type Groups = { groups: Array<GroupCard>, invites: Array<GroupInvite>, declined: Array<GroupInvite>, };
+export type GroupsView = { lists: Groups, savedAtMs: number | null, };
+export type GroupDetail = { id: string, name: string | null, owner: UserCard, isOwner: boolean, 
+/**
+ * Without people in a block with the viewer. By name.
+ */
+members: Array<Person>, 
+/**
+ * Only for the owner, otherwise empty. A declined invitation still looks open.
+ */
+invited: Array<Person>, challenges: Array<Challenge>, events: Array<GroupEvent>, };
+export type GroupView = { group: GroupDetail, savedAtMs: number | null, };
+export type GroupRequest = { groupId: string, };
+export type GroupPageRequest = { groupId: string, cursor: string | null, };
+export type GroupCreateRequest = { name: string, };
+export type GroupRenameRequest = { groupId: string, name: string, };
+export type GroupPersonRequest = { groupId: string, userId: string, };
+export type GroupAnswerRequest = { groupId: string, accept: boolean, };
+export type ChallengeKind = "WORKOUTS" | "ACTIVE_MINUTES" | "RUN_DISTANCE";
+export type ChallengeNumber = { user: UserCard, value: number, sharedAtMs: number, };
+export type Challenge = { id: string, creator: UserCard, title: string, kind: ChallengeKind, target: number, 
+/**
+ * `YYYY-MM-DD`, both inclusive.
+ */
+startDate: string, endDate: string, 
+/**
+ * By name, never by value.
+ */
+numbers: Array<ChallengeNumber>, canDelete: boolean, };
+export type ChallengeCreateRequest = { groupId: string, title: string, kind: ChallengeKind, target: number, startDate: string, endDate: string, };
+export type ChallengeRequest = { groupId: string, challengeId: string, };
+export type ChallengeShareRequest = { groupId: string, challengeId: string, value: number, };
+export type ChallengePreview = { value: number, 
+/**
+ * Workouts from Health Connect in this time. They are never part of `value`.
+ */
+leftOutImported: number, 
+/**
+ * Runs without a distance, for `RUN_DISTANCE`.
+ */
+withoutDistance: number, 
+/**
+ * Today is within the time for sharing.
+ */
+isOpen: boolean, };
+export type EventAnswer = "GOING" | "MAYBE" | "NOT_GOING";
+export type EventPerson = { user: UserCard, answer: EventAnswer, };
+export type GroupEvent = { id: string, creator: UserCard, title: string, place: string | null, note: string | null, startsAtMs: number, 
+/**
+ * By name. The viewer's own answer is among them.
+ */
+answers: Array<EventPerson>, canChange: boolean, canDelete: boolean, };
+export type EventSaveRequest = { groupId: string, eventId: string | null, title: string, place: string | null, note: string | null, startsAtMs: number, };
+export type EventRequest = { groupId: string, eventId: string, };
+export type EventAnswerRequest = { groupId: string, eventId: string, answer: EventAnswer | null, };
+export type NotificationKind = "FRIEND_REQUEST" | "FRIEND_ACCEPTED" | "POST_COMMENT" | "POST_REACTION" | "GROUP_INVITE" | "GROUP_JOINED" | "GROUP_OWNER" | "GROUP_POST" | "CHALLENGE_NEW" | "EVENT_NEW" | "EVENT_CHANGED" | "EVENT_CANCELLED";
+export type SocialNotification = { id: string, kind: NotificationKind, actor: UserCard, 
+/**
+ * By kind: the actor, a post, a group, a challenge or an event.
+ */
+targetId: string, 
+/**
+ * For every kind about a group.
+ */
+group: GroupRef | null, 
+/**
+ * The title of the challenge or event.
+ */
+title: string | null, createdAtMs: number, isNew: boolean, };
+export type UnreadCount = { count: number, };
+export type NotificationsSeenRequest = { untilMs: number, };
+export type MilestoneKind = "FIRST_WORKOUT" | "WORKOUTS_TOTAL" | "RUN_DISTANCE" | "RUN_DISTANCE_TOTAL" | "WEEKS_IN_A_ROW";
+export type Milestone = { kind: MilestoneKind, 
+/**
+ * Workouts, metres or weeks.
+ */
+value: number, date: string, sessionId: string, };
+export type JourneyPhoto = { postId: string, mediaId: string, width: number, height: number, date: string, };
+export type JourneyRequest = { before: string | null, };
+export type WidgetSettings = { showWeek: boolean, showPlan: boolean, };
+export type WidgetStatus = { settings: WidgetSettings, 
+/**
+ * This home screen lets the app offer the widget.
+ */
+canAdd: boolean, 
+/**
+ * Widgets on the home screen now.
+ */
+placed: number, };
+export type JourneyMonth = { 
+/**
+ * `YYYY-MM`
+ */
+month: string, workouts: number, activeMs: number, distanceM: number | null, 
+/**
+ * Workouts with a distance that nobody knows, as in `PeriodTotals`.
+ */
+withoutDistance: number, milestones: Array<Milestone>, photos: Array<JourneyPhoto>, };
+export type Journey = { months: Array<JourneyMonth>, nextBefore: string | null, 
+/**
+ * When the list of photos was last read from the server. `null` when never.
+ */
+photosReadAtMs: number | null, };
 
 export type Commands = {
   app_status: { request: null; response: AppStatus };
@@ -453,6 +575,33 @@ export type Commands = {
   comment_delete: { request: CommentRequest; response: null };
   reaction_set: { request: SetReactionRequest; response: Post };
   report_create: { request: ReportRequest; response: null };
+  group_list: { request: null; response: GroupsView };
+  group_get: { request: GroupRequest; response: GroupView };
+  group_create: { request: GroupCreateRequest; response: GroupDetail };
+  group_rename: { request: GroupRenameRequest; response: GroupDetail };
+  group_delete: { request: GroupRequest; response: null };
+  group_leave: { request: GroupRequest; response: null };
+  group_answer: { request: GroupAnswerRequest; response: null };
+  group_invite: { request: GroupPersonRequest; response: GroupDetail };
+  group_remove: { request: GroupPersonRequest; response: GroupDetail };
+  group_hand_over: { request: GroupPersonRequest; response: GroupDetail };
+  group_posts: { request: GroupPageRequest; response: Page<Post> };
+  challenge_create: { request: ChallengeCreateRequest; response: GroupDetail };
+  challenge_delete: { request: ChallengeRequest; response: GroupDetail };
+  challenge_preview: { request: ChallengeRequest; response: ChallengePreview };
+  challenge_share: { request: ChallengeShareRequest; response: GroupDetail };
+  challenge_take_back: { request: ChallengeRequest; response: GroupDetail };
+  event_save: { request: EventSaveRequest; response: GroupDetail };
+  event_delete: { request: EventRequest; response: GroupDetail };
+  event_answer: { request: EventAnswerRequest; response: GroupDetail };
+  notification_list: { request: PageRequest; response: Page<SocialNotification> };
+  notification_unread: { request: null; response: UnreadCount };
+  notification_seen: { request: NotificationsSeenRequest; response: null };
+  journey_get: { request: JourneyRequest; response: Journey };
+  journey_read_photos: { request: null; response: null };
+  widget_status: { request: null; response: WidgetStatus };
+  widget_update: { request: WidgetSettings; response: WidgetStatus };
+  widget_add: { request: null; response: null };
   settings_get: { request: null; response: Settings };
   settings_update: { request: Settings; response: Settings };
   account_delete_content: { request: null; response: boolean };
@@ -470,6 +619,7 @@ export const FIELD_ERRORS = [
   ['activity', 'open'],
   ['adultConfirmed', 'required'],
   ['avgHeartRateBpm', 'outOfRange'],
+  ['before', 'invalid'],
   ['bio', 'format'],
   ['bio', 'tooLong'],
   ['birthDate', 'format'],
@@ -480,6 +630,8 @@ export const FIELD_ERRORS = [
   ['byteSize', 'empty'],
   ['caption', 'format'],
   ['caption', 'tooLong'],
+  ['challenge', 'closed'],
+  ['challenge', 'limit'],
   ['code', 'format'],
   ['code', 'limit'],
   ['content', 'maybeDeleted'],
@@ -488,6 +640,7 @@ export const FIELD_ERRORS = [
   ['date', 'invalid'],
   ['date', 'outOfRange'],
   ['daysPerWeek', 'outOfRange'],
+  ['defaultVisibility', 'invalid'],
   ['details', 'format'],
   ['details', 'tooLong'],
   ['displayName', 'format'],
@@ -500,6 +653,8 @@ export const FIELD_ERRORS = [
   ['endedAt', 'beforeStart'],
   ['endedAt', 'outOfRange'],
   ['endedAt', 'tooLong'],
+  ['event', 'limit'],
+  ['event', 'past'],
   ['exercises', 'limit'],
   ['exercises', 'required'],
   ['file', 'damaged'],
@@ -512,11 +667,18 @@ export const FIELD_ERRORS = [
   ['google', 'otherAccount'],
   ['google', 'unavailable'],
   ['gps', 'missing'],
+  ['group', 'limit'],
+  ['group', 'owner'],
+  ['groupId', 'invalid'],
+  ['groupId', 'notMember'],
+  ['groupId', 'required'],
+  ['groups', 'limit'],
   ['habits', 'limit'],
   ['healthConnect', 'noStore'],
   ['healthConnect', 'notConnected'],
   ['healthConnect', 'running'],
   ['healthConnect', 'unavailable'],
+  ['item', 'gone'],
   ['localTime', 'invalid'],
   ['location', 'approximate'],
   ['location', 'blocked'],
@@ -525,16 +687,22 @@ export const FIELD_ERRORS = [
   ['mediaId', 'notReady'],
   ['mediaIds', 'count'],
   ['mediaIds', 'notReady'],
+  ['members', 'limit'],
+  ['name', 'format'],
   ['name', 'required'],
   ['name', 'tooLong'],
   ['newDate', 'invalid'],
   ['newDate', 'outOfRange'],
   ['newTime', 'invalid'],
+  ['note', 'format'],
+  ['note', 'tooLong'],
   ['notes', 'tooLong'],
   ['occurrence', 'done'],
   ['occurrence', 'invalid'],
   ['originalDate', 'invalid'],
   ['otherId', 'notSame'],
+  ['place', 'format'],
+  ['place', 'tooLong'],
   ['plannedMinutes', 'outOfRange'],
   ['plans', 'limit'],
   ['policy', 'noBrowser'],
@@ -557,10 +725,12 @@ export const FIELD_ERRORS = [
   ['startDate', 'invalid'],
   ['startDate', 'outOfRange'],
   ['startedAt', 'inFuture'],
+  ['startsAt', 'outOfRange'],
   ['target', 'outOfRange'],
   ['targetReps', 'outOfRange'],
   ['targetSets', 'outOfRange'],
   ['termsVersion', 'unknown'],
+  ['title', 'format'],
   ['title', 'required'],
   ['title', 'tooLong'],
   ['toDate', 'invalid'],
@@ -571,10 +741,15 @@ export const FIELD_ERRORS = [
   ['transfer', 'gone'],
   ['transfer', 'noFiles'],
   ['transfer', 'notSaved'],
+  ['userId', 'cannotOwn'],
   ['username', 'format'],
   ['username', 'taken'],
   ['utcOffsetMinutes', 'outOfRange'],
+  ['value', 'changed'],
+  ['value', 'outOfRange'],
+  ['visibility', 'groupFixed'],
   ['weekdays', 'invalid'],
   ['weightG', 'outOfRange'],
+  ['widget', 'unavailable'],
   ['wordsRevision', 'outdated'],
 ] as const;

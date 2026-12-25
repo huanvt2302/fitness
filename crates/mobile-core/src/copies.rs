@@ -1,8 +1,9 @@
-//! Copies of what others shared: the first feed page and the saved pictures. Without the server the phone cannot
+//! Copies of what others shared: the first feed page, the groups and the saved pictures. Without the server the phone cannot
 //! know whether access has ended, so they are deleted 7 days after the server last confirmed it. One's own posts
 //! and pictures are exempt.
 
 use fitness_contracts::{Page, Post};
+use serde::Serialize;
 use sqlx::{Sqlite, SqliteConnection, Transaction};
 
 use crate::{Account, Clock, CoreError, Storage, core::locked, files};
@@ -58,16 +59,21 @@ async fn age(tx: &mut SqliteConnection, clock: &dyn Clock) -> Result<i64, CoreEr
     Ok(age)
 }
 
-/// Saves the first feed page that the server has just sent.
-pub async fn save_feed(account: &Account, clock: &dyn Clock, page: &Page<Post>) -> Result<(), CoreError> {
-    let text = to_text(page)?;
+/// Saves what the server has just sent: the first feed page, or something about groups.
+pub async fn save(
+    account: &Account,
+    clock: &dyn Clock,
+    key: &str,
+    value: &impl Serialize,
+) -> Result<(), CoreError> {
+    let text = to_text(value)?;
     let mut tx = begin(&account.storage).await?;
     let age = age(&mut tx, clock).await?;
     sqlx::query(
         "INSERT OR REPLACE INTO social_cache (key, value_json, saved_at_ms, confirmed_age_ms)
          VALUES (?1, ?2, ?3, ?4)",
     )
-    .bind(FEED)
+    .bind(key)
     .bind(text)
     .bind(clock.wall_ms())
     .bind(age)
@@ -103,7 +109,7 @@ async fn write_feed(tx: &mut SqliteConnection, page: &Page<Post>) -> Result<(), 
     Ok(())
 }
 
-fn to_text(page: &Page<Post>) -> Result<String, CoreError> {
+fn to_text(page: &impl Serialize) -> Result<String, CoreError> {
     serde_json::to_string(page).map_err(|_| CoreError::Corrupt("copy"))
 }
 
@@ -137,6 +143,16 @@ pub async fn delete_expired(account: &Account, clock: &dyn Clock) -> Result<(), 
     let mut tx = begin(&account.storage).await?;
     let limit = age(&mut tx, clock).await?.saturating_sub(MAX_AGE_MS);
     let mut deleted = trim_feed(&mut tx, account, limit).await?;
+    // Also one's own groups, because they hold other people.
+    deleted |= sqlx::query(
+        "DELETE FROM social_cache WHERE (key = 'groups' OR key GLOB 'group *')
+           AND (confirmed_age_ms IS NULL OR confirmed_age_ms <= ?1)",
+    )
+    .bind(limit)
+    .execute(&mut *tx)
+    .await?
+    .rows_affected()
+        > 0;
     deleted |= sqlx::query("DELETE FROM saved_pictures WHERE own = 0 AND confirmed_age_ms <= ?1")
         .bind(limit)
         .execute(&mut *tx)

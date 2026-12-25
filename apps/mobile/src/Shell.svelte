@@ -8,6 +8,7 @@
   import Compose from './features/feed/Compose.svelte';
   import EditPost from './features/feed/EditPost.svelte';
   import FitnessScreen from './features/FitnessScreen.svelte';
+  import GroupsScreen from './features/GroupsScreen.svelte';
   import Feed from './features/feed/Feed.svelte';
   import PostView from './features/feed/PostView.svelte';
   import ReportForm from './features/feed/ReportForm.svelte';
@@ -30,7 +31,7 @@
   import TabBar from './lib/components/TabBar.svelte';
   import { health } from './lib/health.svelte';
   import type { SessionState } from './lib/ipc';
-  import { router, type FitnessRoute } from './lib/router.svelte';
+  import { router, type FitnessRoute, type GroupRoute, type Route } from './lib/router.svelte';
   import { run } from './lib/run.svelte';
 
   let { state }: { state: SessionState } = $props();
@@ -43,6 +44,20 @@
   const TABS = ['feed', 'friends', 'activity', 'profile'];
   /** A run belongs to the open account, not to the session, so it can be finished after signing out. */
   const RUNNING = ['run', 'run-battery'];
+  const GROUPS: Route['name'][] = [
+    'groups',
+    'group',
+    'group-edit',
+    'group-people',
+    'challenge',
+    'challenge-new',
+    'event',
+    'event-edit',
+    'notifications',
+    'journey',
+    'widget',
+  ] satisfies GroupRoute['name'][];
+  const isGroupRoute = (route: Route): route is GroupRoute => GROUPS.includes(route.name);
   const question = $derived(router.current.dialog?.question);
   const tabs = $derived(state === 'SIGNED_IN' && TABS.includes(router.screen.route.name));
   /** The Activity tab shows the run itself. */
@@ -72,7 +87,7 @@
         {:else if route.name === 'friends'}<Friends />
         {:else if route.name === 'activity'}<Activity />
         {:else if route.name === 'profile'}<Profile />
-        {:else if route.name === 'compose'}<Compose />
+        {:else if route.name === 'compose'}<Compose group={route.group} />
         {:else if route.name === 'post'}<PostView id={route.id} />
         {:else if route.name === 'edit-post'}<EditPost id={route.id} />
         {:else if route.name === 'report'}<ReportForm kind={route.kind} id={route.id} />
@@ -83,6 +98,7 @@
         {:else if route.name === 'edit-profile'}<EditProfile />
         {:else if route.name === 'settings'}<Settings />
         {:else if route.name === 'delete'}<DeleteData what={route.what} />
+        {:else if isGroupRoute(route)}<GroupsScreen {route} />
         {:else}<FitnessScreen {route} />
         {/if}
         {#snippet failed(error, reset)}<ScreenFailed {error} {reset} />{/snippet}

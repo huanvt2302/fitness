@@ -25,7 +25,9 @@ use uuid::Uuid;
 use crate::{
     App,
     error::ApiError,
+    groups,
     limits::Limit,
+    notifications::{Kind, notify},
     shared::{CARD, Cursor, MAX_PAGE_SIZE, Member, PAGE_SIZE, Path, activities, card},
 };
 
@@ -34,11 +36,11 @@ const OPEN_INVITES: i64 = 10;
 const LINK_VALID: Duration = Duration::from_secs(60);
 
 /// Columns for [`relationship`]. `$1` is the viewer, `u` the other person and `f` their friendship row.
-const RELATION: &str = "f.status AS rel_status, f.requested_by = $1 AS rel_mine, \
+pub(crate) const RELATION: &str = "f.status AS rel_status, f.requested_by = $1 AS rel_mine, \
     f.withdrawn_at IS NOT NULL AS rel_withdrawn, \
     EXISTS (SELECT 1 FROM close_friends c WHERE c.owner_id = $1 AND c.member_id = u.id) AS rel_close, \
     EXISTS (SELECT 1 FROM blocked_users b WHERE b.blocker_id = $1 AND b.blocked_id = u.id) AS rel_blocked";
-const WITH_FRIENDSHIP: &str =
+pub(crate) const WITH_FRIENDSHIP: &str =
     "LEFT JOIN friendships f ON f.user_low = LEAST($1, u.id) AND f.user_high = GREATEST($1, u.id)";
 /// The people `$1` has any friendship row with.
 const LINKED: &str = "friendships f JOIN profiles u \
@@ -136,7 +138,7 @@ async fn avatar(
     Ok(([(header::CACHE_CONTROL, "no-store")], Json(link)))
 }
 
-fn person(row: &PgRow, viewer: Uuid) -> Result<Person, sqlx::Error> {
+pub(crate) fn person(row: &PgRow, viewer: Uuid) -> Result<Person, sqlx::Error> {
     let user = card(row)?;
     let relationship = relationship(row, user.id == viewer)?;
     Ok(Person { user, relationship })
@@ -325,10 +327,16 @@ impl Pair {
              ON CONFLICT (user_low, user_high) DO UPDATE
              SET status = 'ACCEPTED', responded_at = now(), withdrawn_at = NULL, updated_at = now()",
         )
-        .await
+        .await?;
+        self.tell(Kind::FriendAccepted).await
     }
 
-    /// Removes the friendship or request, and both close-friend marks.
+    /// Tells the other person about something that the viewer did.
+    async fn tell(&mut self, kind: Kind) -> Result<(), ApiError> {
+        notify(&mut self.tx, kind, self.viewer, self.viewer, &[self.other]).await
+    }
+
+    /// Removes the friendship or request, both close-friend marks, and open invitations to each other's groups.
     async fn separate(&mut self) -> Result<(), ApiError> {
         self.run("DELETE FROM friendships WHERE user_low = LEAST($1, $2) AND user_high = GREATEST($1, $2)")
             .await?;
@@ -336,7 +344,8 @@ impl Pair {
             "DELETE FROM close_friends
              WHERE (owner_id = $1 AND member_id = $2) OR (owner_id = $2 AND member_id = $1)",
         )
-        .await
+        .await?;
+        groups::end_invitations(&mut self.tx, self.viewer, self.other).await
     }
 
     /// Hides a declined request from its sender. The row stays, so that asking again does not reach the person
@@ -389,6 +398,7 @@ async fn ask(State(app): State<App>, Member(viewer): Member, Path(other): Path<U
                  VALUES (LEAST($1, $2), GREATEST($1, $2), $1, 'PENDING')",
             )
             .await?;
+            pair.tell(Kind::FriendRequest).await?;
         }
     }
     pair.finish().await
@@ -479,6 +489,7 @@ async fn block(State(app): State<App>, Member(viewer): Member, Path(other): Path
         Some(link) if link.mine && link.status == "DECLINED" => pair.withdraw().await?,
         _ => pair.separate().await?,
     }
+    groups::separate(&mut pair.tx, viewer, other).await?;
     pair.run("INSERT INTO blocked_users (blocker_id, blocked_id) VALUES ($1, $2)").await?;
     pair.finish().await
 }

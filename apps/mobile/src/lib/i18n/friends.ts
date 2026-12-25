@@ -42,10 +42,13 @@ const en = {
   'person.remove.title': 'Remove {name} as a friend?',
   'person.remove.text':
     'You stop seeing what you shared with each other as friends. They are not told. To be friends again, one of you must ask.',
+  'person.remove.groups': 'You may still be in the same groups.',
   'person.block': 'Block',
   'person.block.title': 'Block {name}?',
   'person.block.text':
     'You are no longer friends, and neither of you can find, see or contact the other. They are not told.',
+  'block.groups':
+    'You leave groups that this person owns, and this person leaves yours. In other groups you no longer see each other.',
   'person.unblock': 'Unblock',
   'person.unblock.title': 'Unblock {name}?',
   'person.unblock.text':
@@ -119,10 +122,13 @@ const vi: Record<keyof typeof en, string> = {
   'person.remove.title': 'Hủy kết bạn với {name}?',
   'person.remove.text':
     'Hai người không còn xem được những gì đã chia sẻ cho bạn bè. Họ không được báo. Muốn làm bạn lại thì một người phải gửi lời mời.',
+  'person.remove.groups': 'Hai người có thể vẫn ở chung nhóm.',
   'person.block': 'Chặn',
   'person.block.title': 'Chặn {name}?',
   'person.block.text':
     'Hai người không còn là bạn, và không ai tìm, xem hay liên hệ được với người kia. Họ không được báo.',
+  'block.groups':
+    'Bạn sẽ rời nhóm của người này, và người này rời nhóm của bạn. Ở nhóm khác, hai người không còn thấy nhau.',
   'person.unblock': 'Bỏ chặn',
   'person.unblock.title': 'Bỏ chặn {name}?',
   'person.unblock.text':

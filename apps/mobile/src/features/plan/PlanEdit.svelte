@@ -7,10 +7,11 @@
   import Screen from '../../lib/components/Screen.svelte';
   import { t } from '../../lib/i18n';
   import { call, type Routine, type Schedule } from '../../lib/ipc';
+  import type { PlanStart } from '../../lib/router.svelte';
   import PlanForm from './PlanForm.svelte';
 
-  type Props = { id: string | null; date?: string | undefined; rest?: boolean | undefined };
-  let { id, date, rest = false }: Props = $props();
+  type Props = { id: string | null; start?: PlanStart; rest?: boolean | undefined };
+  let { id, start = {}, rest = false }: Props = $props();
   const loading = new Action();
   let found = $state.raw<{ schedule?: Schedule; routines: Routine[] }>();
 
@@ -28,5 +29,5 @@
 
 <Screen title={t(id ? (isRest ? 'plan.rest.change' : 'plan.edit') : isRest ? 'plan.newRest' : 'plan.new')}>
   <ErrorBox error={loading.error} retry={load} busy={loading.busy} />
-  {#if found}<PlanForm {...found} {date} rest={isRest} />{:else if loading.busy}<Loading />{/if}
+  {#if found}<PlanForm {...found} {start} rest={isRest} />{:else if loading.busy}<Loading />{/if}
 </Screen>

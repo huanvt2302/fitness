@@ -8,6 +8,7 @@ mod commands;
 mod core;
 mod data_commands;
 mod fitness_commands;
+mod group_commands;
 mod health_commands;
 mod health_source;
 #[cfg(target_os = "android")]
@@ -19,6 +20,7 @@ mod photo_commands;
 mod run_commands;
 mod social_commands;
 mod watch;
+mod widget_commands;
 
 use tauri::{
     App, Manager, RunEvent, WebviewWindowBuilder,
@@ -145,7 +147,34 @@ pub fn run() {
             social_commands::settings_get,
             social_commands::settings_update,
             social_commands::account_delete_content,
-            social_commands::account_delete
+            social_commands::account_delete,
+            group_commands::group_list,
+            group_commands::group_get,
+            group_commands::group_create,
+            group_commands::group_rename,
+            group_commands::group_delete,
+            group_commands::group_leave,
+            group_commands::group_answer,
+            group_commands::group_invite,
+            group_commands::group_remove,
+            group_commands::group_hand_over,
+            group_commands::group_posts,
+            group_commands::challenge_create,
+            group_commands::challenge_delete,
+            group_commands::challenge_preview,
+            group_commands::challenge_share,
+            group_commands::challenge_take_back,
+            group_commands::event_save,
+            group_commands::event_delete,
+            group_commands::event_answer,
+            group_commands::notification_list,
+            group_commands::notification_unread,
+            group_commands::notification_seen,
+            group_commands::journey_get,
+            group_commands::journey_read_photos,
+            widget_commands::widget_status,
+            widget_commands::widget_update,
+            widget_commands::widget_add
         ])
         .build(tauri::generate_context!());
     match result {

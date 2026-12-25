@@ -55,9 +55,11 @@ async fn picture(db: &PgPool, owner: Uuid) -> Uuid {
 /// A post that is `age` seconds old, with one picture.
 async fn old_post(db: &PgPool, author: Uuid, visibility: &str, age: i32) -> Uuid {
     let (id, media) = (Uuid::new_v4(), picture(db, author).await);
+    // The group is one that nobody is in.
     sqlx::query(
-        "INSERT INTO posts (id, author_id, visibility, caption, published_at)
-         VALUES ($1, $2, $3, 'Invented caption', date_trunc('hour', now()) - $4 * interval '1 second')",
+        "INSERT INTO posts (id, author_id, visibility, caption, published_at, group_id)
+         VALUES ($1, $2, $3, 'Invented caption', date_trunc('hour', now()) - $4 * interval '1 second',
+           CASE WHEN $3 = 'SELECTED_GROUP' THEN gen_random_uuid() END)",
     )
     .bind(id)
     .bind(author)
@@ -319,7 +321,7 @@ async fn wrong_posts_are_refused(db: PgPool) {
         (json!({ "mediaIds": [free, free] }), INVALID),
         (json!({ "caption": "ă".repeat(1001) }), INVALID),
         (json!({ "caption": "a\u{7}b" }), INVALID),
-        (json!({ "visibility": "SELECTED_GROUP" }), MALFORMED),
+        (json!({ "visibility": "SELECTED_GROUP" }), INVALID),
         (json!({ "visibility": "PUBLIC" }), MALFORMED),
         (json!({ "heartRate": 120 }), MALFORMED),
         (json!({ "id": "x" }), MALFORMED),

@@ -154,7 +154,13 @@ test('the sign-in screen and the terms say what the server stores from Google', 
 });
 
 test('signing out names the unsent posts and what stays', async () => {
-  const waiting = { caption: null, visibility: 'ONLY_ME', state: 'WAITING', errorKey: null } as const;
+  const waiting = {
+    caption: null,
+    visibility: 'ONLY_ME',
+    state: 'WAITING',
+    errorKey: null,
+    group: null,
+  } as const;
   const app = await open('SIGNED_IN', {
     post_pending: () => [
       { ...waiting, postId: '1' },

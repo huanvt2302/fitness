@@ -83,6 +83,22 @@ extern "system" fn Java_vn_fluxion_fitnesscircle_platform_CoreBridge_remindersRe
 }
 
 #[unsafe(no_mangle)]
+extern "system" fn Java_vn_fluxion_fitnesscircle_platform_CoreBridge_widgetRead<'a>(
+    mut env: JNIEnv<'a>,
+    _class: JClass<'a>,
+    dir: JString<'a>,
+    zone: JString<'a>,
+) -> jstring {
+    let (dir, zone) = (text(&mut env, &dir), text(&mut env, &zone));
+    reply(
+        &env,
+        &bridge::answer(async {
+            bridge::read_widget(core::for_service(Path::new(&dir)).await?, &zone).await
+        }),
+    )
+}
+
+#[unsafe(no_mangle)]
 extern "system" fn Java_vn_fluxion_fitnesscircle_platform_CoreBridge_reminderShow<'a>(
     mut env: JNIEnv<'a>,
     _class: JClass<'a>,

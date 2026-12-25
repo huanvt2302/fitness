@@ -607,7 +607,7 @@ Base `/api/v1`. Every route uses `Member`. "In the group" means `is_group_member
 | `DELETE /groups/{id}/membership` | 204 | Leaves. The owner gets 409 `group`/`owner`. Not in the group: 204 |
 | `PUT /groups/{id}/members/{userId}` | `GroupDetail` | Owner; member 403. The person must be a current friend, otherwise 404. Already in the group or invited is harmless |
 | `DELETE /groups/{id}/members/{userId}` | `GroupDetail` | Owner; member 403. Takes back an invitation or removes a member. Nobody there is harmless. Oneself: 409 `group`/`owner` |
-| `POST /groups/{id}/owner/{userId}` | `GroupDetail` | Owner; member 403. The other must be in the group, otherwise 404. Owns 5 already: 409 `group`/`limit` |
+| `POST /groups/{id}/owner/{userId}` | `GroupDetail` | Owner; member 403. The other must be in the group, otherwise 404. Owns 5 already: 409 `userId`/`cannotOwn` (G7) |
 | `GET /groups/{id}/posts?cursor=` | `Page<Post>` | In the group. `can_view_post` for each; hidden posts left out |
 | `POST /groups/{id}/challenges` | `CreateChallengeBody` to `GroupDetail` | In the group |
 | `DELETE /challenges/{id}` | `GroupDetail` | Creator or group owner; others who see it 403 |

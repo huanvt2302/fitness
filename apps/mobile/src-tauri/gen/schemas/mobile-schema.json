@@ -255,6 +255,36 @@
           "markdownDescription": "Enables the auth_sign_out command without any pre-configured scope."
         },
         {
+          "description": "Enables the challenge_create command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-challenge-create",
+          "markdownDescription": "Enables the challenge_create command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the challenge_delete command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-challenge-delete",
+          "markdownDescription": "Enables the challenge_delete command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the challenge_preview command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-challenge-preview",
+          "markdownDescription": "Enables the challenge_preview command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the challenge_share command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-challenge-share",
+          "markdownDescription": "Enables the challenge_share command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the challenge_take_back command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-challenge-take-back",
+          "markdownDescription": "Enables the challenge_take_back command without any pre-configured scope."
+        },
+        {
           "description": "Enables the comment_create command without any pre-configured scope.",
           "type": "string",
           "const": "allow-comment-create",
@@ -313,6 +343,24 @@
           "type": "string",
           "const": "allow-data-transfer-cancel",
           "markdownDescription": "Enables the data_transfer_cancel command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the event_answer command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-event-answer",
+          "markdownDescription": "Enables the event_answer command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the event_delete command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-event-delete",
+          "markdownDescription": "Enables the event_delete command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the event_save command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-event-save",
+          "markdownDescription": "Enables the event_save command without any pre-configured scope."
         },
         {
           "description": "Enables the exercise_archive command without any pre-configured scope.",
@@ -409,6 +457,72 @@
           "type": "string",
           "const": "allow-goal-save",
           "markdownDescription": "Enables the goal_save command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the group_answer command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-group-answer",
+          "markdownDescription": "Enables the group_answer command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the group_create command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-group-create",
+          "markdownDescription": "Enables the group_create command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the group_delete command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-group-delete",
+          "markdownDescription": "Enables the group_delete command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the group_get command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-group-get",
+          "markdownDescription": "Enables the group_get command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the group_hand_over command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-group-hand-over",
+          "markdownDescription": "Enables the group_hand_over command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the group_invite command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-group-invite",
+          "markdownDescription": "Enables the group_invite command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the group_leave command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-group-leave",
+          "markdownDescription": "Enables the group_leave command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the group_list command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-group-list",
+          "markdownDescription": "Enables the group_list command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the group_posts command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-group-posts",
+          "markdownDescription": "Enables the group_posts command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the group_remove command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-group-remove",
+          "markdownDescription": "Enables the group_remove command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the group_rename command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-group-rename",
+          "markdownDescription": "Enables the group_rename command without any pre-configured scope."
         },
         {
           "description": "Enables the gym_exercise_add command without any pre-configured scope.",
@@ -519,6 +633,18 @@
           "markdownDescription": "Enables the invite_create command without any pre-configured scope."
         },
         {
+          "description": "Enables the journey_get command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-journey-get",
+          "markdownDescription": "Enables the journey_get command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the journey_read_photos command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-journey-read-photos",
+          "markdownDescription": "Enables the journey_read_photos command without any pre-configured scope."
+        },
+        {
           "description": "Enables the media_capture command without any pre-configured scope.",
           "type": "string",
           "const": "allow-media-capture",
@@ -535,6 +661,24 @@
           "type": "string",
           "const": "allow-media-pick",
           "markdownDescription": "Enables the media_pick command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the notification_list command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-notification-list",
+          "markdownDescription": "Enables the notification_list command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the notification_seen command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-notification-seen",
+          "markdownDescription": "Enables the notification_seen command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the notification_unread command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-notification-unread",
+          "markdownDescription": "Enables the notification_unread command without any pre-configured scope."
         },
         {
           "description": "Enables the occurrence_change command without any pre-configured scope.",
@@ -855,6 +999,24 @@
           "markdownDescription": "Enables the timer_start command without any pre-configured scope."
         },
         {
+          "description": "Enables the widget_add command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-widget-add",
+          "markdownDescription": "Enables the widget_add command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the widget_status command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-widget-status",
+          "markdownDescription": "Enables the widget_status command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the widget_update command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-widget-update",
+          "markdownDescription": "Enables the widget_update command without any pre-configured scope."
+        },
+        {
           "description": "Denies the account_delete command without any pre-configured scope.",
           "type": "string",
           "const": "deny-account-delete",
@@ -933,6 +1095,36 @@
           "markdownDescription": "Denies the auth_sign_out command without any pre-configured scope."
         },
         {
+          "description": "Denies the challenge_create command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-challenge-create",
+          "markdownDescription": "Denies the challenge_create command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the challenge_delete command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-challenge-delete",
+          "markdownDescription": "Denies the challenge_delete command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the challenge_preview command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-challenge-preview",
+          "markdownDescription": "Denies the challenge_preview command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the challenge_share command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-challenge-share",
+          "markdownDescription": "Denies the challenge_share command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the challenge_take_back command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-challenge-take-back",
+          "markdownDescription": "Denies the challenge_take_back command without any pre-configured scope."
+        },
+        {
           "description": "Denies the comment_create command without any pre-configured scope.",
           "type": "string",
           "const": "deny-comment-create",
@@ -991,6 +1183,24 @@
           "type": "string",
           "const": "deny-data-transfer-cancel",
           "markdownDescription": "Denies the data_transfer_cancel command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the event_answer command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-event-answer",
+          "markdownDescription": "Denies the event_answer command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the event_delete command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-event-delete",
+          "markdownDescription": "Denies the event_delete command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the event_save command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-event-save",
+          "markdownDescription": "Denies the event_save command without any pre-configured scope."
         },
         {
           "description": "Denies the exercise_archive command without any pre-configured scope.",
@@ -1087,6 +1297,72 @@
           "type": "string",
           "const": "deny-goal-save",
           "markdownDescription": "Denies the goal_save command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the group_answer command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-group-answer",
+          "markdownDescription": "Denies the group_answer command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the group_create command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-group-create",
+          "markdownDescription": "Denies the group_create command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the group_delete command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-group-delete",
+          "markdownDescription": "Denies the group_delete command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the group_get command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-group-get",
+          "markdownDescription": "Denies the group_get command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the group_hand_over command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-group-hand-over",
+          "markdownDescription": "Denies the group_hand_over command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the group_invite command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-group-invite",
+          "markdownDescription": "Denies the group_invite command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the group_leave command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-group-leave",
+          "markdownDescription": "Denies the group_leave command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the group_list command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-group-list",
+          "markdownDescription": "Denies the group_list command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the group_posts command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-group-posts",
+          "markdownDescription": "Denies the group_posts command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the group_remove command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-group-remove",
+          "markdownDescription": "Denies the group_remove command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the group_rename command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-group-rename",
+          "markdownDescription": "Denies the group_rename command without any pre-configured scope."
         },
         {
           "description": "Denies the gym_exercise_add command without any pre-configured scope.",
@@ -1197,6 +1473,18 @@
           "markdownDescription": "Denies the invite_create command without any pre-configured scope."
         },
         {
+          "description": "Denies the journey_get command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-journey-get",
+          "markdownDescription": "Denies the journey_get command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the journey_read_photos command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-journey-read-photos",
+          "markdownDescription": "Denies the journey_read_photos command without any pre-configured scope."
+        },
+        {
           "description": "Denies the media_capture command without any pre-configured scope.",
           "type": "string",
           "const": "deny-media-capture",
@@ -1213,6 +1501,24 @@
           "type": "string",
           "const": "deny-media-pick",
           "markdownDescription": "Denies the media_pick command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the notification_list command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-notification-list",
+          "markdownDescription": "Denies the notification_list command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the notification_seen command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-notification-seen",
+          "markdownDescription": "Denies the notification_seen command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the notification_unread command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-notification-unread",
+          "markdownDescription": "Denies the notification_unread command without any pre-configured scope."
         },
         {
           "description": "Denies the occurrence_change command without any pre-configured scope.",
@@ -1531,6 +1837,24 @@
           "type": "string",
           "const": "deny-timer-start",
           "markdownDescription": "Denies the timer_start command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the widget_add command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-widget-add",
+          "markdownDescription": "Denies the widget_add command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the widget_status command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-widget-status",
+          "markdownDescription": "Denies the widget_status command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the widget_update command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-widget-update",
+          "markdownDescription": "Denies the widget_update command without any pre-configured scope."
         },
         {
           "description": "Default core plugins set.\n#### This default permission set includes:\n\n- `core:path:default`\n- `core:event:default`\n- `core:window:default`\n- `core:webview:default`\n- `core:app:default`\n- `core:image:default`\n- `core:resources:default`\n- `core:menu:default`\n- `core:tray:default`",

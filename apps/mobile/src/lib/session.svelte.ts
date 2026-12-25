@@ -1,8 +1,10 @@
 import { hasField } from './errors';
+import { groups } from './groups.svelte';
 import { t, type MessageKey } from './i18n';
 import { call, type AppEvent, type AppStatus, type IpcError, type SessionState } from './ipc';
 import { me } from './me.svelte';
 import { notice } from './notice.svelte';
+import { notifications } from './notifications.svelte';
 import { people } from './people.svelte';
 import { posts } from './posts.svelte';
 import { router } from './router.svelte';
@@ -64,6 +66,8 @@ class Session {
     me.reset();
     people.reset();
     posts.reset();
+    groups.reset();
+    notifications.reset();
     notice.clear();
     this.status = status;
   }

@@ -34,6 +34,10 @@ internal object CoreBridge {
     fun answer(context: Context, zone: String, id: Long, answer: String): JSONObject =
         unwrap(reminderAnswer(context.dataDir.path, zone, id.toString(), answer))
 
+    /** What the widget may show, or null when that is nothing. */
+    fun widget(context: Context, zone: String): JSONObject? =
+        unwrap(widgetRead(context.dataDir.path, zone)).optJSONObject("widget")
+
     private fun unwrap(text: String): JSONObject {
         val reply = JSONObject(text)
         reply.optJSONObject("error")?.let { throw CoreException(it.getString("code")) }
@@ -45,5 +49,6 @@ internal object CoreBridge {
     @JvmStatic private external fun recorderCurrent(dir: String): String
     @JvmStatic private external fun remindersRebuild(dir: String, zone: String): String
     @JvmStatic private external fun reminderShow(dir: String, zone: String, alarmId: String): String
+    @JvmStatic private external fun widgetRead(dir: String, zone: String): String
     @JvmStatic private external fun reminderAnswer(dir: String, zone: String, alarmId: String, answer: String): String
 }

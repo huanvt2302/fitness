@@ -301,6 +301,26 @@ class PlatformPlugin(private val activity: Activity) : Plugin(activity) {
         null
     }
 
+    // Widget
+
+    @Command
+    fun widgetState(invoke: Invoke) = answer(invoke) {
+        JSONObject().put("canAdd", FitnessWidget.canAdd(context)).put("placed", FitnessWidget.placed(context))
+    }
+
+    /** Android asks the person. */
+    @Command
+    fun widgetAdd(invoke: Invoke) {
+        if (FitnessWidget.add(context)) invoke.resolve() else invoke.reject("widget", "UNAVAILABLE")
+    }
+
+    /** Answers at once, because the reading calls back into Rust. */
+    @Command
+    fun widgetRefresh(invoke: Invoke) {
+        FitnessWidget.refresh(context)
+        invoke.resolve()
+    }
+
     // Secrets
 
     @Command

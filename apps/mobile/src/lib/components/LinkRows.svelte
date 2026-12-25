@@ -2,12 +2,13 @@
   import { router, type Route } from '../router.svelte';
   import Icon, { type IconName } from './Icon.svelte';
 
-  type Row = { label: string; icon: IconName; route: Route; note?: string };
+  /** `key`: when two rows can have the same label. */
+  type Row = { label: string; icon: IconName; route: Route; note?: string; key?: string };
   let { rows }: { rows: Row[] } = $props();
 </script>
 
 <ul class="overflow-hidden rounded-2xl border border-line bg-surface">
-  {#each rows as row (row.label)}
+  {#each rows as row (row.key ?? row.label)}
     <li class="border-b border-line last:border-b-0">
       <button
         type="button"

@@ -1,6 +1,6 @@
 # Privacy policy: DRAFT for a lawyer
 
-**This is not legal advice and not yet valid.** It describes what the program does after Phase 5, so that a lawyer can check it. For a build with Phase 6, apply the [list of changes](../phase-6-design.md#public-statements) first. It must not be published before that. The countries of the beta (D12) and the laws that apply were not researched. `[…]` marks what only the owner or a lawyer can fill in. The page answers 404 as long as the text contains the word DRAFT.
+**This is not legal advice and not yet valid.** It describes what the program does after Phase 6, so that a lawyer can check it. It must not be published before that. The countries of the beta (D12) and the laws that apply were not researched. `[…]` marks what only the owner or a lawyer can fill in. The page answers 404 as long as the text contains the word DRAFT.
 
 Google Play wants the policy reachable from the store and from the app, and wants it to name data, use, sharing, retention, deletion and protection ([source](https://support.google.com/googleplay/android-developer/answer/12991134)).
 
@@ -10,11 +10,11 @@ Google Play wants the policy reachable from the store and from the app, and want
 
 **FitnessCircle privacy policy.** Valid from [date]. Responsible: [name and postal address of the owner]. Contact: {contact}.
 
-**In short.** Your workouts, routes and health data stay on your phone. Our server holds only what you share with friends and what is needed for signing in. There is no advertising and no analysis of your behavior, and we do not sell data.
+**In short.** Your workouts, routes and health data stay on your phone. Our server holds only what you share with friends and groups and what is needed for signing in. There is no advertising and no analysis of your behavior, and we do not sell data.
 
 **1. What stays on your phone**
 
-We cannot see: workouts, gym sets, notes, plans, goals, habits, routes and positions, heart rate, distances, steps, and everything read from Health Connect.
+We cannot see: workouts, gym sets, notes, plans, goals, habits, routes and positions, heart rate, distances, steps, and everything read from Health Connect. One exception: a number that you share in a challenge.
 
 - *Health Connect*: if you allow it, the app reads workouts, distance, heart rate and steps, only while it is open, to show them beside your own records. It writes nothing there. You can disconnect and delete what was read at any time.
 - *Location*: the app uses your precise location only while you record a run that you started, also with the screen off. A notification shows this.
@@ -33,11 +33,15 @@ If you lose the phone or remove the app, these data are gone, unless you saved a
 | That you confirmed to be an adult, and which terms you accepted, with the time. Not your date of birth | Age limit, proof | Until your account is deleted |
 | Friends, close friends, requests, blocked people | To show posts only to those you chose | Until you remove them or your account |
 | Posts, pictures, comments, reactions and their audience | To show them to the people you chose. Location and other hidden information is removed from pictures | Until you delete them; from our server within 30 days |
+| Groups, who is in them, and invitations | To show things only to the people in the group | Until you leave or the group is deleted. Invitations 30 days |
+| Challenges, and the one number of workouts, active minutes or running distance that you chose to share. Never workouts from Health Connect | To show it to the group | Until you take it back or leave, at most 30 days after the challenge ends |
+| Events with time and place, and your answers | To show them to the group | Until they are deleted, at most 30 days after the event begins |
+| Notifications: who did what, without the words | To show you what is new | 90 days |
 | Reports about abuse | Safety | One year after closing, without who reported and without their words |
 
 **3. Who receives data**
 
-- The people you chose for each post. They can make screenshots or save pictures; we cannot take these back.
+- The people you chose for each post, and everyone in a group for what you share there, also people who join later. They can make screenshots or save pictures; we cannot take these back.
 - *Google* learns that you sign in to FitnessCircle and when.
 - *Cloudflare* carries the connection between your phone and our server and can see your internet address and, technically, the content it carries.
 - [Every other recipient, if any. Location of the server: country.] [Legal basis for transfers to other countries.]
@@ -59,11 +63,11 @@ If you lose the phone or remove the app, these data are gone, unless you saved a
 
 **Chính sách quyền riêng tư của FitnessCircle.** Có hiệu lực từ [ngày]. Người chịu trách nhiệm: [tên và địa chỉ của chủ sở hữu]. Liên hệ: {contact}.
 
-**Tóm tắt.** Buổi tập, đường chạy và dữ liệu sức khỏe ở lại trên điện thoại của bạn. Máy chủ của chúng tôi chỉ giữ những gì bạn chia sẻ với bạn bè và những gì cần để đăng nhập. Không có quảng cáo, không phân tích hành vi, không bán dữ liệu.
+**Tóm tắt.** Buổi tập, đường chạy và dữ liệu sức khỏe ở lại trên điện thoại của bạn. Máy chủ của chúng tôi chỉ giữ những gì bạn chia sẻ với bạn bè và nhóm và những gì cần để đăng nhập. Không có quảng cáo, không phân tích hành vi, không bán dữ liệu.
 
 **1. Những gì ở lại trên điện thoại**
 
-Chúng tôi không thấy được: buổi tập, hiệp tập gym, ghi chú, kế hoạch, mục tiêu, thói quen, đường chạy và vị trí, nhịp tim, quãng đường, số bước, và mọi thứ đọc từ Health Connect.
+Chúng tôi không thấy được: buổi tập, hiệp tập gym, ghi chú, kế hoạch, mục tiêu, thói quen, đường chạy và vị trí, nhịp tim, quãng đường, số bước, và mọi thứ đọc từ Health Connect. Một ngoại lệ: con số bạn chia sẻ trong thử thách.
 
 - *Health Connect*: nếu bạn cho phép, ứng dụng đọc buổi tập, quãng đường, nhịp tim và số bước, chỉ khi ứng dụng đang mở, để hiển thị cạnh dữ liệu của bạn. Ứng dụng không ghi gì vào đó. Bạn có thể ngắt kết nối và xóa dữ liệu đã đọc bất cứ lúc nào.
 - *Vị trí*: ứng dụng chỉ dùng vị trí chính xác trong lúc ghi buổi chạy do bạn bắt đầu, kể cả khi tắt màn hình. Có thông báo cho biết điều này.
@@ -82,11 +86,15 @@ Nếu mất điện thoại hoặc gỡ ứng dụng, dữ liệu này sẽ mấ
 | Việc bạn xác nhận đã đủ 18 tuổi và điều khoản bạn đã đồng ý, kèm thời gian. Không lưu ngày sinh | Giới hạn tuổi, bằng chứng | Đến khi xóa tài khoản |
 | Bạn bè, bạn thân, lời mời, người bị chặn | Để chỉ hiện bài đăng cho người bạn chọn | Đến khi bạn gỡ hoặc xóa tài khoản |
 | Bài đăng, ảnh, bình luận, cảm xúc và người được xem | Để hiện cho người bạn chọn. Vị trí và thông tin ẩn trong ảnh được bỏ đi | Đến khi bạn xóa; khỏi máy chủ trong vòng 30 ngày |
+| Nhóm, người trong nhóm và lời mời | Để chỉ hiện nội dung cho người trong nhóm | Đến khi bạn rời nhóm hoặc nhóm bị xóa. Lời mời 30 ngày |
+| Thử thách, và một con số duy nhất về số buổi, số phút tập hoặc quãng đường chạy mà bạn chọn chia sẻ. Không bao giờ có buổi tập từ Health Connect | Để hiện cho nhóm | Đến khi bạn thu hồi hoặc rời nhóm, lâu nhất 30 ngày sau khi thử thách kết thúc |
+| Sự kiện với thời gian và địa điểm, và câu trả lời của bạn | Để hiện cho nhóm | Đến khi bị xóa, lâu nhất 30 ngày sau khi sự kiện bắt đầu |
+| Thông báo: ai đã làm gì, không kèm lời viết | Để cho bạn biết có gì mới | 90 ngày |
 | Báo cáo vi phạm | An toàn | Một năm sau khi xử lý, không kèm người báo cáo và lời của họ |
 
 **3. Ai nhận dữ liệu**
 
-- Những người bạn chọn cho từng bài đăng. Họ có thể chụp màn hình hoặc lưu ảnh; chúng tôi không thể thu hồi.
+- Những người bạn chọn cho từng bài đăng, và mọi người trong nhóm đối với những gì bạn chia sẻ ở đó, cả người vào sau. Họ có thể chụp màn hình hoặc lưu ảnh; chúng tôi không thể thu hồi.
 - *Google* biết bạn đăng nhập FitnessCircle và khi nào.
 - *Cloudflare* chuyển kết nối giữa điện thoại và máy chủ, có thể thấy địa chỉ internet của bạn và, về mặt kỹ thuật, nội dung được chuyển.
 - [Các bên nhận khác, nếu có. Máy chủ đặt tại nước nào.] [Cơ sở pháp lý khi chuyển dữ liệu ra nước ngoài.]
@@ -114,4 +122,4 @@ Nếu mất điện thoại hoặc gỡ ứng dụng, dữ liệu này sẽ mấ
 
 ## Where each statement comes from
 
-[PRIVACY_MODEL.md](../../docs/PRIVACY_MODEL.md), [PRODUCTION_SERVER.md](../../docs/PRODUCTION_SERVER.md) and the [Phase 5 design](../phase-5-design.md). If one of them changes, this text changes too. Before publishing, compare it with the settings of the real server: the policy promises them.
+[PRIVACY_MODEL.md](../../docs/PRIVACY_MODEL.md), [PRODUCTION_SERVER.md](../../docs/PRODUCTION_SERVER.md) the [Phase 5 design](../phase-5-design.md) and the [Phase 6 design](../phase-6-design.md). If one of them changes, this text changes too. Before publishing, compare it with the settings of the real server: the policy promises them.

@@ -36,7 +36,7 @@ macro_rules! forward {
 forward! {
     activity_create => activities(request: CreateActivityRequest) -> ActivityDto, then set_reminders;
     activity_get => activities(request: ActivityRequest) -> ActivityDetail;
-    activity_update => activities(request: UpdateActivityRequest) -> ActivityDetail;
+    activity_update => activities(request: UpdateActivityRequest) -> ActivityDetail, then refresh_widget;
     activity_delete => activities(request: ActivityRequest) -> (), then set_reminders;
 
     timer_start => workouts(request: TimerStartRequest) -> ActiveSession, then set_reminders;
@@ -64,8 +64,8 @@ forward! {
 
     analytics_get => progress(request: AnalyticsRequest) -> Analytics;
     goal_list => goals() -> Goals;
-    goal_save => goals(request: GoalSaveRequest) -> Goals;
-    goal_end => goals(request: GoalRequest) -> Goals;
+    goal_save => goals(request: GoalSaveRequest) -> Goals, then refresh_widget;
+    goal_end => goals(request: GoalRequest) -> Goals, then refresh_widget;
     habit_save => goals(request: HabitSaveRequest) -> Goals;
     habit_archive => goals(request: HabitRequest) -> Goals;
     habit_check => goals(request: HabitCheckRequest) -> Goals;

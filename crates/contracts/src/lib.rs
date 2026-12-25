@@ -1,6 +1,9 @@
 //! Types shared by the interface, the mobile core and the API.
 //! `cargo run -p fitness-contracts --bin export-types` generates the TypeScript version.
 
+#[macro_use]
+mod macros;
+
 macro_rules! names {
     ($($name:ident { $($variant:ident),+ $(,)? })+) => { $(
         #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
@@ -30,6 +33,7 @@ macro_rules! requests {
 pub mod data;
 pub mod errors;
 pub mod fitness;
+pub mod groups;
 pub mod rest;
 pub mod running;
 pub mod social;
@@ -37,6 +41,7 @@ pub mod typescript;
 
 pub use data::*;
 pub use fitness::*;
+pub use groups::*;
 pub use running::*;
 pub use social::*;
 

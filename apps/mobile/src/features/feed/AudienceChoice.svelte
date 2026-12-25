@@ -5,6 +5,7 @@
 
   type Props = {
     value: PostVisibility | undefined;
+    audiences?: PostVisibility[];
     label?: string;
     hint?: string;
     error?: string | undefined;
@@ -12,13 +13,13 @@
   };
   let {
     value = $bindable(),
+    audiences = ['ONLY_ME', 'FRIENDS', 'CLOSE_FRIENDS'],
     label = t('audience.title'),
     hint = '',
     error,
     onchange = () => {},
   }: Props = $props();
 
-  const audiences: PostVisibility[] = ['ONLY_ME', 'FRIENDS', 'CLOSE_FRIENDS'];
   const options = $derived(
     audiences.map((value) => ({ value, label: t(`audience.${value}`), hint: t(`audience.${value}.hint`) })),
   );

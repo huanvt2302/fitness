@@ -527,6 +527,7 @@ const pending: PendingPost = {
   visibility: 'FRIENDS',
   state: 'WAITING',
   errorKey: null,
+  group: null,
 };
 
 test('composing starts with the default audience, names it in words and publishes once', async () => {
@@ -551,7 +552,7 @@ test('composing starts with the default audience, names it in words and publishe
   await title('Feed');
   expect(await page().findByText('Waiting for a connection')).toBeInTheDocument();
   expect(app.asked('post_publish')).toEqual([
-    { draftId: 'd1', caption: 'Morning run', visibility: 'ONLY_ME' },
+    { draftId: 'd1', caption: 'Morning run', visibility: 'ONLY_ME', groupId: null },
   ]);
   expect(app.asked('media_discard')).toHaveLength(0);
 });

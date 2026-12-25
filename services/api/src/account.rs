@@ -9,7 +9,7 @@ use axum::{
     routing::{delete, get, post, put},
 };
 use fitness_contracts::{
-    MyProfile, UpdateProfileRequest,
+    MyProfile, PostVisibility, UpdateProfileRequest,
     rest::{CreateProfileBody, MediaIdBody},
 };
 use fitness_domain::social::{TERMS_VERSION, bio, display_name, username};
@@ -21,6 +21,7 @@ use crate::{
     App,
     auth::{AuthAdmin, SignIn, Viewer},
     error::ApiError,
+    events, groups,
     jobs::{Job, enqueue},
     limits::Limit,
     media::{forget_upload, process},
@@ -102,6 +103,9 @@ async fn update(
     body: Result<Json<UpdateProfileRequest>, JsonRejection>,
 ) -> Result<Json<MyProfile>, ApiError> {
     let Json(request) = body?;
+    if request.default_visibility == Some(PostVisibility::SelectedGroup) {
+        return Err(ApiError::Invalid("defaultVisibility", "invalid"));
+    }
     let name = request.display_name.as_deref().map(display_name).transpose()?;
     // The outer `Option` says whether to change it, the inner one whether there is a text.
     let about = request.bio.as_deref().map(bio).transpose()?;
@@ -346,7 +350,7 @@ async fn delete_content(
     Ok(StatusCode::NO_CONTENT)
 }
 
-/// Hides the posts at once and leaves their files to the job. With `until`, a time in microseconds, newer
+/// Hides the posts at once and leaves their files to the job. Groups and memberships stay. With `until`, a time in microseconds, newer
 /// content stays.
 pub(crate) async fn remove_content(
     db: &mut PgConnection,
@@ -360,9 +364,16 @@ pub(crate) async fn remove_content(
            AND ($2::bigint IS NULL OR extract(epoch FROM created_at) * 1000000 <= $2)",
         "DELETE FROM reactions WHERE user_id = $1
            AND ($2::bigint IS NULL OR extract(epoch FROM created_at) * 1000000 <= $2)",
+        "DELETE FROM challenges WHERE creator_id = $1
+           AND ($2::bigint IS NULL OR extract(epoch FROM created_at) * 1000000 <= $2)",
+        "DELETE FROM challenge_numbers WHERE user_id = $1
+           AND ($2::bigint IS NULL OR extract(epoch FROM shared_at) * 1000000 <= $2)",
+        "DELETE FROM event_answers WHERE user_id = $1
+           AND ($2::bigint IS NULL OR extract(epoch FROM answered_at) * 1000000 <= $2)",
     ] {
         sqlx::query(sql).bind(person).bind(until).execute(&mut *db).await?;
     }
+    events::delete_of(db, person, None, until).await?;
     Ok(())
 }
 
@@ -413,16 +424,16 @@ pub async fn find(db: &PgPool, admin: &AuthAdmin, address: &str) -> Result<Strin
     Ok(format!("user      {person}\nusername  {}", name.as_deref().unwrap_or("none, there is no profile")))
 }
 
-/// From here on the person is absent from every answer, and their own token is refused.
+/// From here on the person is absent from every answer, and their own token is refused. Their groups end at once.
 pub(crate) async fn mark_deleted(db: &mut PgConnection, person: Uuid) -> Result<(), ApiError> {
     sqlx::query(
         "UPDATE profiles SET deletion_requested_at = now(), updated_at = now()
          WHERE id = $1 AND deletion_requested_at IS NULL",
     )
     .bind(person)
-    .execute(db)
+    .execute(&mut *db)
     .await?;
-    Ok(())
+    groups::leave_all(db, person).await
 }
 
 /// One at a time for creating a profile and asking for deletion, also while there is no row to lock.

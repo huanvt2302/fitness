@@ -15,19 +15,19 @@
   import { formatDay, t } from '../../lib/i18n';
   import { call, type ActivityType, type Routine, type Schedule } from '../../lib/ipc';
   import { notice } from '../../lib/notice.svelte';
-  import { router } from '../../lib/router.svelte';
+  import { router, type PlanStart } from '../../lib/router.svelte';
   import { readNumber, wrong } from '../../lib/values';
   import { typeOptions } from '../activity/types';
 
-  type Props = { schedule?: Schedule; routines: Routine[]; date?: string | undefined; rest: boolean };
+  type Props = { schedule?: Schedule; routines: Routine[]; start: PlanStart; rest: boolean };
   let props: Props = $props();
-  const { schedule: old, routines, date, rest } = untrack(() => ({ ...props }));
+  const { schedule: old, routines, start: given, rest } = untrack(() => ({ ...props }));
   const id = $props.id();
 
   const now = today();
   const DAYS = [0, 1, 2, 3, 4, 5, 6].map((i) => addDays(monday(now), i));
   const REMINDERS = [0, 15, 30, 60, 1440] as const;
-  const kept = old?.reminderMinutesBefore ?? null;
+  const kept = old ? old.reminderMinutesBefore : given.remind ? 60 : null;
   const reminderOptions = [
     { value: '', label: t('plan.reminder.none') },
     ...REMINDERS.map((value) => ({ value: String(value), label: t(`plan.reminder.${value}`) })),
@@ -36,16 +36,16 @@
   const action = new Action();
   const ending = new Action();
   const repeats = Boolean(old?.weekdays.length);
-  let title = $state(old?.title ?? '');
+  let title = $state(old?.title ?? given.title ?? '');
   let type = $state<ActivityType>(old?.activityType ?? 'GYM');
   // A routine that was removed is no longer offered.
   let routineId = $state(routines.find((routine) => routine.id === old?.routineId)?.id ?? '');
   let often = $state<'once' | 'weekly'>(repeats ? 'weekly' : 'once');
   // A repeating plan that has begun changes from today on.
-  let start = $state(old ? (repeats && old.startDate < now ? now : old.startDate) : (date ?? now));
+  let start = $state(old ? (repeats && old.startDate < now ? now : old.startDate) : (given.date ?? now));
   let weekdays = $state(untrack(() => (old?.weekdays.length ? old.weekdays : [weekday(start)])));
   let end = $state(old?.endDate ?? '');
-  let time = $state(old?.localTime ?? '18:00');
+  let time = $state(old?.localTime ?? given.time ?? '18:00');
   let minutes = $state(old?.plannedMinutes ? String(old.plannedMinutes) : '');
   let reminder = $state(kept === null ? '' : String(kept));
 

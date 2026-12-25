@@ -12,6 +12,7 @@ use fitness_mobile_core::{
     Account, CoreError, MobileCore, Now, SystemClock,
     reminders::{self, Alarms, ReminderAnswer},
     runs::RunCommand,
+    widget,
 };
 use jiff::tz::TimeZone;
 use serde::Serialize;
@@ -85,6 +86,16 @@ pub async fn answer_reminder(core: &MobileCore, zone: &str, alarm: &str, answer:
     let alarms = reminders::answer(&open_account(core)?.storage, &now, alarm, answer).await?;
     core.plan_changed();
     Ok(list(alarms))
+}
+
+/// Null: nobody is signed in, or nothing was turned on.
+pub async fn read_widget(core: &MobileCore, zone: &str) -> Reply {
+    let now = now(zone)?;
+    let shown = match core.account() {
+        Some(account) => widget::view(&account.storage, &now).await?,
+        None => None,
+    };
+    Ok(json!({ "widget": shown }))
 }
 
 fn list(Alarms { alarms, refresh_daily }: Alarms) -> Value {
@@ -169,6 +180,7 @@ mod tests {
             r#"{"ok":{"alarms":[],"refreshDaily":false}}"#
         );
         assert_eq!(answer(show_reminder(&core, "UTC", "1")), r#"{"ok":{"reminder":null}}"#);
+        assert_eq!(answer(read_widget(&core, "UTC")), r#"{"ok":{"widget":null}}"#);
         assert_eq!(code(&answer(answer_reminder(&core, "UTC", "1", "DONE"))), "NOT_FOUND");
         assert_eq!(code(&answer(append(&core, &id, "[]"))), "NOT_FOUND");
         assert_eq!(code(&answer(command(&core, &id, "PAUSE"))), "NOT_FOUND");
@@ -200,6 +212,14 @@ mod tests {
         let list = read(answer(rebuild_reminders(&core, "Asia/Ho_Chi_Minh")));
         let alarms = list["ok"]["alarms"].as_array().unwrap();
         assert!(alarms.len() >= 13 && list["ok"]["refreshDaily"] == true, "{list}");
+
+        assert_eq!(answer(read_widget(&core, "UTC")), r#"{"ok":{"widget":null}}"#);
+        let choice = serde_json::from_value(json!({ "showWeek": true, "showPlan": true })).unwrap();
+        tauri::async_runtime::block_on(widget::update(&account.storage, &choice)).unwrap();
+        let shown = read(answer(read_widget(&core, "Asia/Ho_Chi_Minh")));
+        assert_eq!(shown["ok"]["widget"]["week"], json!({ "workouts": 1, "minutes": 0, "goal": null }));
+        let next = &shown["ok"]["widget"]["plan"]["next"];
+        assert_eq!((&next["title"], &next["localTime"]), (&json!("Test"), &json!("23:59")));
 
         let first = alarms[0]["alarmId"].to_string();
         let shown = read(answer(show_reminder(&core, "Asia/Ho_Chi_Minh", &first)));

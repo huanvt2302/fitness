@@ -37,7 +37,7 @@
 {:else if route.name === 'exercises'}<Exercises pick={route.pick} />
 {:else if route.name === 'exercise'}<ExerciseView id={route.id} />
 {:else if route.name === 'plan'}<Plan />
-{:else if route.name === 'plan-edit'}<PlanEdit id={route.id} date={route.date} rest={route.rest} />
+{:else if route.name === 'plan-edit'}<PlanEdit id={route.id} start={route} rest={route.rest} />
 {:else if route.name === 'plan-move'}<PlanMove workout={route.workout} />
 {:else if route.name === 'reminders'}<Reminders />
 {:else if route.name === 'progress'}<Progress />

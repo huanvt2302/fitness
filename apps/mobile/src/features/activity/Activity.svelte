@@ -123,6 +123,7 @@
         { label: t('gym.routines'), icon: 'list', route: { name: 'routines' } },
         { label: t('gym.exercises'), icon: 'STRONG', route: { name: 'exercises' } },
         { label: t('progress.title'), icon: 'chart', route: { name: 'progress' } },
+        { label: t('journey.title'), icon: 'photo', route: { name: 'journey' } },
         { label: t('goals.title'), icon: 'target', route: { name: 'goals' } },
         { label: t('reminders.title'), icon: 'bell', route: { name: 'reminders' } },
         { label: t('run.history'), icon: 'activity', route: { name: 'runs' } },

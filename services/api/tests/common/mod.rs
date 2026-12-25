@@ -219,3 +219,50 @@ pub async fn block(db: &PgPool, blocker: Uuid, blocked: Uuid) {
         .await
         .unwrap();
 }
+
+/// A group with its owner and people who have joined.
+pub async fn group_of(db: &PgPool, owner: Uuid, others: &[Uuid]) -> Uuid {
+    let id = Uuid::new_v4();
+    sqlx::query("INSERT INTO groups (id, owner_id, name) VALUES ($1, $2, 'Runners')")
+        .bind(id)
+        .bind(owner)
+        .execute(db)
+        .await
+        .unwrap();
+    for member in others.iter().chain([&owner]) {
+        sqlx::query(
+            "INSERT INTO group_members (group_id, user_id, status, joined_at) VALUES ($1, $2, 'JOINED', now())",
+        )
+        .bind(id)
+        .bind(member)
+        .execute(db)
+        .await
+        .unwrap();
+    }
+    id
+}
+
+/// One request under `/api/v1`.
+pub async fn ask(
+    app: &Router,
+    who: Uuid,
+    method: &str,
+    path: &str,
+    body: Option<Value>,
+) -> (StatusCode, Value) {
+    send(app, method, &format!("/api/v1{path}"), Some(&token(who)), body).await
+}
+
+/// The first wrong field and its reason.
+pub fn reason(answer: &(StatusCode, Value)) -> (u16, String) {
+    let first = &answer.1["fields"][0];
+    let text = |name: &str| first[name].as_str().unwrap_or("-").to_owned();
+    (answer.0.as_u16(), format!("{}/{}", text("field"), text("reason")))
+}
+
+/// Kinds of notifications, newest first.
+pub async fn told(app: &Router, who: Uuid) -> Vec<String> {
+    let (status, body) = ask(app, who, "GET", "/notifications", None).await;
+    assert_eq!(status, 200, "{body}");
+    body["items"].as_array().unwrap().iter().map(|item| item["kind"].as_str().unwrap().to_owned()).collect()
+}

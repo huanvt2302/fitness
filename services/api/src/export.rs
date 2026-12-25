@@ -69,6 +69,21 @@ const fn rows(part: ExportPart) -> &'static str {
                (p.terms_accepted_at, 'TERMS_ACCEPTED ' || p.terms_version)) e (at, value)
              WHERE p.id = $1"
         ),
+        // Two rows can be about the same group, challenge or event, so the ID is made from the value too.
+        ExportPart::Groups => page!(
+            "SELECT md5(e.id::text || e.value)::uuid AS id, e.at, NULL::uuid AS post, e.value, e.text FROM (
+               SELECT g.id, m.joined_at AS at, CASE WHEN g.owner_id = $1 THEN 'OWNER' ELSE 'MEMBER' END AS value,
+                 CASE WHEN g.owner_id = $1 THEN g.name END AS text
+               FROM group_members m JOIN groups g ON g.id = m.group_id
+               WHERE m.user_id = $1 AND m.status = 'JOINED'
+               UNION ALL SELECT id, created_at, 'CHALLENGE', title FROM challenges WHERE creator_id = $1
+               UNION ALL SELECT c.id, n.shared_at, 'NUMBER ' || c.kind || ' ' || n.value, NULL
+               FROM challenge_numbers n JOIN challenges c ON c.id = n.challenge_id WHERE n.user_id = $1
+               UNION ALL SELECT id, created_at, 'EVENT', concat_ws(E'\\n', title, place, note)
+               FROM group_events WHERE creator_id = $1
+               UNION ALL SELECT event_id, answered_at, 'ANSWER ' || answer, NULL
+               FROM event_answers WHERE user_id = $1) e"
+        ),
     }
 }
 

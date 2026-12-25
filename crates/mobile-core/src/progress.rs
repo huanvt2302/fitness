@@ -50,15 +50,15 @@ pub(crate) async fn counted(
         .collect()
 }
 
-struct Sum {
-    workouts: u32,
-    active_ms: i64,
-    distance_m: Option<f64>,
-    without_distance: u32,
+pub(crate) struct Sum {
+    pub workouts: u32,
+    pub active_ms: i64,
+    pub distance_m: Option<f64>,
+    pub without_distance: u32,
 }
 
 /// A distance that nobody measured is not zero.
-fn sum<'a>(sessions: impl IntoIterator<Item = &'a Counted>) -> Sum {
+pub(crate) fn sum<'a>(sessions: impl IntoIterator<Item = &'a Counted>) -> Sum {
     let mut sum = Sum { workouts: 0, active_ms: 0, distance_m: None, without_distance: 0 };
     for session in sessions {
         sum.workouts += 1;

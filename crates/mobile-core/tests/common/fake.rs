@@ -258,14 +258,31 @@ fn respond(
     }
     let text = path.split('?').next().unwrap();
     let json: Value = serde_json::from_slice(&body).unwrap_or(Value::Null);
-    let reply = if let Some(reply) = state.replies.get(&format!("{method} {text}")) {
+    let mut reply = if let Some(reply) = state.replies.get(&format!("{method} {text}")) {
         reply.clone()
     } else if is_api {
         api(&mut state, method.as_str(), text, token, &json)
     } else {
         auth(&mut state, path, token, &json)
     };
+    leave_out_groups(&mut reply.1);
     if fault == Some(Fault::After) { plain(502, "lost") } else { answer(reply, is_api) }
+}
+
+/// The API never sends the audience `SELECTED_GROUP`.
+fn leave_out_groups(value: &mut Value) {
+    match value {
+        Value::Array(items) => items.iter_mut().for_each(leave_out_groups),
+        Value::Object(fields) => {
+            for (name, value) in fields {
+                if name == "visibility" && value == "SELECTED_GROUP" {
+                    *value = Value::Null;
+                }
+                leave_out_groups(value);
+            }
+        }
+        _ => {}
+    }
 }
 
 fn plain(status: u16, text: &'static str) -> Response<Body> {
@@ -418,9 +435,10 @@ fn api(state: &mut Server, method: &str, path: &str, token: Option<&str>, body: 
 /// A refusal still saves what makes something narrower.
 fn change(current: &mut Value, body: &Value, fields: &[&str], is_older: bool) -> Reply {
     let width = |value: &Value| match value.as_str() {
-        Some(text) => {
-            ["ONLY_ME", "CLOSE_FRIENDS", "FRIENDS"].iter().position(|known| *known == text).unwrap()
-        }
+        Some(text) => ["ONLY_ME", "SELECTED_GROUP", "CLOSE_FRIENDS", "FRIENDS"]
+            .iter()
+            .position(|known| *known == text)
+            .unwrap(),
         None => usize::from(value == true),
     };
     let asked = fields.iter().copied().filter(|field| !body[*field].is_null());
@@ -486,6 +504,9 @@ fn create_post(state: &mut Server, user: Uuid, body: &Value) -> Reply {
     }
     let mut new = post(id, user, media, body["caption"].as_str().unwrap_or_default());
     new["visibility"] = body["visibility"].clone();
+    if let Some(group) = body["groupId"].as_str() {
+        new["group"] = json!({ "id": group, "name": "Runners" });
+    }
     new["wordsRevision"] = 1.into();
     new["privacyRevision"] = 1.into();
     state.posts.push(new.clone());

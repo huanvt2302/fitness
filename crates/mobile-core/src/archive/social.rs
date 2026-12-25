@@ -24,11 +24,12 @@ const PEOPLE: [(PeopleFilter, &str); 5] = [
     (PeopleFilter::Received, "requestsReceived"),
     (PeopleFilter::Sent, "requestsSent"),
 ];
-const PARTS: [(ExportPart, &str); 5] = [
+const PARTS: [(ExportPart, &str); 6] = [
     (ExportPart::Comments, "comments"),
     (ExportPart::Reactions, "reactions"),
     (ExportPart::HiddenPosts, "hidden-posts"),
     (ExportPart::Reports, "reports"),
+    (ExportPart::Groups, "groups"),
     (ExportPart::Account, "account"),
 ];
 

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-group-answer"
+description = "Enables the group_answer command without any pre-configured scope."
+commands.allow = ["group_answer"]
+
+[[permission]]
+identifier = "deny-group-answer"
+description = "Denies the group_answer command without any pre-configured scope."
+commands.deny = ["group_answer"]

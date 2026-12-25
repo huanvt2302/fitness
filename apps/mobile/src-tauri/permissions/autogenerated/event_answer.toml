@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-event-answer"
+description = "Enables the event_answer command without any pre-configured scope."
+commands.allow = ["event_answer"]
+
+[[permission]]
+identifier = "deny-event-answer"
+description = "Denies the event_answer command without any pre-configured scope."
+commands.deny = ["event_answer"]

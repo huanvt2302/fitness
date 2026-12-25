@@ -40,3 +40,36 @@ fn adults_only() {
         assert_eq!(confirm_adult(bad, today).unwrap_err().reason, "format", "{bad}");
     }
 }
+
+#[test]
+fn texts_of_groups_and_events() {
+    assert_eq!(group_name(" Nhóm chạy ").unwrap(), "Nhóm chạy");
+    let refused = [
+        group_name(" ").unwrap_err(),
+        group_name(&"a".repeat(51)).unwrap_err(),
+        item_title("").unwrap_err(),
+        item_title(&"a".repeat(61)).unwrap_err(),
+        event_place(&"a".repeat(101)).unwrap_err(),
+        event_note(&"a".repeat(301)).unwrap_err(),
+        event_note("a\0").unwrap_err(),
+    ];
+    let expected = [
+        ("name", "required"),
+        ("name", "tooLong"),
+        ("title", "required"),
+        ("title", "tooLong"),
+        ("place", "tooLong"),
+        ("note", "tooLong"),
+        ("note", "format"),
+    ];
+    assert_eq!(refused.map(|error| (error.field, error.reason)), expected);
+    assert_eq!(event_place("  ").unwrap(), None);
+}
+
+#[test]
+fn an_event_begins_within_a_year() {
+    let now = 1_798_000_000_000;
+    let minutes = |minutes: i64| event_start(now + minutes * 60_000, now).is_ok();
+    assert_eq!([-6, -5, 0, 525_600, 525_601].map(minutes), [false, true, true, true, false]);
+    assert!(event_start(i64::MAX, i64::MIN).is_err() && event_start(i64::MIN, i64::MAX).is_err());
+}

@@ -4,8 +4,6 @@ Text of `services/api/pages/delete-account.html`, served at `https://fitness-api
 
 Google Play demands that the page names the app as in the store, shows the way clearly, says what is deleted and what is kept, and does not require installing the app again ([source](https://support.google.com/googleplay/android-developer/answer/13327111)).
 
-Phase 6 changes some sentences: [list](../phase-6-design.md#public-statements).
-
 ## English
 
 > # Delete your FitnessCircle account
@@ -16,7 +14,7 @@ Phase 6 changes some sentences: [list](../phase-6-design.md#public-statements).
 >
 > **What is deleted**
 >
-> - at once for everyone else: your profile, posts, pictures, comments, reactions, friends and requests
+> - at once for everyone else: your profile, posts, pictures, comments, reactions, friends and requests, and in groups your challenges, events, shared numbers and answers. Groups that you own are deleted for everyone. The app names them first and lets you hand them over
 > - within 30 days from our server: all of this and your sign-in details (Google email address, name, picture address, times and addresses of sign-ins)
 >
 > **What is kept, and for how long**
@@ -26,7 +24,7 @@ Phase 6 changes some sentences: [list](../phase-6-design.md#public-statements).
 > - Reports about abuse, without the identity of the person who reported and without their words, for one year after closing.
 > - Your email to us, until your request is finished.
 >
-> **Your workouts and health data** are not on our server. They are only on your phone. Removing the app deletes them. Files that you saved yourself stay where you put them.
+> **Your workouts and health data** are not on our server, except a number that you share in a challenge. They are only on your phone. Removing the app deletes them. Files that you saved yourself stay where you put them.
 >
 > **Only some of your data.** In the app you can delete single posts, comments and pictures, or all of them, without deleting the account.
 >
@@ -42,7 +40,7 @@ Phase 6 changes some sentences: [list](../phase-6-design.md#public-statements).
 >
 > **Những gì bị xóa**
 >
-> - ngay lập tức đối với mọi người khác: hồ sơ, bài đăng, ảnh, bình luận, lượt thả cảm xúc, bạn bè và lời mời
+> - ngay lập tức đối với mọi người khác: hồ sơ, bài đăng, ảnh, bình luận, lượt thả cảm xúc, bạn bè và lời mời, và trong nhóm: thử thách, sự kiện, con số đã chia sẻ và câu trả lời của bạn. Nhóm bạn làm chủ bị xóa với tất cả mọi người. Ứng dụng nêu tên các nhóm trước và cho bạn chuyển quyền
 > - trong vòng 30 ngày trên máy chủ: tất cả những thứ trên và thông tin đăng nhập (email Google, tên, địa chỉ ảnh, thời gian và địa chỉ của các lần đăng nhập)
 >
 > **Những gì được giữ và trong bao lâu**
@@ -52,7 +50,7 @@ Phase 6 changes some sentences: [list](../phase-6-design.md#public-statements).
 > - Báo cáo vi phạm, không kèm danh tính và lời của người báo cáo, trong một năm sau khi xử lý xong.
 > - Email bạn gửi cho chúng tôi, cho đến khi xử lý xong yêu cầu.
 >
-> **Buổi tập và dữ liệu sức khỏe của bạn** không nằm trên máy chủ của chúng tôi. Chúng chỉ ở trên điện thoại của bạn. Gỡ ứng dụng là xóa chúng. Các tệp bạn tự lưu vẫn ở nơi bạn đã cất.
+> **Buổi tập và dữ liệu sức khỏe của bạn** không nằm trên máy chủ của chúng tôi, trừ con số bạn chia sẻ trong thử thách. Chúng chỉ ở trên điện thoại của bạn. Gỡ ứng dụng là xóa chúng. Các tệp bạn tự lưu vẫn ở nơi bạn đã cất.
 >
 > **Chỉ xóa một phần.** Trong ứng dụng, bạn có thể xóa từng bài đăng, bình luận, ảnh, hoặc tất cả, mà không xóa tài khoản.
 >

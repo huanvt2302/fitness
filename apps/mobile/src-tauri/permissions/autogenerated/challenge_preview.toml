@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-challenge-preview"
+description = "Enables the challenge_preview command without any pre-configured scope."
+commands.allow = ["challenge_preview"]
+
+[[permission]]
+identifier = "deny-challenge-preview"
+description = "Denies the challenge_preview command without any pre-configured scope."
+commands.deny = ["challenge_preview"]
