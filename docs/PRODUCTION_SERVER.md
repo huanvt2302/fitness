@@ -99,7 +99,7 @@ There is no message when a new report arrives. Someone must look regularly (D10)
 3. Set `API_VERSION` in `.env`, then run `docker compose run --rm migrate` and `docker compose up -d --wait api`.
 4. Check `http://127.0.0.1:8090/health` on the server.
 
-To go back, set the earlier `API_VERSION` and start the API again. Migrations are not undone, so each one must also work with the version before it. After migration 0003, a version from before it accepts used invite codes again until they expire, at most 7 days. After migration 0004, a version from before it does not check revisions, so a late request can undo a newer change again, and apps that need the revision cannot read profiles from it.
+To go back, set the earlier `API_VERSION` and start the API again. Migrations are not undone, so each one must also work with the version before it. After migration 0003, a version from before it accepts used invite codes again until they expire, at most 7 days. After migration 0004, a version from before it does not check revisions, so a late request can widen an audience again, and apps that need the revisions cannot read profiles from it.
 
 ## Restore a backup
 

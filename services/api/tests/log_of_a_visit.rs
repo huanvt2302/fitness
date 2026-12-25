@@ -78,7 +78,7 @@ async fn the_log_of_a_whole_visit_holds_nothing_personal(db: PgPool) {
     call(0, "POST", "/me", Some(profile("secret.one")), 200).await;
     call(1, "POST", "/me", Some(profile("secret.one")), 409).await;
     call(1, "POST", "/me", Some(profile("secret.two")), 200).await;
-    let bio = json!({ "revision": 1, "bio": "secret bio, secret.person@example.test" });
+    let bio = json!({ "wordsRevision": 1, "bio": "secret bio, secret.person@example.test" });
     call(0, "PATCH", "/me", Some(bio), 200).await;
     call(0, "GET", "/users?query=secret.two", None, 200).await;
     let invite = call(0, "POST", "/invites", None, 200).await;
@@ -111,7 +111,7 @@ async fn the_log_of_a_whole_visit_holds_nothing_personal(db: PgPool) {
         0,
         "PATCH",
         &format!("/posts/{post}"),
-        Some(json!({ "revision": 1, "caption": "secret".repeat(500) })),
+        Some(json!({ "wordsRevision": 1, "caption": "secret".repeat(500) })),
         422,
     )
     .await;
@@ -140,7 +140,19 @@ async fn the_log_of_a_whole_visit_holds_nothing_personal(db: PgPool) {
     }
     work_off(&db, store()).await;
 
+    // An expected 503: this server has no storage.
+    let token = token(person(&db, "third").await);
+    let upload = json!({ "id": Uuid::new_v4(), "contentType": "image/jpeg", "byteSize": 9 });
+    let answer =
+        send(&app_without_store(&db), "POST", "/api/v1/media/uploads", Some(&token), Some(upload)).await;
+    assert_eq!(answer.0.as_u16(), 503);
+
     let text = String::from_utf8(lines.0.lock().unwrap().clone()).unwrap();
+    assert!(text.contains(r#""status":503"#), "{text}");
+    // Only what the API itself calls a failure is an error, and it is reported once.
+    for line in text.lines().filter(|line| line.contains(r#""level":"ERROR""#)) {
+        assert!(line.contains("request failed") || line.contains("a job failed"), "{line}");
+    }
     // The failures were really recorded.
     for expected in ["request failed", "a job failed", "/api/v1/me/deletion"] {
         assert!(text.contains(expected), "{expected}\n{text}");

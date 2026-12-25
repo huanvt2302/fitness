@@ -31,7 +31,7 @@ Base `/api/v1`. Every route needs a token. Routes other than `POST /me` also nee
 | Route | Request to response | Rule |
 |---|---|---|
 | `POST /me` | `CreateProfileBody` to `MyProfile` | 409 with field `username`/`taken`; repeating the same request returns the profile |
-| `GET /me`, `PATCH /me` | `UpdateProfileRequest` to `MyProfile` | Self. `GET` is 404 when there is no profile yet. `PATCH` needs the current revision (C18) |
+| `GET /me`, `PATCH /me` | `UpdateProfileRequest` to `MyProfile` | Self. `GET` is 404 when there is no profile yet. `PATCH` needs the current revision for words and for a wider audience (C18) |
 | `PUT /me/avatar`, `DELETE /me/avatar` | `MediaIdBody` to `MyProfile` | Own, READY, unattached media. Makes a square 512 px picture, deletes the old one |
 | `GET /users?query=` | `Vec<Person>`, 20 at most | Beginning of a username. Leaves out self, blocked pairs and unsearchable people |
 | `GET /users/{id}` | `UserProfile` | Details only for friends and self |
@@ -50,7 +50,7 @@ Base `/api/v1`. Every route needs a token. Routes other than `POST /me` also nee
 | `DELETE /media/{id}` | 204 | Owner, unattached |
 | `POST /posts` | `CreatePostBody` to `Post` | One picture. Own, READY, unattached. Default `ONLY_ME`. Same ID and author returns the first post |
 | `GET /feed?cursor=` | `Page<Post>` | Own and permitted posts, hidden ones left out, newest first by (`published_at`, `id`) |
-| `GET`, `PATCH`, `DELETE /posts/{id}` | `UpdatePostBody` to `Post` | View: `can_view_post`. Change: author, with the current revision (C18). Someone who may view but not change gets 403 |
+| `GET`, `PATCH`, `DELETE /posts/{id}` | `UpdatePostBody` to `Post` | View: `can_view_post`. Change: author, with the current revision for words and for a wider audience (C18). Someone who may view but not change gets 403 |
 | `PUT`, `DELETE /posts/{id}/hidden` | 204 | `can_view_post`. Own posts cannot be hidden: 409 |
 | `GET /posts/{id}/media/{mediaId}` | exists | |
 | `PUT`, `DELETE /posts/{id}/reaction` | `ReactionBody` to `Post` | `can_view_post`. One per person |
@@ -101,7 +101,7 @@ Production allows Google only: email sign-up is off and no other issuer is accep
 
 ## Screens
 
-Signed out: welcome with one "Continue with Google" button, and new profile. Signed in, four tabs: Feed, Friends, Activity (the Phase 0 test screens), Profile. Others: compose, post with comments, a person, settings, blocked people, close friends. The compose screen always shows the audience in words, starts from the person's default audience (`ONLY_ME` unless they changed it and the server confirms it, C18), and publishing is never offered after a workout. Android's back gesture returns to the previous screen.
+Signed out: welcome with one "Continue with Google" button, and new profile. Signed in, four tabs: Feed, Friends, Activity (the Phase 0 test screens), Profile. Others: compose, post with comments, a person, settings, blocked people, close friends. The compose screen always shows the audience in words, starts from the person's default audience (`ONLY_ME` unless they changed it and the current value is known, C18), and publishing is never offered after a workout. Android's back gesture returns to the previous screen.
 
 Privacy settings state plainly that removing access cannot recall screenshots, saved copies or a link issued in the previous 60 seconds.
 
@@ -123,11 +123,11 @@ Privacy settings state plainly that removing access cannot recall screenshots, s
 - C3. The channel `app_watch` sends `AppEvent` to the interface. `DELETION_REFUSED` explains a deletion that was refused after a restart (R12).
 - C4. The sign-in user is erased one hour after an accepted account deletion, not at once, so that a phone that missed the answer still learns that the account is being deleted (`GET /me`: 409). Content disappears for others at once, as before.
 - C5. The API talks to storage through `S3_ENDPOINT` and signs links for the phone with `S3_PUBLIC_ENDPOINT` when it is set.
-- C6. At most three pictures are processed at the same time. A turn begins before the download and ends when the result is stored. Up to 30 more requests wait for a turn. Any further request gets 503 with `Retry-After: 5` and the code `RATE_LIMITED`, which the phone treats as temporary. Processing holds no database connection while it downloads or decodes.
+- C6. At most three pictures are processed at the same time. A turn begins before the download and ends when the result is stored. Up to 30 more requests wait for a turn, and at most 4 pictures of one person wait or are processed. Any further request gets 503 with `Retry-After: 5` and the code `RATE_LIMITED`, which the phone treats as temporary. Processing holds no database connection while it downloads or decodes.
 - C7. A post ID that belongs to another person gives 409, whether or not that post still exists.
 - C8. All jobs retry without end (R13 covers every kind).
 - C9. An uploaded picture may have at most 6 megapixels and 10,000 pixels on a side. The phone sends at most 2048 by 2048, which is 4.2. A larger one is refused like a file that is not a picture (`file`/`notAnImage`). Only JPEG is accepted, because the phone sends nothing else.
-  - Memory, measured on the arm64 image: five waves of 60 requests at once, each with a progressive JPEG of 8 to 10 MB and 6 megapixels, took at most 316 MB. The server has 512 MB.
+  - Memory, measured on the arm64 image: five waves of 60 requests at once, each with a progressive JPEG of 8 to 10 MB and 6 megapixels, took at most 374 MB for the whole container. Square pictures of 2449 by 2449 needed the most. The server has 512 MB.
   - This depends on `MALLOC_MMAP_THRESHOLD_` in the Dockerfile. Without it, the memory allocator keeps large buffers for each thread, and the same load took up to 708 MB. Fewer turns did not help.
 - C10. When the sender of a declined request blocks the person who declined it, the declined request stays and is marked as withdrawn. Otherwise the sender could block, unblock and ask again. Every other block deletes the friendship or request.
 - C11. The person who used an invite code may enter it again until it expires, because the first answer can be lost. This only shows the profile again, and only while the two are friends.
@@ -142,11 +142,16 @@ Privacy settings state plainly that removing access cannot recall screenshots, s
   - A picture whose confirmation or owner is not known counts as another person's. Pictures saved by an earlier version of the app are therefore deleted once.
   - A saved page that held only posts of others is deleted as a whole, so the feed answers `OFFLINE` and not an empty page.
 - C17. A sent or cancelled post and its picture leave the phone together: the picture is deleted just before its row is committed. After a stop in between, the next start deletes a row without a picture, or a picture without a row (R27). A post that was stopped during its transfer and released again is sent, not dropped.
-- C18. Posts and profiles have a `revision`, a number that rises with every `PATCH /posts/{id}` and `PATCH /me`, also when no value changes. Each of these requests names the revision that the person's screen was based on. One statement checks and raises it, so a request that was slow on its way cannot undo a newer choice.
-  - An outdated request gives 409 with field `revision`/`outdated`. The phone then reads the current state. Everything as asked counts as success, because then an earlier try arrived and only its answer was lost. Otherwise the phone shows what is saved now, keeps the typed text and asks again. It never sends a request again with a newer revision by itself.
-  - The interface sends an audience only when the person chose it on this screen. If a post has changed, a chosen audience that differs from the current one has to be chosen again.
-  - A new post starts with "Only me" unless the server has just confirmed the default audience and no privacy choice is still being saved.
-  - Only the author receives the revision of a post, because it tells that something was changed. A new profile picture, a reaction and a comment do not raise a revision. Clearing a profile after a report does.
+- C18. A change towards fewer people always wins, and a late change towards more people never takes effect unnoticed.
+  - `ONLY_ME` is narrower than `CLOSE_FRIENDS`, which is narrower than `FRIENDS`. Being found in search is wider than not being found.
+  - Posts and profiles have two numbers. `privacyRevision` belongs to the audience of a post, the default audience and the search switch. `wordsRevision` belongs to the caption, or to the name, bio and activities. Every accepted request raises the number of each part that it contains, also when no value changes.
+  - The server accepts an audience or search value that is equal to or narrower than the stored one, whatever the revision. It accepts a wider one only with the current `privacyRevision`. Words need the current `wordsRevision` and have nothing to do with the privacy one.
+  - One statement checks and saves both parts, completely or not at all. A refusal is 409 with field `wordsRevision`/`outdated`, `privacyRevision`/`outdated` or both. The phone core then reads the state. Everything as asked counts as success. Otherwise it sends the part that makes something narrower on its own and reports the conflict. It never sends words or a wider value again with a newer revision by itself.
+  - When the answer to a choice that could widen something is lost, or is a 5xx, the phone core reads the state. As asked is a success. Otherwise it sends the stored values once more without a revision, which can never widen anything and raises the number, so the late request is refused. Only then is the state known.
+  - The core notes such a choice in the local database before the request leaves, so this also works after a restart of the page or the app. Until it is settled, and while a choice is being sent, `profile_me` says `privacyKnown: false` and one's own post comes without `visibility`. Each look at the profile or post tries to settle it.
+  - A late change towards fewer people may still replace a newer one towards more people. That is safe, and the person sees the real value.
+  - A new post starts with "Only me" unless the default audience is known. If a post has changed its audience, a chosen audience that differs from the current one has to be chosen again. The typed text stays.
+  - Only the author receives the two numbers of a post, because they tell that something was changed. A new profile picture, a reaction and a comment raise neither. Clearing a profile after a report raises `wordsRevision`.
 
 ## Rules settled by the specification review
 

@@ -41,9 +41,18 @@ macro_rules! choice {
 // Profiles
 
 choice!(
-    /// `SELECTED_GROUP` arrives with groups (F18).
-    PostVisibility { OnlyMe, Friends, CloseFriends }
+    /// From the narrowest to the widest. `SELECTED_GROUP` arrives with groups (F18).
+    PostVisibility { OnlyMe, CloseFriends, Friends }
 );
+impl PostVisibility {
+    pub const ALL: [Self; 3] = [Self::OnlyMe, Self::CloseFriends, Self::Friends];
+
+    /// Every audience holds the ones before it.
+    #[must_use]
+    pub fn is_wider_than(self, other: Self) -> bool {
+        self as u8 > other as u8
+    }
+}
 request!(
     /// The birth date is checked on the phone and is not sent to the server.
     CreateProfileRequest {
@@ -66,8 +75,10 @@ dto!(
         avatar_version: Option<String>,
         searchable: bool,
         default_visibility: PostVisibility,
-        /// Rises with every `UpdateProfileRequest`, not with a new picture.
-        revision: i32,
+        /// Rises with every change of name, bio or activities, not with a new picture.
+        words_revision: i32,
+        /// Rises with every accepted request about `searchable` or `defaultVisibility`.
+        privacy_revision: i32,
     }
 );
 dto!(
@@ -75,20 +86,28 @@ dto!(
         profile: MyProfile,
         /// Set when the phone is offline and shows the saved copy.
         saved_at_ms: Option<i64>,
+        /// False while an own privacy choice may still be on its way, so that the values in `profile` can change.
+        privacy_known: bool,
     }
 );
 request!(
-    /// `null` or a missing field keeps the current value. An empty `bio` removes it.
+    /// `null` or a missing field keeps the current value. An empty `bio` removes it. Everything is saved or nothing.
     #[derive(Default)]
     UpdateProfileRequest {
-        /// The one of the profile that the person saw. Refused with `revision`/`outdated` when it has changed.
-        revision: i32,
+        /// The one that the person saw. Needed for the three fields below. When it has changed, they are refused with
+        /// `wordsRevision`/`outdated`.
+        #[serde(default)]
+        words_revision: Option<i32>,
         #[serde(default)]
         display_name: Option<String>,
         #[serde(default)]
         bio: Option<String>,
         #[serde(default)]
         preferred_activities: Option<Vec<ActivityKind>>,
+        /// The one that the person saw. Needed to be found in search or to widen the audience, otherwise refused with
+        /// `privacyRevision`/`outdated`. Anything narrower is always accepted.
+        #[serde(default)]
+        privacy_revision: Option<i32>,
         #[serde(default)]
         searchable: Option<bool>,
         #[serde(default)]
@@ -142,10 +161,14 @@ dto!(
         id: Uuid,
         author: UserCard,
         caption: Option<String>,
-        /// Only the author receives this. Others must not learn who is on the close-friends list.
+        /// Only the author receives this. Others must not learn who is on the close-friends list. The phone also
+        /// leaves it out for the author while an own choice may still be on its way.
         visibility: Option<PostVisibility>,
-        /// Rises with every change by the author. Only the author receives it, because it tells of changes.
-        revision: Option<i32>,
+        /// Rises with every change of the caption. Only the author receives the revisions, because they tell of
+        /// changes.
+        words_revision: Option<i32>,
+        /// Rises with every accepted request about `visibility`.
+        privacy_revision: Option<i32>,
         media: Vec<PostMedia>,
         published_at_ms: i64,
         reactions: Vec<ReactionCount>,
@@ -161,13 +184,16 @@ request!(
     PublishRequest { draft_id: Uuid, caption: Option<String>, visibility: Option<PostVisibility> }
 );
 request!(
-    /// `null` or a missing field keeps the current value. An empty caption removes it.
+    /// `null` or a missing field keeps the current value. An empty caption removes it. The revisions work as in
+    /// `UpdateProfileRequest`.
     UpdatePostRequest {
         post_id: Uuid,
-        /// The one of the post that the person saw. Refused with `revision`/`outdated` when it has changed.
-        revision: i32,
+        #[serde(default)]
+        words_revision: Option<i32>,
         #[serde(default)]
         caption: Option<String>,
+        #[serde(default)]
+        privacy_revision: Option<i32>,
         #[serde(default)]
         visibility: Option<PostVisibility>,
     }

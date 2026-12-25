@@ -17,10 +17,10 @@ Status: the routes for Phase 1 follow the [shared design](../specs/phase-1-desig
 | 401 | No valid token, no profile, or being deleted |
 | 403 | The person may see it but not change it (code `NOT_FOUND`), or must sign in again first (code `UNAUTHENTICATED`) |
 | 404 | Missing, or not permitted. Both look the same |
-| 409 | Conflict. A field says which one, for example `username`/`taken`, `account`/`deleting` or `revision`/`outdated` |
+| 409 | Conflict. A field says which one, for example `username`/`taken`, `account`/`deleting`, `wordsRevision`/`outdated` or `privacyRevision`/`outdated` |
 | 413, 422 | Too large; a rule is broken, with field and reason |
 | 429 | Too many requests, with `Retry-After` |
-| 503 | A needed service, such as photo storage, is not configured (code `CAPABILITY_UNAVAILABLE`). Or too many pictures are waiting to be processed (code `RATE_LIMITED`, with `Retry-After`), which is temporary (C6) |
+| 503 | A needed service, such as photo storage, is not configured (code `CAPABILITY_UNAVAILABLE`). Or too many pictures are waiting to be processed, 30 in all or 4 of one person with the ones in work (code `RATE_LIMITED`, with `Retry-After`), which is temporary (C6) |
 
 502, 503 and 504 without problem details come from the proxy, and the phone treats them as offline (R29).
 
@@ -33,7 +33,7 @@ Status: the routes for Phase 1 follow the [shared design](../specs/phase-1-desig
 | **Profile (002, 003)** | | |
 | `POST /me` | `CreateProfileBody` to `MyProfile` | Self. 409 `username`/`taken`, 409 `account`/`deleting`, 422 `termsVersion`/`unknown` |
 | `GET /me` | `MyProfile` | Self. 404 without a profile, 409 `account`/`deleting` |
-| `PATCH /me` | `UpdateProfileRequest` to `MyProfile` | Self. Needs the current `revision`, otherwise 409 `revision`/`outdated` (C18) |
+| `PATCH /me` | `UpdateProfileRequest` to `MyProfile` | Self. Words and a wider audience need their current revision, otherwise 409 (C18) |
 | `PUT`, `DELETE /me/avatar` | `MediaIdBody` to `MyProfile` | Self. Own, ready, unattached media. 503 when too many pictures are waiting (C6) |
 | `GET /users?query=` | `Person` list, 20 at most | Beginning of a username. Leaves out oneself, people who are not visible and people who turned off search |
 | `GET /users/{id}` | `UserProfile` | Visible person. Bio and activities only for friends and oneself |
@@ -50,13 +50,13 @@ Status: the routes for Phase 1 follow the [shared design](../specs/phase-1-desig
 | `POST /invites/accept` | `InviteCodeRequest` to `UserProfile` | Every unusable code gives 404. The person who used a code may repeat it while they are friends (C11) |
 | **Media (004)** | | |
 | `POST /media/uploads` | `CreateUploadRequest` to `UploadLink` | Self. An upload link for one object, valid for 5 minutes |
-| `POST /media/{id}/complete` | `MediaInfo` | Owner. The server checks and encodes the picture again. Only JPEG, at most 6 megapixels (C9). 503 when too many are waiting (C6) |
+| `POST /media/{id}/complete` | `MediaInfo` | Owner. The server checks and encodes the picture again. Only JPEG, at most 6 megapixels (C9). 503 when too many are waiting, or 4 of the same person (C6) |
 | `DELETE /media/{id}` | 204 | Owner, while unattached |
 | `GET /posts/{id}/media/{mediaId}` | `MediaLink` | `can_view_post`. The link works for 60 seconds |
 | **Posts (004)** | | |
 | `POST /posts` | `CreatePostBody` to `Post` | One own, ready, unattached picture, otherwise 422 `mediaIds`/`notReady`. The ID of a deleted or removed post gives 404 (R22) |
 | `GET /posts/{id}` | `Post` | `can_view_post` |
-| `PATCH`, `DELETE /posts/{id}` | `UpdatePostBody` to `Post`; 204 | Author. 403 for others who may see it. `PATCH` needs the current `revision`, otherwise 409 `revision`/`outdated` (C18) |
+| `PATCH`, `DELETE /posts/{id}` | `UpdatePostBody` to `Post`; 204 | Author. 403 for others who may see it. `PATCH`: words and a wider audience need their current revision, otherwise 409 (C18) |
 | **Feed and responses (005)** | | |
 | `GET /feed?cursor=` | `Page<Post>` | `can_view_post`, hidden posts left out |
 | `GET /users/{id}/posts?cursor=` | `Page<Post>` | Visible person, then `can_view_post` for each. Hidden posts are included (R26) |
@@ -71,11 +71,19 @@ Status: the routes for Phase 1 follow the [shared design](../specs/phase-1-desig
 
 There is no endpoint for personal fitness records. An invite is a code to type, because links need a web domain.
 
-`visibility` and `revision` in a `Post` are given only to its author. Leaving `visibility` out of `POST /posts` publishes to `ONLY_ME`.
+`visibility`, `wordsRevision` and `privacyRevision` in a `Post` are given only to its author. Leaving `visibility` out of `POST /posts` publishes to `ONLY_ME`.
 
 ## Revisions
 
-`MyProfile` and one's own `Post` carry a `revision`. `PATCH /me` and `PATCH /posts/{id}` must name the one that the person saw; without it the answer is 400. The server checks and raises it in one statement, also when no value changes. From then on every request with an older revision is refused, whenever it arrives. Repeating a request whose answer was lost therefore gives 409 too, and the phone compares the current state with what was asked (C18).
+`MyProfile` and one's own `Post` carry a `wordsRevision` and a `privacyRevision` (C18).
+
+| Part of `PATCH /me` or `PATCH /posts/{id}` | Accepted |
+|---|---|
+| Caption, display name, bio, activities | With the current `wordsRevision` |
+| Audience, default audience or search, equal or narrower than now | Always. `privacyRevision` may be missing or old |
+| The same, wider than now | With the current `privacyRevision` |
+
+`ONLY_ME` is the narrowest, then `CLOSE_FRIENDS`, then `FRIENDS`. Search off is narrower than on. One statement checks and saves everything or nothing. It raises the number of each part in the request, also when no value changes, so every older request to widen something is refused from then on. The 409 names each part that is outdated, also when its revision is missing.
 
 An app from before this rule cannot change posts or profiles any more, and a newer app cannot read a profile from an older server. The server must be updated first.
 

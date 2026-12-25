@@ -70,10 +70,10 @@
   {/each}
   <div class="flex flex-col gap-3 p-4">
     {#if post.caption}<p class="whitespace-pre-line">{post.caption}</p>{/if}
-    {#if post.visibility}
+    {#if post.privacyRevision !== null}
       <p class="flex gap-2 text-sm text-muted">
         <Icon name="lock" size={18} /><span class="min-w-0">
-          {t(`post.audience.${unsure ? 'unsure' : post.visibility}`)}
+          {t(`post.audience.${(!unsure && post.visibility) || 'unsure'}`)}
         </span>
       </p>
     {:else if unsure}

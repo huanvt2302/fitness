@@ -32,8 +32,10 @@ const en = {
   'field.content.maybeDeleted':
     'The server did not answer. Your content may be deleted already, or not yet. Try again when you have a connection.',
   'field.account.deleting': 'This account is being deleted.',
-  'field.revision.outdated':
-    'This was changed somewhere else in the meantime. Your last change was not saved. Check everything, then try again.',
+  'field.wordsRevision.outdated':
+    'This was changed in the meantime, so what you entered was not saved. Check it, then save again.',
+  'field.privacyRevision.outdated':
+    'Who can see or find this was changed in the meantime. Your choice for more people was not saved. Check it, then choose again.',
   'field.run.unfinished': 'A run is not finished. Finish or discard it in the Activity tab first.',
   'field.file.notAnImage': 'This file cannot be used as a picture. Choose another one.',
   'field.file.tooLarge': 'This picture is too large. Choose a smaller one.',
@@ -74,8 +76,10 @@ const vi: Record<keyof typeof en, string> = {
   'field.content.maybeDeleted':
     'Máy chủ chưa trả lời. Nội dung của bạn có thể đã bị xóa hoặc chưa. Hãy thử lại khi có mạng.',
   'field.account.deleting': 'Tài khoản này đang được xóa.',
-  'field.revision.outdated':
-    'Nội dung này vừa được thay đổi ở nơi khác. Thay đổi gần nhất của bạn chưa được lưu. Hãy kiểm tra lại rồi thử lại.',
+  'field.wordsRevision.outdated':
+    'Nội dung này vừa được thay đổi, nên phần bạn nhập chưa được lưu. Hãy kiểm tra rồi lưu lại.',
+  'field.privacyRevision.outdated':
+    'Quyền xem hoặc tìm thấy vừa được thay đổi. Lựa chọn cho nhiều người hơn của bạn chưa được lưu. Hãy kiểm tra rồi chọn lại.',
   'field.run.unfinished':
     'Có một buổi chạy chưa kết thúc. Hãy kết thúc hoặc bỏ buổi chạy trong mục Tập luyện trước.',
   'field.file.notAnImage': 'Không dùng được tệp này làm ảnh. Hãy chọn ảnh khác.',

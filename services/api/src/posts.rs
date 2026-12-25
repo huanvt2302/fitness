@@ -22,12 +22,13 @@ use uuid::Uuid;
 
 use crate::{
     App,
-    error::{ApiError, OUTDATED},
+    error::ApiError,
     interactions::{COMMENT_SHOWN, WRITER_SHOWN},
     jobs::{Job, enqueue},
     limits::Limit,
     shared::{
-        CARD, Cursor, MAX_PAGE_SIZE, Member, PAGE_SIZE, Path, card, is_visible, visibility, visibility_text,
+        CARD, Cursor, MAX_PAGE_SIZE, Member, PAGE_SIZE, Path, card, is_visible, not_widened_by, visibility,
+        visibility_text,
     },
 };
 
@@ -142,7 +143,8 @@ pub async fn assemble(db: &PgPool, viewer: Uuid, ids: &[Uuid]) -> Result<Vec<Pos
     let sql = format!(
         "SELECT p.id, {CARD}, p.caption,
            CASE WHEN p.author_id = $1 THEN p.visibility END AS visibility,
-           CASE WHEN p.author_id = $1 THEN p.revision END AS revision,
+           CASE WHEN p.author_id = $1 THEN p.words_revision END AS words_revision,
+           CASE WHEN p.author_id = $1 THEN p.privacy_revision END AS privacy_revision,
            (extract(epoch FROM p.published_at) * 1000000)::bigint AS micros,
            (SELECT json_agg(json_build_object('mediaId', m.id, 'width', m.width, 'height', m.height)
               ORDER BY m.position)::text
@@ -172,7 +174,8 @@ fn from_row(row: &PgRow) -> Result<Post, sqlx::Error> {
         author: card(row)?,
         caption: row.try_get("caption")?,
         visibility: row.try_get::<Option<&str>, _>("visibility")?.map(visibility),
-        revision: row.try_get("revision")?,
+        words_revision: row.try_get("words_revision")?,
+        privacy_revision: row.try_get("privacy_revision")?,
         media: json(row, "media")?,
         published_at_ms: micros / 1000,
         reactions: json(row, "reactions")?,
@@ -292,8 +295,8 @@ async fn store(db: &PgPool, author: Uuid, media: Uuid, body: &CreatePostBody) ->
     Ok(())
 }
 
-/// One statement checks the revision and raises it, also when no value changes. Every request that is still on its
-/// way with an older revision is refused from then on.
+/// One statement checks both parts and saves everything or nothing. Every accepted audience raises the privacy
+/// revision, also without a change of value, so that every older wider choice on its way is refused from then on.
 async fn update(
     State(app): State<App>,
     Member(viewer): Member,
@@ -302,28 +305,35 @@ async fn update(
 ) -> Result<Json<Post>, ApiError> {
     let Json(body) = body?;
     let new_caption = body.caption.as_deref().map(caption).transpose()?;
-    let changed = sqlx::query(
-        "UPDATE posts SET caption = CASE WHEN $3 THEN $4 ELSE caption END,
-           visibility = COALESCE($5, visibility), revision = revision + 1, updated_at = now()
-         WHERE id = $2 AND author_id = $1 AND revision = $6 AND can_view_post($1, $2)",
+    let checked: Option<(bool, bool)> = sqlx::query_as(
+        "WITH found AS (
+           SELECT id, NOT $3 OR COALESCE(words_revision = $5, false) AS words,
+             $6::text IS NULL OR visibility = ANY($7) OR COALESCE(privacy_revision = $8, false) AS privacy
+           FROM posts WHERE id = $2 AND author_id = $1 AND can_view_post($1, $2) FOR NO KEY UPDATE
+         ), changed AS (
+           UPDATE posts p SET caption = CASE WHEN $3 THEN $4 ELSE caption END,
+             words_revision = words_revision + $3::int,
+             visibility = COALESCE($6, visibility),
+             privacy_revision = privacy_revision + ($6 IS NOT NULL)::int, updated_at = now()
+           FROM found WHERE p.id = found.id AND found.words AND found.privacy
+         )
+         SELECT words, privacy FROM found",
     )
     .bind(viewer)
     .bind(id)
     .bind(new_caption.is_some())
     .bind(new_caption.flatten())
+    .bind(body.words_revision)
     .bind(body.visibility.map(visibility_text))
-    .bind(body.revision)
-    .execute(&app.db)
-    .await?
-    .rows_affected();
-    if changed == 0 {
-        return Err(if visible_author(&app.db, viewer, id).await? == viewer {
-            OUTDATED
-        } else {
-            ApiError::Forbidden
-        });
+    .bind(body.visibility.map(not_widened_by))
+    .bind(body.privacy_revision)
+    .fetch_optional(&app.db)
+    .await?;
+    match checked {
+        Some((true, true)) => Ok(Json(one(&app.db, viewer, id).await?)),
+        Some((words, privacy)) => Err(ApiError::Outdated { words: !words, privacy: !privacy }),
+        None => Err(refusal(&app.db, viewer, id).await),
     }
-    Ok(Json(one(&app.db, viewer, id).await?))
 }
 
 async fn delete(

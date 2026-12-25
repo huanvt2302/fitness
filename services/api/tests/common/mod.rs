@@ -145,6 +145,14 @@ pub fn app(db: &PgPool) -> Router {
 }
 
 pub fn app_with(db: &PgPool, store: Store) -> Router {
+    app_of(db, Some(store))
+}
+
+pub fn app_without_store(db: &PgPool) -> Router {
+    app_of(db, None)
+}
+
+fn app_of(db: &PgPool, store: Option<Store>) -> Router {
     let public = key(7).public_key().to_sec1_point(false);
     let part = |bytes: &[u8]| URL_SAFE_NO_PAD.encode(bytes);
     let jwks = json!({ "keys": [{ "kty": "EC", "crv": "P-256", "kid": "test", "alg": "ES256",
@@ -152,7 +160,7 @@ pub fn app_with(db: &PgPool, store: Store) -> Router {
     let verifier = Verifier::fixed(ISSUER, serde_json::from_value(jwks).unwrap());
     router(App {
         db: db.clone(),
-        store: Some(store),
+        store,
         verifier: Arc::new(verifier),
         limits: Arc::default(),
         turns: Arc::default(),

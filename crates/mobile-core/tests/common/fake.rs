@@ -137,6 +137,11 @@ impl Fake {
             .collect()
     }
 
+    /// A request that was lost on its way arrives now, and nobody hears the answer.
+    pub fn arrive(&self, late: &Seen) -> u16 {
+        self.with(|s| api(s, &late.method, &late.path, late.token.as_deref(), &late.body).0)
+    }
+
     pub fn with<T>(&self, change: impl FnOnce(&mut Server) -> T) -> T {
         change(&mut self.state.lock().unwrap())
     }
@@ -159,12 +164,14 @@ async fn relay(front: TcpListener, inner: u16) {
 
 pub fn profile(user: Uuid, name: &str) -> Value {
     json!({ "id": user, "username": name, "displayName": name, "bio": null, "preferredActivities": [],
-        "avatarVersion": null, "searchable": true, "defaultVisibility": "ONLY_ME", "revision": 1 })
+        "avatarVersion": null, "searchable": true, "defaultVisibility": "ONLY_ME",
+        "wordsRevision": 1, "privacyRevision": 1 })
 }
 
 pub fn post(id: &str, author: Uuid, media: &str, caption: &str) -> Value {
     json!({ "id": id, "author": { "id": author, "username": "binh", "displayName": "Binh", "avatarVersion": null },
-        "caption": caption, "visibility": null, "revision": null, "media": [{ "mediaId": media, "width": 40, "height": 30 }],
+        "caption": caption, "visibility": null, "wordsRevision": null, "privacyRevision": null,
+        "media": [{ "mediaId": media, "width": 40, "height": 30 }],
         "publishedAtMs": 1, "reactions": [], "myReaction": null, "commentCount": 0 })
 }
 
@@ -354,6 +361,10 @@ fn api(state: &mut Server, method: &str, path: &str, token: Option<&str>, body: 
         }
         ("POST", ["posts"]) => create_post(state, user, body),
         ("GET", ["feed"]) => (200, json!({ "items": state.posts, "nextCursor": "more" })),
+        ("GET", ["users", id, "posts"]) => {
+            let items: Vec<_> = state.posts.iter().filter(|p| p["author"]["id"] == *id).collect();
+            (200, json!({ "items": items, "nextCursor": null }))
+        }
         ("GET", ["posts", id]) => find(state, id).map_or_else(missing, |p| (200, p)),
         ("PATCH", ["posts", id]) => {
             let found = state.posts.iter_mut().find(|p| p["id"] == *id);
@@ -376,15 +387,35 @@ fn api(state: &mut Server, method: &str, path: &str, token: Option<&str>, body: 
     }
 }
 
-/// Only for the current revision, which rises also when no value changes. An empty text removes it.
+/// As the API does it: words need their current revision, and privacy only to become wider. An empty text removes it.
 fn change(current: &mut Value, body: &Value, fields: &[&str]) -> Reply {
-    if body["revision"] != current["revision"] {
-        return problem(409, "CONFLICT", "revision", "outdated");
+    let width = |value: &Value| match value.as_str() {
+        Some(text) => {
+            ["ONLY_ME", "CLOSE_FRIENDS", "FRIENDS"].iter().position(|known| *known == text).unwrap()
+        }
+        None => usize::from(value == true),
+    };
+    let asked = fields.iter().copied().filter(|field| !body[*field].is_null());
+    let (privacy, words): (Vec<_>, Vec<_>) =
+        asked.partition(|field| ["visibility", "defaultVisibility", "searchable"].contains(field));
+    let is_wider = privacy.iter().any(|field| width(&body[*field]) > width(&current[*field]));
+    let mut outdated = Vec::new();
+    for (is_checked, field) in [(!words.is_empty(), "wordsRevision"), (is_wider, "privacyRevision")] {
+        if is_checked && body[field] != current[field] {
+            outdated.push(json!({ "field": field, "reason": "outdated" }));
+        }
     }
-    for field in fields.iter().filter(|field| !body[**field].is_null()) {
-        current[*field] = if body[*field] == "" { Value::Null } else { body[*field].clone() };
+    if !outdated.is_empty() {
+        let (status, mut body) = problem(409, "CONFLICT", "", "");
+        body["fields"] = outdated.into();
+        return (status, body);
     }
-    current["revision"] = (current["revision"].as_i64().unwrap() + 1).into();
+    for (part, revision) in [(words, "wordsRevision"), (privacy, "privacyRevision")] {
+        for field in &part {
+            current[*field] = if body[*field] == "" { Value::Null } else { body[*field].clone() };
+        }
+        current[revision] = (current[revision].as_i64().unwrap() + i64::from(!part.is_empty())).into();
+    }
     (200, current.clone())
 }
 
@@ -419,7 +450,8 @@ fn create_post(state: &mut Server, user: Uuid, body: &Value) -> Reply {
     }
     let mut new = post(id, user, media, body["caption"].as_str().unwrap_or_default());
     new["visibility"] = body["visibility"].clone();
-    new["revision"] = 1.into();
+    new["wordsRevision"] = 1.into();
+    new["privacyRevision"] = 1.into();
     state.posts.push(new.clone());
     (201, new)
 }

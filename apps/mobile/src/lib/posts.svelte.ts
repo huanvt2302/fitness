@@ -46,13 +46,13 @@ class Posts {
     return post;
   }
 
-  /** Shows the answer to a change at once. After an outdated one, the caller reads the post again. */
+  /** Shows the answer to a change at once. After a lost one the post is read, after an outdated one not. */
   async change(id: string, command: Promise<Post>): Promise<Post> {
     const asked = this.ask();
-    const post = await command.catch((error: unknown) => {
+    const post = await command.catch(async (error: unknown) => {
       const detail = commandError(error);
       if (isUnclear(detail) || isOutdated(detail)) this.#doubt(id);
-      if (isUnclear(detail)) void this.load(id).catch(() => undefined);
+      if (isUnclear(detail)) await this.load(id).catch(() => undefined);
       throw error;
     });
     const crossed = asked < (this.#known.get(post.id) ?? 0);

@@ -41,7 +41,9 @@ pub fn router(app: App) -> Router {
         })
         .on_response(|response: &axum::http::Response<_>, latency: Duration, _: &tracing::Span| {
             tracing::info!(status = response.status().as_u16(), ms = latency.as_millis() as u64, "done");
-        });
+        })
+        // Real failures are logged where they happen. A 503 can be expected (C6), so the status alone is no error.
+        .on_failure(());
     Router::new()
         .route("/health", get(health))
         .nest(

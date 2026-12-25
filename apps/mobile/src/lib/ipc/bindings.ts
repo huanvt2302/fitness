@@ -46,7 +46,7 @@ export type RunStartRequest = { utcOffsetMinutes: number, };
 export type RunRequest = { sessionId: string, };
 export type RecoveryChoice = "RESUME" | "SAVE" | "DISCARD";
 export type RunRecoverRequest = { sessionId: string, choice: RecoveryChoice, };
-export type PostVisibility = "ONLY_ME" | "FRIENDS" | "CLOSE_FRIENDS";
+export type PostVisibility = "ONLY_ME" | "CLOSE_FRIENDS" | "FRIENDS";
 export type CreateProfileRequest = { username: string, displayName: string, 
 /**
  * `YYYY-MM-DD`
@@ -58,19 +58,33 @@ export type MyProfile = { id: string, username: string, displayName: string, bio
  */
 avatarVersion: string | null, searchable: boolean, defaultVisibility: PostVisibility, 
 /**
- * Rises with every `UpdateProfileRequest`, not with a new picture.
+ * Rises with every change of name, bio or activities, not with a new picture.
  */
-revision: number, };
+wordsRevision: number, 
+/**
+ * Rises with every accepted request about `searchable` or `defaultVisibility`.
+ */
+privacyRevision: number, };
 export type OwnProfile = { profile: MyProfile, 
 /**
  * Set when the phone is offline and shows the saved copy.
  */
-savedAtMs: number | null, };
+savedAtMs: number | null, 
+/**
+ * False while an own privacy choice may still be on its way, so that the values in `profile` can change.
+ */
+privacyKnown: boolean, };
 export type UpdateProfileRequest = { 
 /**
- * The one of the profile that the person saw. Refused with `revision`/`outdated` when it has changed.
+ * The one that the person saw. Needed for the three fields below. When it has changed, they are refused with
+ * `wordsRevision`/`outdated`.
  */
-revision: number, displayName: string | null, bio: string | null, preferredActivities: Array<ActivityType> | null, searchable: boolean | null, defaultVisibility: PostVisibility | null, };
+wordsRevision: number | null, displayName: string | null, bio: string | null, preferredActivities: Array<ActivityType> | null, 
+/**
+ * The one that the person saw. Needed to be found in search or to widen the audience, otherwise refused with
+ * `privacyRevision`/`outdated`. Anything narrower is always accepted.
+ */
+privacyRevision: number | null, searchable: boolean | null, defaultVisibility: PostVisibility | null, };
 export type SetAvatarRequest = { draftId: string | null, };
 export type UserCard = { id: string, username: string, displayName: string, avatarVersion: string | null, };
 export type RelationshipKind = "MYSELF" | "NONE" | "REQUEST_SENT" | "REQUEST_RECEIVED" | "FRIEND" | "BLOCKED";
@@ -95,22 +109,24 @@ export type ReactionCount = { kind: ReactionKind, count: number, };
 export type PostMedia = { mediaId: string, width: number, height: number, };
 export type Post = { id: string, author: UserCard, caption: string | null, 
 /**
- * Only the author receives this. Others must not learn who is on the close-friends list.
+ * Only the author receives this. Others must not learn who is on the close-friends list. The phone also
+ * leaves it out for the author while an own choice may still be on its way.
  */
 visibility: PostVisibility | null, 
 /**
- * Rises with every change by the author. Only the author receives it, because it tells of changes.
+ * Rises with every change of the caption. Only the author receives the revisions, because they tell of
+ * changes.
  */
-revision: number | null, media: Array<PostMedia>, publishedAtMs: number, reactions: Array<ReactionCount>, myReaction: ReactionKind | null, commentCount: number, };
+wordsRevision: number | null, 
+/**
+ * Rises with every accepted request about `visibility`.
+ */
+privacyRevision: number | null, media: Array<PostMedia>, publishedAtMs: number, reactions: Array<ReactionCount>, myReaction: ReactionKind | null, commentCount: number, };
 export type PageRequest = { cursor: string | null, };
 export type PostRequest = { postId: string, };
 export type PostToggleRequest = { postId: string, on: boolean, };
 export type PublishRequest = { draftId: string, caption: string | null, visibility: PostVisibility | null, };
-export type UpdatePostRequest = { postId: string, 
-/**
- * The one of the post that the person saw. Refused with `revision`/`outdated` when it has changed.
- */
-revision: number, caption: string | null, visibility: PostVisibility | null, };
+export type UpdatePostRequest = { postId: string, wordsRevision: number | null, caption: string | null, privacyRevision: number | null, visibility: PostVisibility | null, };
 export type UploadState = "WAITING" | "UPLOADING" | "FAILED" | "PUBLISHED";
 export type PendingPost = { postId: string, caption: string | null, visibility: PostVisibility, state: UploadState, 
 /**

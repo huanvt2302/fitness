@@ -68,6 +68,21 @@ impl CoreError {
         matches!(self, Self::Offline { .. })
     }
 
+    /// Whether a change may have been made although it failed, because its answer was lost or useless.
+    pub(crate) fn is_unclear(&self) -> bool {
+        match self {
+            Self::Offline { maybe_sent } => *maybe_sent,
+            Self::Refused { status, .. } => *status >= 500,
+            Self::Unexpected(_) => true,
+            _ => false,
+        }
+    }
+
+    /// The change was based on an older state, so nothing of it was saved.
+    pub(crate) fn is_outdated(&self) -> bool {
+        self.names("wordsRevision", "outdated") || self.names("privacyRevision", "outdated")
+    }
+
     pub(crate) fn status(&self) -> Option<u16> {
         match self {
             Self::Refused { status, .. } => Some(*status),

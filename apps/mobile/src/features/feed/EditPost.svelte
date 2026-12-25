@@ -10,7 +10,7 @@
   import SavedNow from '../../lib/components/SavedNow.svelte';
   import Screen from '../../lib/components/Screen.svelte';
   import { Changes } from '../../lib/changes';
-  import { fieldText, isOutdated } from '../../lib/errors';
+  import { fieldText, isOutdated, isUnclear } from '../../lib/errors';
   import { t } from '../../lib/i18n';
   import { call, commandError, type Post, type PostVisibility } from '../../lib/ipc';
   import { notice } from '../../lib/notice.svelte';
@@ -29,15 +29,17 @@
   let changes: Changes<{ caption: string }>;
   /** The person chose the audience here. Only then it is sent, because another phone may have changed it. */
   let chosen = false;
-  /** The post had changed, so nothing was saved and the person looks at everything again. */
+  /** The post had changed, so not everything was saved and the person looks at it again. */
   let outdated = $state(false);
+  /** The audience had changed too, so the chosen one does not count any more. */
+  let again = $state(false);
   /** What the server has, when it is not what the person chose. */
   let other = $state<PostVisibility>();
   const otherText = $derived(
     other && t('post.edit.otherAudience', { audience: t(`post.audience.${other}`) }),
   );
 
-  const choiceMissing = $derived(outdated && !visibility);
+  const choiceMissing = $derived(again && !visibility);
   const savedNow = $derived.by(() => {
     if (!outdated || !post?.visibility) return [];
     const words = post.caption ? t('post.edit.saved', { text: post.caption }) : t('post.edit.savedNone');
@@ -59,12 +61,22 @@
     ({ caption } = changes.follow({ caption: now.caption ?? '' }, { caption }));
   }
 
-  /** The words stay. An audience is never kept for a post that has changed, so it has to be chosen again. */
+  /** The words stay. A chosen audience stays only while nobody changed the one it was based on. */
   async function lookAgain() {
+    const seen = post?.privacyRevision;
     follow(await posts.load(id));
-    visibility = chosen && visibility !== post?.visibility ? undefined : (post?.visibility ?? undefined);
-    chosen = false;
     outdated = true;
+    if (chosen && post?.privacyRevision === seen) return;
+    again = chosen && visibility !== post?.visibility;
+    visibility = again ? undefined : (post?.visibility ?? undefined);
+    chosen = false;
+  }
+
+  /** After a lost answer Rust may have raised the revision. The choice still counts for the audience it was based on. */
+  function followRevision() {
+    const now = posts.get(id);
+    if (post?.visibility && now?.visibility === post.visibility)
+      post = { ...post, privacyRevision: now.privacyRevision };
   }
 
   async function save() {
@@ -73,25 +85,33 @@
       const screen = router.screen;
       other = undefined;
       outdated = false;
+      again = false;
       const audience = chosen ? (visibility ?? null) : null;
-      const request = { postId: id, revision: post?.revision ?? 0, ...changes.of({ caption }) };
+      const { wordsRevision = null, privacyRevision = null } = post ?? {};
+      const revisions = { wordsRevision, privacyRevision };
       let saved: Post;
       try {
-        saved = await posts.change(id, call('post_update', { ...request, visibility: audience }));
+        saved = await posts.change(
+          id,
+          call('post_update', { postId: id, ...revisions, ...changes.of({ caption }), visibility: audience }),
+        );
       } catch (error) {
-        if (isOutdated(commandError(error))) {
+        const detail = commandError(error);
+        if (isUnclear(detail)) followRevision();
+        if (isOutdated(detail)) {
           if (screen !== router.screen) notice.show(t('edit.late'));
           await lookAgain();
         }
         throw error;
       }
-      if (saved.visibility === visibility) {
+      // An audience that is still changing or was not shown here needs no comparison.
+      if (!saved.visibility || !visibility || saved.visibility === visibility) {
         await router.close(screen);
         notice.show(t('app.saved'));
         return;
       }
       follow(saved);
-      other = saved.visibility ?? undefined;
+      other = saved.visibility;
       // Another phone chose it, and nobody chose anything here.
       if (!chosen) visibility = other;
       if (screen !== router.screen && otherText) notice.show(otherText);
@@ -121,7 +141,11 @@
         error={choiceMissing ? t('audience.again') : undefined}
         onchange={() => (chosen = true)}
       />
-      {#if visibility}<p role="status" class="font-semibold">{t(`compose.audience.${visibility}`)}</p>{/if}
+      {#if visibility}
+        <p role="status" class="font-semibold">{t(`compose.audience.${visibility}`)}</p>
+      {:else if !post.visibility}
+        <p role="status" class="rounded-2xl border border-control p-4">{t('post.edit.unsure')}</p>
+      {/if}
       {#if otherText}<p role="alert" class="rounded-2xl bg-danger-soft p-4 text-danger-ink">
           {otherText}
         </p>{/if}

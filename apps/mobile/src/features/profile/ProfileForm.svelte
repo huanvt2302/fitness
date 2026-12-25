@@ -32,8 +32,8 @@
   });
   let { displayName, bio, preferredActivities } = $state(details(start));
   const changes = new Changes(details(start));
-  /** The revision of the profile that the person saw here. */
-  let revision = start.revision;
+  /** The one of the profile that the person saw here. */
+  let { wordsRevision } = start;
   /** The profile that the server has, after it had changed and nothing was saved. */
   let changed = $state.raw<MyProfile>();
   const savedNow = $derived.by(() => {
@@ -52,7 +52,7 @@
 
   /** What the person changed stays, and the rest follows the server. */
   function follow(now: MyProfile) {
-    revision = now.revision;
+    ({ wordsRevision } = now);
     ({ displayName, bio, preferredActivities } = changes.follow(details(now), {
       displayName,
       bio,
@@ -65,12 +65,13 @@
       const screen = router.screen;
       changed = undefined;
       try {
-        follow(await me.update(changes.of({ displayName, bio, preferredActivities }), revision));
+        const words = changes.of({ displayName, bio, preferredActivities });
+        follow(await me.update({ ...words, wordsRevision }));
       } catch (error) {
         if (isOutdated(commandError(error))) {
           if (screen !== router.screen) notice.show(t('edit.late'));
           // Without the current profile, saving again is refused again.
-          if (!me.unsure && me.profile) follow((changed = me.profile));
+          if (me.profile && me.profile.wordsRevision !== wordsRevision) follow((changed = me.profile));
         }
         throw error;
       }

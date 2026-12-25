@@ -66,8 +66,8 @@ Reminders on the lock screen show a neutral text. Health values, captions and na
 |---|---|
 | Export | Phase 5. A file with profile, posts and local fitness data, created on the phone |
 | Being found in search | Off leaves the person out of every search. Friends and invite codes still work |
-| Default audience | Starts as "only me" and changes only the starting value of new posts. While the server has not confirmed it, or a change is still being saved, a new post starts with "only me" |
-| Edit a post or profile | Counts only for the state that the person saw. An older request that arrives late, or a screen that is out of date, cannot undo a newer choice |
+| Default audience | Starts as "only me" and changes only the starting value of new posts. While the current value is not known, for example after a lost answer or while a change is being saved, a new post starts with "only me" |
+| Edit a post or profile | Fewer people: always saved, also from a screen that is out of date. More people: saved only if nobody chose anything since the person looked, so an older request that arrives late cannot widen anything again. New words never replace newer words, and never stand in the way of a choice for fewer people |
 | Sign out | Ends the session and deletes unsent posts, drafts and social copies on this phone. Fitness records stay |
 | Delete local health records | With F10. Removes imported records and, if chosen, all activity history on this phone |
 | Delete a post | Leaves feeds at once. A job erases files, caption, comments and reactions, at the latest within 30 days |

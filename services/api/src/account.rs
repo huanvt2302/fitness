@@ -20,11 +20,11 @@ use uuid::Uuid;
 use crate::{
     App,
     auth::{SignIn, Viewer},
-    error::{ApiError, OUTDATED},
+    error::ApiError,
     jobs::{Job, enqueue},
     limits::Limit,
     media::{forget_upload, process},
-    shared::{Member, activities, activity_text, visibility, visibility_text},
+    shared::{Member, activities, activity_text, not_widened_by, visibility, visibility_text},
 };
 
 const AVATAR_SIDE: u32 = 512;
@@ -94,8 +94,8 @@ async fn create(
     Ok(Json(profile))
 }
 
-/// One statement checks the revision and raises it, as for posts. A new picture does not raise it, because it
-/// cannot undo anything that is changed here.
+/// One statement, as for posts. A new picture raises no revision, because it cannot undo anything that is changed
+/// here.
 async fn update(
     State(app): State<App>,
     Member(viewer): Member,
@@ -115,33 +115,51 @@ async fn update(
         texts
     });
     let row = sqlx::query(
-        "UPDATE profiles SET display_name = COALESCE($2, display_name),
-           bio = CASE WHEN $3 THEN $4 ELSE bio END,
-           preferred_activities = COALESCE($5, preferred_activities),
-           searchable = COALESCE($6, searchable),
-           default_visibility = COALESCE($7, default_visibility),
-           revision = revision + 1, updated_at = now()
-         WHERE id = $1 AND revision = $8 AND deletion_requested_at IS NULL
-         RETURNING *",
+        "WITH asked AS (
+           SELECT $2::text IS NOT NULL OR $3 OR $5::text[] IS NOT NULL AS about_words,
+             $7::boolean IS NOT NULL OR $8::text IS NOT NULL AS about_privacy
+         ), found AS (
+           SELECT p.id, asked.*, NOT about_words OR COALESCE(words_revision = $6, false) AS words,
+             (COALESCE(NOT $7, true) OR searchable) AND ($8 IS NULL OR default_visibility = ANY($9))
+               OR COALESCE(privacy_revision = $10, false) AS privacy
+           FROM profiles p, asked WHERE p.id = $1 AND deletion_requested_at IS NULL FOR NO KEY UPDATE OF p
+         ), changed AS (
+           UPDATE profiles p SET display_name = COALESCE($2, display_name),
+             bio = CASE WHEN $3 THEN $4 ELSE bio END,
+             preferred_activities = COALESCE($5, preferred_activities),
+             words_revision = words_revision + about_words::int,
+             searchable = COALESCE($7, searchable),
+             default_visibility = COALESCE($8, default_visibility),
+             privacy_revision = privacy_revision + about_privacy::int, updated_at = now()
+           FROM found WHERE p.id = found.id AND found.words AND found.privacy
+           RETURNING p.*
+         )
+         SELECT found.words, found.privacy, changed.* FROM found LEFT JOIN changed USING (id)",
     )
     .bind(viewer)
     .bind(name)
     .bind(about.is_some())
     .bind(about.flatten())
     .bind(preferred)
+    .bind(request.words_revision)
     .bind(request.searchable)
     .bind(request.default_visibility.map(visibility_text))
-    .bind(request.revision)
+    .bind(request.default_visibility.map(not_widened_by))
+    .bind(request.privacy_revision)
     .fetch_optional(&app.db)
     .await?
-    .ok_or(OUTDATED)?;
+    .ok_or(ApiError::Unauthenticated)?;
+    let (words, privacy): (bool, bool) = (row.try_get("words")?, row.try_get("privacy")?);
+    if !(words && privacy) {
+        return Err(ApiError::Outdated { words: !words, privacy: !privacy });
+    }
     Ok(Json(profile_from(&row)?))
 }
 
 async fn my_profile(db: &mut PgConnection, id: Uuid) -> Result<MyProfile, ApiError> {
     let row = sqlx::query(
         "SELECT id, username, display_name, bio, preferred_activities, avatar_version, searchable,
-           default_visibility, revision
+           default_visibility, words_revision, privacy_revision
          FROM profiles WHERE id = $1",
     )
     .bind(id)
@@ -161,7 +179,8 @@ fn profile_from(row: &PgRow) -> Result<MyProfile, sqlx::Error> {
         avatar_version: row.try_get("avatar_version")?,
         searchable: row.try_get("searchable")?,
         default_visibility: visibility(row.try_get("default_visibility")?),
-        revision: row.try_get("revision")?,
+        words_revision: row.try_get("words_revision")?,
+        privacy_revision: row.try_get("privacy_revision")?,
     })
 }
 

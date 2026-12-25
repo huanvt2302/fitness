@@ -11,6 +11,7 @@ import type {
   FieldError,
   IpcError,
   MyProfile,
+  OwnProfile,
   Person,
   Post,
   RelationshipKind,
@@ -39,16 +40,25 @@ export const profile: MyProfile = {
   preferredActivities: [],
   searchable: true,
   defaultVisibility: 'ONLY_ME',
-  revision: 1,
+  wordsRevision: 1,
+  privacyRevision: 1,
 };
+
+/** `savedAtMs`: only the copy on the phone. `privacyKnown`: false while Rust waits for the end of a choice. */
+export const own = (
+  changes: Partial<MyProfile> = {},
+  savedAtMs: number | null = null,
+  privacyKnown = true,
+): OwnProfile => ({ profile: { ...profile, ...changes }, savedAtMs, privacyKnown });
 
 export const post = (id: string, changes: Partial<Post> = {}): Post => ({
   id,
   author: binh,
   caption: `Caption ${id}`,
   visibility: null,
-  // Only the author receives these two.
-  revision: changes.visibility ? 1 : null,
+  // Only the author receives these.
+  wordsRevision: changes.visibility ? 1 : null,
+  privacyRevision: changes.visibility ? 1 : null,
   media: [{ mediaId: `${id}-media`, width: 800, height: 600 }],
   publishedAtMs: 1_700_000_000_000,
   reactions: [],
@@ -76,28 +86,66 @@ export function fail(code: ErrorCode, ...fields: [field: string, reason: string]
   throw detail;
 }
 
+const AUDIENCES: unknown[] = ['ONLY_ME', 'CLOSE_FRIENDS', 'FRIENDS'];
+const PRIVACY = ['searchable', 'visibility', 'defaultVisibility'];
+type Revisions = { wordsRevision: number | null; privacyRevision: number | null };
+
 /**
- * Something that several phones change, as Rust and the server handle it: a change counts only for the current
- * revision, and one that is outdated succeeds only when everything is as asked already.
+ * Something that several phones change, as Rust and the server handle it: words need their current revision, and an
+ * audience only to become wider. A refused request succeeds when everything is as asked already, and what it asks to
+ * make narrower is always saved.
  */
-export class Shared<T extends { revision: number | null }> {
+export class Shared<T extends Revisions> {
   constructor(public now: T) {}
 
-  change = (request: { revision: number }): T => {
-    const now = this.now as Record<string, unknown>;
+  change = (request: Revisions): T => {
     const asked = Object.entries(request).filter(
-      ([key, value]) => key !== 'revision' && key in now && value !== null,
+      ([key, value]) => key in this.now && !key.endsWith('Revision') && value !== null,
     );
-    if (request.revision === this.now.revision) {
-      return (this.now = { ...this.now, ...Object.fromEntries(asked), revision: request.revision + 1 });
+    const now = this.now as Record<string, unknown>;
+    const width = (value: unknown) => Math.max(AUDIENCES.indexOf(value), Number(value === true));
+    const words = asked.filter(([key]) => !PRIVACY.includes(key));
+    const privacy = asked.filter(([key]) => PRIVACY.includes(key));
+    const wider = privacy.filter(([key, value]) => width(value) > width(now[key]));
+    const refused: [string, string][] = [];
+    if (words.length && request.wordsRevision !== now.wordsRevision)
+      refused.push(['wordsRevision', 'outdated']);
+    if (wider.length && request.privacyRevision !== now.privacyRevision)
+      refused.push(['privacyRevision', 'outdated']);
+    if (!refused.length) {
+      if (words.length) this.words(words);
+      if (privacy.length) this.privacy(privacy);
+      return this.now;
     }
-    if (asked.every(([key, value]) => String(now[key]) === String(value))) return this.now;
-    return fail('CONFLICT', ['revision', 'outdated']);
+    const narrower = privacy.filter(([key, value]) => width(value) < width(now[key]));
+    if (narrower.length) this.privacy(narrower);
+    const current = this.now as Record<string, unknown>;
+    if (asked.every(([key, value]) => String(current[key]) === String(value))) return this.now;
+    return fail('CONFLICT', ...refused);
   };
 
   /** Another phone always knows the current state. */
-  elsewhere = (values: Partial<T>) =>
-    void (this.now = { ...this.now, ...values, revision: (this.now.revision ?? 0) + 1 });
+  elsewhere = (values: Partial<T>) => {
+    this.change({
+      ...values,
+      wordsRevision: this.now.wordsRevision,
+      privacyRevision: this.now.privacyRevision,
+    });
+  };
+
+  private words = (values: [string, unknown][]) =>
+    void (this.now = {
+      ...this.now,
+      ...Object.fromEntries(values),
+      wordsRevision: (this.now.wordsRevision ?? 0) + 1,
+    });
+
+  private privacy = (values: [string, unknown][]) =>
+    void (this.now = {
+      ...this.now,
+      ...Object.fromEntries(values),
+      privacyRevision: (this.now.privacyRevision ?? 0) + 1,
+    });
 }
 
 type Name = keyof Commands;
@@ -118,7 +166,7 @@ export async function open(state: SessionState, handlers: Handlers = {}) {
   const all: Handlers = {
     app_status: () => ({ appVersion: '9.8.7', schemaVersion: 3, session: state }),
     settings_update: (value) => value,
-    profile_me: () => ({ profile, savedAtMs: null }),
+    profile_me: () => own(),
     feed_list: () => ({ ...empty, savedAtMs: null }),
     post_pending: () => [],
     post_list: () => empty,

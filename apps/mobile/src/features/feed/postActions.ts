@@ -6,17 +6,18 @@ import { notice } from '../../lib/notice.svelte';
 import { posts } from '../../lib/posts.svelte';
 import { router, type Choice } from '../../lib/router.svelte';
 
-/** The menu of one post. Only its author receives `visibility`, so that is how the author is known. */
+/** The menu of one post. Only its author receives the revisions, so that is how the author is known. */
 export async function openPostMenu(post: Post, action: Action) {
-  const choices: Choice[] = post.visibility
-    ? [
-        { value: 'edit', label: t('post.edit') },
-        { value: 'delete', label: t('post.delete'), danger: true },
-      ]
-    : [
-        { value: 'hide', label: t('post.hide') },
-        { value: 'report', label: t('post.report') },
-      ];
+  const choices: Choice[] =
+    post.privacyRevision !== null
+      ? [
+          { value: 'edit', label: t('post.edit') },
+          { value: 'delete', label: t('post.delete'), danger: true },
+        ]
+      : [
+          { value: 'hide', label: t('post.hide') },
+          { value: 'report', label: t('post.report') },
+        ];
   const chosen = await router.ask({
     title: t('post.actions', { name: post.author.displayName }),
     text: [],

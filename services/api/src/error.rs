@@ -23,6 +23,9 @@ pub enum ApiError {
     Conflict,
     #[error("conflict in {0}: {1}")]
     ConflictIn(&'static str, &'static str),
+    /// Which parts of a change were based on an older state than the current one. Nothing of it was saved.
+    #[error("outdated")]
+    Outdated { words: bool, privacy: bool },
     #[error("too many requests")]
     RateLimited { retry_after_seconds: u64 },
     #[error("too many pictures are waiting")]
@@ -40,9 +43,6 @@ pub enum ApiError {
     #[error("storage: {0}")]
     Storage(String),
 }
-
-/// The change was based on an older state than the current one.
-pub const OUTDATED: ApiError = ApiError::ConflictIn("revision", "outdated");
 
 impl From<fitness_domain::ValidationError> for ApiError {
     fn from(error: fitness_domain::ValidationError) -> Self {
@@ -66,8 +66,9 @@ impl IntoResponse for ApiError {
             Self::RateLimited { .. } => (StatusCode::TOO_MANY_REQUESTS, ErrorCode::RateLimited),
             // Not CAPABILITY_UNAVAILABLE, after which the phone gives up for good.
             Self::Busy => (StatusCode::SERVICE_UNAVAILABLE, ErrorCode::RateLimited),
-            Self::ConflictIn(..) => (StatusCode::CONFLICT, ErrorCode::Conflict),
-            Self::Conflict => (StatusCode::CONFLICT, ErrorCode::Conflict),
+            Self::Conflict | Self::ConflictIn(..) | Self::Outdated { .. } => {
+                (StatusCode::CONFLICT, ErrorCode::Conflict)
+            }
             Self::TooLarge => (StatusCode::PAYLOAD_TOO_LARGE, ErrorCode::Validation),
             Self::Malformed => (StatusCode::BAD_REQUEST, ErrorCode::Validation),
             Self::Invalid(..) => (StatusCode::UNPROCESSABLE_ENTITY, ErrorCode::Validation),
@@ -77,9 +78,13 @@ impl IntoResponse for ApiError {
                 (StatusCode::INTERNAL_SERVER_ERROR, ErrorCode::Internal)
             }
         };
+        let named =
+            |field: &str, reason: &str| FieldError { field: field.to_owned(), reason: reason.to_owned() };
         let fields = match &self {
-            Self::Invalid(field, reason) | Self::ConflictIn(field, reason) => {
-                vec![FieldError { field: (*field).to_owned(), reason: (*reason).to_owned() }]
+            Self::Invalid(field, reason) | Self::ConflictIn(field, reason) => vec![named(field, reason)],
+            Self::Outdated { words, privacy } => {
+                let parts = [(*words, "wordsRevision"), (*privacy, "privacyRevision")];
+                parts.into_iter().filter(|part| part.0).map(|part| named(part.1, "outdated")).collect()
             }
             _ => Vec::new(),
         };

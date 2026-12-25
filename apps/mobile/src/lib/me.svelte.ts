@@ -1,10 +1,12 @@
 import { isOutdated, isUnclear } from './errors';
 import { call, commandError, type MyProfile, type PostVisibility, type UpdateProfileRequest } from './ipc';
 
-const UNCHANGED: Omit<UpdateProfileRequest, 'revision'> = {
+const UNCHANGED: UpdateProfileRequest = {
+  wordsRevision: null,
   displayName: null,
   bio: null,
   preferredActivities: null,
+  privacyRevision: null,
   searchable: null,
   defaultVisibility: null,
 };
@@ -13,19 +15,19 @@ const UNCHANGED: Omit<UpdateProfileRequest, 'revision'> = {
 class Me {
   profile = $state.raw<MyProfile>();
   savedAtMs = $state<number | null>(null);
-  /** The server may have other values: the answer to a change was lost, or reading failed. */
+  /** The server may have other values: a change is not answered yet, or reading failed. */
   unsure = $state(false);
   #clock = 0;
   /** When the question was asked whose answer is shown, or when the profile changed here. */
   #known = 0;
   /** Changes when another person can be signed in. */
   #person = 0;
-  /** Privacy choices that have not ended. */
+  /** Privacy choices on this page that have not ended. Rust does not know the ones that still wait here. */
   #choosing = 0;
 
   /**
-   * Where a new post starts. Only a default that the server confirmed counts, and only while no choice is on its
-   * way. Otherwise the real one can be narrower.
+   * Where a new post starts. Only a default that is known counts, and only while no choice waits. Otherwise the
+   * real one can be narrower.
    */
   get startAudience(): PostVisibility {
     const sure = !this.unsure && this.savedAtMs === null && this.#choosing === 0;
@@ -51,17 +53,17 @@ class Me {
       this.#known = asked;
       this.profile = own.profile;
       this.savedAtMs = own.savedAtMs;
-      // The copy on the phone does not know a change whose answer was lost.
-      if (own.savedAtMs === null) this.unsure = false;
+      // The copy on the phone does not know words whose answer was lost.
+      if (own.savedAtMs === null || !own.privacyKnown) this.unsure = !own.privacyKnown;
     } catch (error) {
       if (asked >= this.#known) this.unsure = true;
       throw error;
     }
   }
 
-  /** `revision`: the one of the profile that the person saw when they decided. */
-  update = (changes: Partial<UpdateProfileRequest>, revision: number) =>
-    this.#change(call('profile_update', { ...UNCHANGED, ...changes, revision }));
+  /** The revisions are the ones of the profile that the person saw when they decided. */
+  update = (changes: Partial<UpdateProfileRequest>) =>
+    this.#change(call('profile_update', { ...UNCHANGED, ...changes }));
 
   /** `null` removes the picture. */
   setAvatar = (draftId: string | null) => this.#change(call('profile_set_avatar', { draftId }));

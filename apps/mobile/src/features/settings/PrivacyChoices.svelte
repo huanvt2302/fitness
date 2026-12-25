@@ -21,20 +21,20 @@
   const saving = new Action();
   /** The last choices while they are being saved. */
   let wanted = $state.raw<Choices>({});
-  /** The revision of the profile that the choices were made on. */
+  /** The privacy revision that the choices were made on. */
   let seen = 0;
   /** Choices whose saving has not ended. */
   let open = 0;
 
   async function send() {
-    const { revision } = await me.update(wanted, seen);
+    const { privacyRevision } = await me.update({ ...wanted, privacyRevision: seen });
     // Otherwise another phone has changed something that was not shown when the next choice was made.
-    if (revision === seen + 1) seen = revision;
+    if (privacyRevision === seen + 1) seen = privacyRevision;
   }
 
   /** Ends on the values that the server confirmed, or on none while they are not known. */
   async function save(choice: Choices) {
-    if (!open++) seen = profile.revision;
+    if (!open++) seen = profile.privacyRevision;
     wanted = { ...wanted, ...choice };
     const screen = router.screen;
     await me.choosing(() => saving.runLast(send));

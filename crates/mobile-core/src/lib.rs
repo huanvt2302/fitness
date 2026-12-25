@@ -11,6 +11,7 @@ mod files;
 pub mod health;
 mod jpeg;
 mod pictures;
+mod privacy;
 pub mod redact;
 pub mod reminders;
 pub mod runs;

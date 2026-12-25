@@ -11,6 +11,7 @@ import {
   goBack,
   later,
   open,
+  own,
   page,
   post,
   profile,
@@ -81,10 +82,11 @@ test('privacy choices show what the server confirmed', async () => {
   await fireEvent.click(find);
   await waitFor(() => expect(find).toHaveAttribute('aria-checked', 'false'));
   expect(app.asked('profile_update').at(-1)).toEqual({
-    revision: 1,
+    wordsRevision: null,
     displayName: null,
     bio: null,
     preferredActivities: null,
+    privacyRevision: 1,
     searchable: false,
     defaultVisibility: null,
   });
@@ -98,7 +100,7 @@ test('the default audience follows what the server says later', async () => {
   app.replace({ profile_me: () => fresh.answer });
   await tap('Settings');
   expect(await page().findByRole('radio', { name: 'Only me' })).toBeChecked();
-  fresh.arrive({ profile: { ...profile, defaultVisibility: 'FRIENDS' }, savedAtMs: null });
+  fresh.arrive(own({ defaultVisibility: 'FRIENDS' }));
   await waitFor(() => expect(page().getByRole('radio', { name: 'Friends' })).toBeChecked());
   app.replace({ profile_update: () => profile });
   await fireEvent.click(page().getByRole('radio', { name: 'Only me' }));
@@ -119,7 +121,7 @@ test('a profile that was read before a change does not undo it', async () => {
   const close = await page().findByRole('radio', { name: 'Close friends' });
   await fireEvent.click(close);
   await waitFor(() => expect(app.asked('profile_update')).toHaveLength(1));
-  old.arrive({ profile, savedAtMs: null });
+  old.arrive(own());
   await new Promise((resolve) => setTimeout(resolve, 20));
   expect(close).toBeChecked();
 });
@@ -330,15 +332,11 @@ const checked = () =>
   page()
     .getAllByRole<HTMLInputElement>('radio')
     .filter((radio) => radio.checked && /friends|Only me/i.test(radio.labels?.[0]?.textContent ?? ''));
-const own = (changes: Partial<MyProfile> = {}, savedAtMs: number | null = null): OwnProfile => ({
-  profile: { ...profile, ...changes },
-  savedAtMs,
-});
 
 test('a wider default whose answer was lost is shown as the server has it', async () => {
   let real = profile;
   await openSettings({
-    profile_me: () => ({ profile: real, savedAtMs: null }),
+    profile_me: () => own(real),
     profile_update: ({ defaultVisibility }) => {
       real = { ...real, defaultVisibility: defaultVisibility ?? real.defaultVisibility };
       return fail('OFFLINE');
@@ -501,9 +499,10 @@ test('only changed details are sent, and after a lost answer also those that wer
   await tap('Save');
   await title('Profile');
   const rest = {
-    revision: 1,
+    wordsRevision: 1,
     displayName: null,
     preferredActivities: null,
+    privacyRevision: null,
     searchable: null,
     defaultVisibility: null,
   };
@@ -550,7 +549,7 @@ test('a profile picture is tried again, with the first letter in its place', asy
 function sharedProfile(changes: Partial<MyProfile> = {}) {
   const shared = new Shared<MyProfile>({ ...profile, ...changes });
   const handlers = {
-    profile_me: () => ({ profile: shared.now, savedAtMs: null }),
+    profile_me: () => own(shared.now),
     profile_update: shared.change,
   };
   return { shared, handlers };
@@ -578,10 +577,10 @@ test('an older slow choice that arrives after a newer one changes nothing and is
   await tap('Settings');
   await choose('Friends');
   await choose('Only me');
-  await waitFor(() => expect(shared.now.revision).toBe(3));
+  await waitFor(() => expect(shared.now.privacyRevision).toBe(3));
   slow.arrive(null);
   expect(await screen.findByText(/An earlier change was not saved/)).toBeInTheDocument();
-  expect(shared.now).toMatchObject({ defaultVisibility: 'ONLY_ME', revision: 3 });
+  expect(shared.now).toMatchObject({ defaultVisibility: 'ONLY_ME', privacyRevision: 3 });
   await waitFor(() => expect(page().getByRole('radio', { name: 'Only me' })).toBeChecked());
 });
 
@@ -590,7 +589,7 @@ test('a choice about an outdated profile is not sent again, and the current one 
   const app = await openSettings(handlers);
   shared.elsewhere({ defaultVisibility: 'ONLY_ME' });
   await choose('Friends');
-  expect(await page().findByRole('alert')).toHaveTextContent(/changed somewhere else/);
+  expect(await page().findByRole('alert')).toHaveTextContent(/changed in the meantime/);
   await waitFor(() => expect(page().getByRole('radio', { name: 'Only me' })).toBeChecked());
   await soon();
   expect(app.asked('profile_update')).toHaveLength(1);
@@ -668,7 +667,7 @@ test('details that another phone changed are shown, and the typed ones stay unti
   shared.elsewhere({ displayName: 'Other Name', bio: 'Of the other phone', defaultVisibility: 'FRIENDS' });
   await type('About you (optional)', 'I like hills');
   await tap('Save');
-  expect(await page().findByRole('alert')).toHaveTextContent(/changed somewhere else/);
+  expect(await page().findByRole('alert')).toHaveTextContent(/changed in the meantime/);
   expect(page().getByText('Saved text about you: “Of the other phone”')).toBeInTheDocument();
   expect(page().getByLabelText('About you (optional)')).toHaveValue('I like hills');
   expect(page().getByLabelText('Display name')).toHaveValue('Other Name');
@@ -696,5 +695,67 @@ test('a new picture does not make the typed details outdated', async () => {
   await button('Choose a photo');
   await tap('Save');
   await title('Profile');
-  expect(shared.now).toMatchObject({ bio: 'I like hills', revision: 2 });
+  expect(shared.now).toMatchObject({ bio: 'I like hills', wordsRevision: 2 });
+});
+
+test('while a choice may still be on its way, nothing is shown as certain and a new post starts with only me', async () => {
+  // A page that was opened again. Only Rust knows about the choice.
+  const app = await open('SIGNED_IN', {
+    profile_me: () => own({ defaultVisibility: 'FRIENDS' }, null, false),
+  });
+  await openCompose();
+  expect(page().getByRole('radio', { name: 'Only me' })).toBeChecked();
+  goBack();
+  await title('Feed');
+  await tab('Profile');
+  await tap('Settings');
+  expect(await page().findByText(/current privacy choices are not known/)).toBeInTheDocument();
+  expect(checked()).toHaveLength(0);
+  app.replace({ profile_me: () => own({ defaultVisibility: 'FRIENDS' }) });
+  await tap('Try again');
+  await waitFor(() => expect(page().getByRole('radio', { name: 'Friends' })).toBeChecked());
+});
+
+test('a new name does not cancel a slow choice of a smaller audience', async () => {
+  const { shared, handlers } = sharedProfile({ defaultVisibility: 'FRIENDS' });
+  const slow = later<null>();
+  const app = await openSettings({
+    ...handlers,
+    profile_update: (request) => slow.answer.then(() => shared.change(request)),
+  });
+  await choose('Only me');
+  await waitFor(() => expect(app.asked('profile_update')).toHaveLength(1));
+  goBack();
+  await title('Profile');
+  app.replace(handlers);
+  await tap('Edit profile');
+  await type('Display name', 'New Name');
+  await tap('Save');
+  await title('Profile');
+  expect(shared.now).toMatchObject({ displayName: 'New Name', defaultVisibility: 'FRIENDS' });
+  slow.arrive(null);
+  await waitFor(() => expect(shared.now.defaultVisibility).toBe('ONLY_ME'));
+  await soon();
+  expect(screen.queryByText(/An earlier change was not saved/)).toBeNull();
+  expect(me.startAudience).toBe('ONLY_ME');
+});
+
+test('a quick correction to only me counts, whatever became of the wider choice before it', async () => {
+  const { shared, handlers } = sharedProfile();
+  const slow = later<null>();
+  const app = await openSettings({
+    ...handlers,
+    profile_update: async (request) => {
+      await slow.answer;
+      const now = shared.change(request);
+      return app.asked('profile_update').length === 1 ? fail('OFFLINE') : now;
+    },
+  });
+  await choose('Friends');
+  await choose('Only me');
+  slow.arrive(null);
+  await waitFor(() => expect(app.asked('profile_update')).toHaveLength(2));
+  await waitFor(() => expect(shared.now.defaultVisibility).toBe('ONLY_ME'));
+  await waitFor(() => expect(page().getByRole('radio', { name: 'Only me' })).toBeChecked());
+  expect(page().queryByRole('alert')).toBeNull();
 });

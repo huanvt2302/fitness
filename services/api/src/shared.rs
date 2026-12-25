@@ -117,6 +117,12 @@ pub fn visibility(text: &str) -> PostVisibility {
     }
 }
 
+/// The stored audiences that may be replaced by `value` without the current privacy revision.
+#[must_use]
+pub fn not_widened_by(value: PostVisibility) -> Vec<&'static str> {
+    PostVisibility::ALL.into_iter().filter(|now| !value.is_wider_than(*now)).map(visibility_text).collect()
+}
+
 #[must_use]
 pub fn activity_text(kind: ActivityKind) -> &'static str {
     fitness_domain::ActivityType::from(kind).as_str()

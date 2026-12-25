@@ -26,8 +26,8 @@ export function hasField(error: IpcError, field: string, reason: string): boolea
   return error.fields.some((item) => item.field === field && item.reason === reason);
 }
 
-/** The change was based on an older state, so it was refused. Only the person can decide to make it again. */
-export const isOutdated = (error: IpcError) => hasField(error, 'revision', 'outdated');
+/** The change was based on older words or an older audience. Only the person can decide to make it again. */
+export const isOutdated = (error: IpcError) => error.fields.some(({ reason }) => reason === 'outdated');
 
 /** The text for the whole error. `shown` names the fields that show their own text. */
 export function describe(error: IpcError, shown: readonly string[] = []): string {

@@ -42,6 +42,10 @@ pub struct Account {
     pub(crate) published: StdMutex<HashMap<Uuid, PendingPost>>,
     /// One's own posts that were seen since the account was opened.
     pub(crate) own_posts: StdMutex<HashSet<Uuid>>,
+    /// The paths of the privacy choices whose request is running.
+    pub(crate) choices: StdMutex<Vec<String>>,
+    /// Held while a privacy choice begins, and while it is found out how an earlier one has ended.
+    pub(crate) settling: Mutex<()>,
 }
 
 /// How an account is closed, and which step an interrupted task has reached.
@@ -80,6 +84,8 @@ impl Account {
             failures: StdMutex::default(),
             published: StdMutex::default(),
             own_posts: StdMutex::default(),
+            choices: StdMutex::default(),
+            settling: Mutex::new(()),
         };
         account.prepare_posts().await?;
         // Not a reason to keep the fitness records closed. Before a copy is shown, this happens again.
