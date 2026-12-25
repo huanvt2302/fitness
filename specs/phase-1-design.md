@@ -116,3 +116,55 @@ Privacy settings state plainly that removing access cannot recall screenshots, s
 | Android and commands | `plugins/android-platform/**`, `apps/mobile/src-tauri/**` |
 | Interface | `apps/mobile/src/**`, `apps/mobile/public/**` |
 | Fixed before work starts | `crates/contracts/**`, `crates/domain/**`, migrations, `services/api/src/{lib,error,shared}.rs`, `services/api/tests/common/` |
+
+## Rules settled by the specification review
+
+These win where an earlier line, a specification or another document differs.
+
+**Sign-in**
+
+- R1. The first person to register an address could otherwise keep their password on it. `auth_sign_up` keeps the typed password in Rust memory. After `/verify` with type `signup`, the phone calls `PUT /user {password}` before the session is saved (`same_password` counts as success). If this fails, the person does not enter the app. If the password is no longer in memory, the phone discards the verified session and answers `SIGNED_OUT` with field `password`/`resetNeeded`, and the interface opens the password reset.
+- R2. A session ends by itself only for a JSON answer with `error_code` `refresh_token_not_found`, `refresh_token_already_used`, `session_not_found`, `session_expired`, `user_not_found` or `user_banned`. Everything else is temporary.
+- R3. After every code request the interface waits 60 seconds, the same for every address. `over_email_send_rate_limit` counts as success with the neutral text. Only `over_request_rate_limit` shows "too many attempts".
+- R4. When a session ends by itself: delete tokens, `social_cache` and saved pictures at once; keep unsent posts for the same account. The database stays open while a run is unfinished, and no other account may sign in during that run. Before another account opens, delete the first one's unsent posts and drafts.
+- R5. Manual sign-out: 409 with field `run`/`unfinished` during a run. The interface asks first and names the number of unsent posts. Deletes `active-account` and cancels the account's alarms.
+- R6. The recovery session stays in memory only. `acceptsTerms` false gives `acceptsTerms`/`required`. The new-profile screen opens only after a 404 from `GET /me`.
+- R7. Before renaming Phase 0 data, close the database after a WAL checkpoint, and also move `-wal` and `-shm`. A repeated or interrupted rename must be safe.
+- R8. A 409 with field `account`/`deleting` signs the person out with the text "This account is being deleted".
+
+**Account**
+
+- R9. `GET /me`, `POST /me` and `POST /me/deletion` use `Viewer`. Being deleted: `GET` and `POST /me` give 409 `account`/`deleting`. `POST /me/deletion` gives 204 to someone already being deleted before it checks the recent sign-in. It also works without a profile, and then erases only the sign-in user. All other routes use `Member`, including the three media routes from Phase 0.
+- R10. Recent sign-in means an `amr` entry with method `password`, at most 5 minutes old and 30 seconds in the future. A person without a profile may also use `otp`.
+- R11. The profile row stays 24 hours after the sign-in user is erased, so that an old token cannot create a profile again.
+- R12. The phone deletes the local database only after a 204. A marker file records that the request was sent. While it exists, the phone repeats the request: 204 continues, 403 removes the marker and says that nothing was deleted, anything else keeps the data. Before asking, the screen says in its own sentence that all workouts and health records on this phone are deleted and cannot be recovered.
+- R13. Jobs that erase personal data retry without end, at most a day apart, and log each failure with kind and attempt.
+- R14. Accepted deletions of accounts, contents and posts are added as ID, kind and time to the file named by `DELETION_LOG` when it is set. `fitness-api reapply-deletions` applies it again after a backup is restored.
+- R15. `termsVersion` must equal `fitness_domain::social::TERMS_VERSION`, otherwise 422 `termsVersion`/`unknown`.
+- R16. The admin token is sent as `apikey` and as bearer token, and is never logged.
+
+**People**
+
+- R17. Pending and declined requests are both removed 30 days after `created_at`. Nothing the sender can call may differ between them. Cancelling a declined request sets `withdrawn_at`: the sender sees `NONE`. Sending again clears it and sets `created_at`, stays declined, and the recipient sees nothing.
+- R18. Blocks: `PUT` answers `BLOCKED` when the caller's block exists already, otherwise 404 when the person is not visible. `DELETE` always answers `NONE`. Lock the pair first.
+- R19. Friends are ordered by `responded_at` (also set for invites), requests by `created_at`. A repeated accept or decline gives the recipient the current state, and gives the sender 404 while they are not friends.
+- R20. `DELETE /invites` cancels all of one's open codes. Too many open codes: 409 `code`/`limit`. A creator who is being deleted makes the code unusable. Accepting a code from a friend returns the profile and keeps the code.
+- R21. `avatar_version` is the media ID.
+
+**Posts**
+
+- R22. The erase job removes files, media rows, comments, reactions and the caption at once, but keeps the empty post row 30 days. `POST /posts` with the ID of a deleted or removed post gives 404, and the phone drops the pending post. The phone gives up on posts first sent more than 30 days ago. Pictures that are missing, foreign, not ready or used give 422 `mediaIds`/`notReady`, and the phone uploads once more with a new media ID.
+- R23. A comment or reaction is shown only if neither the viewer nor the post's author is in a block with its writer. One shared SQL condition serves lists, counts and report targets.
+- R24. Comments: the writer may always delete their own (204). The post's author may delete any comment on a post they can see. A person who can see but not delete it gets 403. Everyone else gets 404.
+- R25. Reports about a person always answer 204, except about oneself (409), and are stored when the profile exists. Posts and comments must be visible, and must not be one's own (409). A new report on a closed one opens it again. `remove` closes all open reports on the same target, and for a person it deletes picture and bio and sets the display name to the username. Files of removed posts are erased after 14 days. Closed reports are deleted after one year. Account erasure clears `details` on that person's reports. The operator's list leaves out the reporter, and `fitness-api reports <id> --link` prints a 60-second picture link.
+- R26. `GET /users/{id}/posts` belongs to 005: 404 when the person is not visible, an empty page for a visible stranger, and hidden posts are shown.
+- R27. The draft ID is the post ID. File transfers have a 5-minute limit. At start, delete only files that no `pending_uploads` row names. Delete a saved picture on a 404 from the API, not on 401, 429 or 5xx.
+- R28. Before storing a finished picture, commit a delete job for its key, one hour later, that acts only if no row uses the key. Erase jobs also delete `uploads/{id}`.
+- R29. 502, 503 and 504 without `application/problem+json` count as offline.
+- R30. An ID chosen by the phone that belongs to someone else gives 409 without fields, after all other checks.
+
+**Tests**
+
+- R31. `services/api/tests/matrix.rs` lists every method and path once and fails when a route has no entry. Each entry has a result for the nine viewers in the security model, for a person without a profile and for a person being deleted.
+
+Known limits: no WorkManager retry, no picture description yet, posts waiting on a second phone may still be sent after "delete content", unfinished sign-ups stay in the sign-in service unless the person deletes them, and an operator cannot suspend a person.

@@ -77,6 +77,13 @@ dto!(
         default_visibility: PostVisibility,
     }
 );
+dto!(
+    OwnProfile {
+        profile: MyProfile,
+        /// Set when the phone is offline and shows the saved copy.
+        saved_at_ms: Option<i64>,
+    }
+);
 request!(
     /// `null` or a missing field keeps the current value. An empty `bio` removes it.
     #[derive(Default)]

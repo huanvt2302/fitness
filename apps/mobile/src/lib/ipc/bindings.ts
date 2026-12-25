@@ -63,6 +63,11 @@ export type MyProfile = { id: string, username: string, displayName: string, bio
  * Changes with every new picture. `null` when there is none.
  */
 avatarVersion: string | null, searchable: boolean, defaultVisibility: PostVisibility, };
+export type OwnProfile = { profile: MyProfile, 
+/**
+ * Set when the phone is offline and shows the saved copy.
+ */
+savedAtMs: number | null, };
 export type UpdateProfileRequest = { displayName: string | null, bio: string | null, preferredActivities: Array<ActivityType> | null, searchable: boolean | null, defaultVisibility: PostVisibility | null, };
 export type SetAvatarRequest = { draftId: string | null, };
 export type UserCard = { id: string, username: string, displayName: string, avatarVersion: string | null, };
@@ -141,7 +146,7 @@ export type Commands = {
   auth_reset_password: { request: ResetPasswordRequest; response: SessionState };
   auth_sign_out: { request: null; response: null };
   profile_create: { request: CreateProfileRequest; response: MyProfile };
-  profile_me: { request: null; response: MyProfile };
+  profile_me: { request: null; response: OwnProfile };
   profile_update: { request: UpdateProfileRequest; response: MyProfile };
   profile_set_avatar: { request: SetAvatarRequest; response: MyProfile };
   profile_get: { request: UserRequest; response: UserProfile };
@@ -154,6 +159,7 @@ export type Commands = {
   friends_set_close: { request: UserToggleRequest; response: Relationship };
   friends_set_blocked: { request: UserToggleRequest; response: Relationship };
   invite_create: { request: null; response: Invite };
+  invite_cancel_all: { request: null; response: null };
   invite_accept: { request: InviteCodeRequest; response: UserProfile };
   media_pick: { request: null; response: MediaDraft | null };
   media_capture: { request: null; response: MediaDraft | null };

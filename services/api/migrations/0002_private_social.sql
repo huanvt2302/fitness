@@ -1,6 +1,8 @@
 -- F01 to F05 and the first part of F15. See docs/DATABASE_SCHEMA.md.
 
 ALTER TABLE profiles ADD COLUMN avatar_version text;
+-- The sender took back a request that had been declined. Only the sender's view changes.
+ALTER TABLE friendships ADD COLUMN withdrawn_at timestamptz;
 
 CREATE TABLE comments (
   id uuid PRIMARY KEY,

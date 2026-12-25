@@ -4,6 +4,8 @@ use jiff::civil::Date;
 
 use crate::ValidationError;
 
+/// The terms shown at sign-up. They are a draft until a lawyer has reviewed them.
+pub const TERMS_VERSION: &str = "2026-12-draft";
 pub const ADULT_AGE: i16 = 18;
 pub const MIN_PASSWORD_CHARS: usize = 10;
 /// The sign-in service cannot use more than 72 bytes.
