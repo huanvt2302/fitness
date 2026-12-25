@@ -1,0 +1,41 @@
+<script lang="ts">
+  import type { FitnessRoute } from '../lib/router.svelte';
+  import Activities from './activity/Activities.svelte';
+  import ActivityEdit from './activity/ActivityEdit.svelte';
+  import ActivityView from './activity/ActivityView.svelte';
+  import HealthScreen from './activity/HealthScreen.svelte';
+  import RunScreen from './activity/RunScreen.svelte';
+  import Session from './activity/Session.svelte';
+  import TimerStart from './activity/TimerStart.svelte';
+  import Exercises from './gym/Exercises.svelte';
+  import ExerciseView from './gym/ExerciseView.svelte';
+  import RoutineEdit from './gym/RoutineEdit.svelte';
+  import Routines from './gym/Routines.svelte';
+  import Plan from './plan/Plan.svelte';
+  import PlanEdit from './plan/PlanEdit.svelte';
+  import PlanMove from './plan/PlanMove.svelte';
+  import Reminders from './plan/Reminders.svelte';
+  import Goals from './progress/Goals.svelte';
+  import Progress from './progress/Progress.svelte';
+
+  let { route }: { route: FitnessRoute } = $props();
+</script>
+
+{#if route.name === 'session'}<Session />
+{:else if route.name === 'activities'}<Activities />
+{:else if route.name === 'activity-view'}<ActivityView id={route.id} />
+{:else if route.name === 'activity-edit'}<ActivityEdit id={route.id} planned={route.planned} />
+{:else if route.name === 'timer-start'}<TimerStart />
+{:else if route.name === 'routines'}<Routines />
+{:else if route.name === 'routine-edit'}<RoutineEdit id={route.id} />
+{:else if route.name === 'exercises'}<Exercises pick={route.pick} />
+{:else if route.name === 'exercise'}<ExerciseView id={route.id} />
+{:else if route.name === 'plan'}<Plan />
+{:else if route.name === 'plan-edit'}<PlanEdit id={route.id} date={route.date} rest={route.rest} />
+{:else if route.name === 'plan-move'}<PlanMove workout={route.workout} />
+{:else if route.name === 'reminders'}<Reminders />
+{:else if route.name === 'progress'}<Progress />
+{:else if route.name === 'goals'}<Goals />
+{:else if route.name === 'run'}<RunScreen />
+{:else}<HealthScreen />
+{/if}

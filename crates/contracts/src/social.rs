@@ -253,6 +253,8 @@ choice!(
         /// The server refused to delete the account. Nothing was deleted.
         DeletionRefused,
         PostsChanged,
+        /// A reminder was answered outside of the interface.
+        PlanChanged,
     }
 );
 

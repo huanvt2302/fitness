@@ -81,3 +81,40 @@ extern "system" fn Java_vn_fluxion_fitnesscircle_platform_CoreBridge_remindersRe
         }),
     )
 }
+
+#[unsafe(no_mangle)]
+extern "system" fn Java_vn_fluxion_fitnesscircle_platform_CoreBridge_reminderShow<'a>(
+    mut env: JNIEnv<'a>,
+    _class: JClass<'a>,
+    dir: JString<'a>,
+    zone: JString<'a>,
+    alarm: JString<'a>,
+) -> jstring {
+    let (dir, zone, alarm) = (text(&mut env, &dir), text(&mut env, &zone), text(&mut env, &alarm));
+    reply(
+        &env,
+        &bridge::answer(async {
+            bridge::show_reminder(core::for_service(Path::new(&dir)).await?, &zone, &alarm).await
+        }),
+    )
+}
+
+#[unsafe(no_mangle)]
+extern "system" fn Java_vn_fluxion_fitnesscircle_platform_CoreBridge_reminderAnswer<'a>(
+    mut env: JNIEnv<'a>,
+    _class: JClass<'a>,
+    dir: JString<'a>,
+    zone: JString<'a>,
+    alarm: JString<'a>,
+    answer: JString<'a>,
+) -> jstring {
+    let (dir, zone, alarm, answer) =
+        (text(&mut env, &dir), text(&mut env, &zone), text(&mut env, &alarm), text(&mut env, &answer));
+    reply(
+        &env,
+        &bridge::answer(async {
+            let core = core::for_service(Path::new(&dir)).await?;
+            bridge::answer_reminder(core, &zone, &alarm, &answer).await
+        }),
+    )
+}

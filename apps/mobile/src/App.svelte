@@ -5,6 +5,7 @@
   import ErrorBox from './lib/components/ErrorBox.svelte';
   import Loading from './lib/components/Loading.svelte';
   import { watchApp, type AppEvent } from './lib/ipc';
+  import { fitness } from './lib/fitness.svelte';
   import { posts } from './lib/posts.svelte';
   import { router } from './lib/router.svelte';
   import { session } from './lib/session.svelte';
@@ -20,8 +21,12 @@
 
   function changed(event: AppEvent) {
     if (event === 'POSTS_CHANGED') posts.pendingChanged();
+    else if (event === 'PLAN_CHANGED') fitness.changed();
     else void session.follow(event);
   }
+
+  /** The clocks and the day may be different when the app comes back to the front. */
+  const seen = () => document.visibilityState === 'visible' && fitness.changed();
 
   onMount(() => {
     router.start();
@@ -29,6 +34,8 @@
     return () => router.stop();
   });
 </script>
+
+<svelte:document onvisibilitychange={seen} />
 
 {#if session.status}
   {#key session.status.session}<Shell state={session.status.session} />{/key}

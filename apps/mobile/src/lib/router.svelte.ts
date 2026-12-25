@@ -1,15 +1,32 @@
 import { tick } from 'svelte';
 
-import type { PeopleFilter, ReportTarget } from './ipc';
+import type { Exercise, PeopleFilter, PlannedWorkout, ReportTarget } from './ipc';
 
 export type TabName = 'feed' | 'friends' | 'activity' | 'profile';
+/** One type for each name, so that a check of the name tells which other values there are. */
+type Named<Name, Values = unknown> = Name extends string ? { name: Name } & Values : never;
+
 export type Route =
-  | { name: TabName }
-  | { name: 'compose' | 'search' | 'invite' | 'edit-profile' | 'settings' | 'appearance' | 'terms' }
-  | { name: 'post' | 'edit-post' | 'person'; id: string }
+  | Named<TabName | 'compose' | 'search' | 'invite' | 'edit-profile' | 'settings' | 'appearance' | 'terms'>
+  | Named<'post' | 'edit-post' | 'person', { id: string }>
   | { name: 'people'; filter: Exclude<PeopleFilter, 'FRIENDS' | 'RECEIVED'> }
   | { name: 'report'; kind: ReportTarget; id: string }
-  | { name: 'delete'; what: 'content' | 'account' };
+  | { name: 'delete'; what: 'content' | 'account' }
+  | FitnessRoute;
+
+/** `id: null` means new. */
+export type FitnessRoute =
+  | {
+      name:
+        'session' | 'activities' | 'timer-start' | 'routines' | 'plan' | 'reminders' | 'progress' | 'goals';
+    }
+  | { name: 'run' | 'health' }
+  | { name: 'activity-view' | 'exercise'; id: string }
+  | { name: 'activity-edit'; id: string | null; planned?: PlannedWorkout }
+  | { name: 'routine-edit'; id: string | null }
+  | { name: 'exercises'; pick?: (exercise: Exercise) => void }
+  | { name: 'plan-edit'; id: string | null; date?: string; rest?: boolean }
+  | { name: 'plan-move'; workout: PlannedWorkout };
 
 export type Choice = { value: string; label: string; danger?: boolean };
 export type Question = { title: string; text: string[]; choices: Choice[] };

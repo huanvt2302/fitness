@@ -28,6 +28,8 @@
             android:foregroundServiceType="location" />
 
         <receiver android:name=".AlarmReceiver" android:exported="false" />
+        <receiver android:name=".ReminderAnswerReceiver" android:exported="false" />
+        <receiver android:name=".RestReceiver" android:exported="false" />
 
         <!-- Lets the camera app write one picture. Name and address differ from the app's own provider. -->
         <provider

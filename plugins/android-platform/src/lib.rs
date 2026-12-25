@@ -83,6 +83,20 @@ pub struct AlarmEntry {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReminderState {
+    /// Notifications of the app and of the channel for reminders are on.
+    pub allowed: bool,
+    /// The person or the phone limits work in the background, so reminders can fail.
+    pub background_restricted: bool,
+}
+
+#[derive(Deserialize)]
+struct BootCount {
+    count: i64,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum PermissionResult {
     Granted,
@@ -178,9 +192,37 @@ impl<R: Runtime> AndroidPlatform<R> {
         self.call("recordingRefresh", Nothing {}).await
     }
 
-    /// Cancels every earlier alarm and schedules these.
-    pub async fn alarms_replace(&self, alarms: &[AlarmEntry]) -> Result<(), PlatformError> {
-        self.call("alarmsReplace", serde_json::json!({ "alarms": alarms })).await
+    /// Cancels every earlier alarm and schedules these. `refresh_daily` asks Rust for a new list every day.
+    pub async fn alarms_replace(
+        &self,
+        alarms: &[AlarmEntry],
+        refresh_daily: bool,
+    ) -> Result<(), PlatformError> {
+        self.call("alarmsReplace", serde_json::json!({ "alarms": alarms, "refreshDaily": refresh_daily }))
+            .await
+    }
+
+    pub async fn reminder_state(&self) -> Result<ReminderState, PlatformError> {
+        self.call("reminderState", Nothing {}).await
+    }
+
+    /// Opens a page of the phone's settings about this app: `NOTIFICATIONS` or `APP`.
+    pub async fn phone_page_open(&self, page: &str) -> Result<(), PlatformError> {
+        self.call("phonePageOpen", serde_json::json!({ "page": page })).await
+    }
+
+    /// How often the phone was started, or -1 when Android does not tell.
+    pub async fn boot_count(&self) -> Result<i64, PlatformError> {
+        self.call("bootCount", Nothing {}).await.map(|c: BootCount| c.count)
+    }
+
+    /// Counts down in a notification and tells when the rest is over. Replaces an earlier rest.
+    pub async fn rest_show(&self, seconds: u32) -> Result<(), PlatformError> {
+        self.call("restShow", serde_json::json!({ "seconds": seconds })).await
+    }
+
+    pub async fn rest_hide(&self) -> Result<(), PlatformError> {
+        self.call("restHide", Nothing {}).await
     }
 
     pub async fn secret_store(&self, name: &str, value: &str) -> Result<(), PlatformError> {

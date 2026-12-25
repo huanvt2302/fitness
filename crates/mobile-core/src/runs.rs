@@ -14,7 +14,10 @@ use sqlx::SqliteConnection;
 use tokio::sync::{Mutex, watch};
 use uuid::Uuid;
 
-use crate::{Clock, CoreError, Storage};
+use crate::{
+    Clock, CoreError, Storage,
+    workouts::{ACTIVITY_OPEN, or_open},
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RunCommand {
@@ -82,7 +85,7 @@ impl RunService {
     pub async fn start(&self, utc_offset_minutes: i32) -> Result<ActiveRun, CoreError> {
         let mut slot = self.open.lock().await;
         if slot.is_some() {
-            return Err(CoreError::Conflict("a run is already open"));
+            return Err(ACTIVITY_OPEN);
         }
         if self.sealed.load(SeqCst) {
             return Err(CoreError::Unauthenticated);
@@ -105,12 +108,7 @@ impl RunService {
         .bind(local_date(wall, utc_offset_minutes))
         .execute(&mut *tx)
         .await
-        .map_err(|e| match &e {
-            sqlx::Error::Database(db) if db.is_unique_violation() => {
-                CoreError::Conflict("another activity is open")
-            }
-            _ => e.into(),
-        })?;
+        .map_err(or_open)?;
         sqlx::query(
             "INSERT INTO running_sessions (session_id, recorder_state, updated_at_ms) VALUES (?1, ?2, ?3)",
         )

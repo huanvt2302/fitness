@@ -1,10 +1,12 @@
 //! Types shared by the interface, the mobile core and the API.
 //! `cargo run -p fitness-contracts --bin export-types` generates the TypeScript version.
 
+pub mod fitness;
 pub mod rest;
 pub mod social;
 pub mod typescript;
 
+pub use fitness::*;
 pub use social::*;
 
 use fitness_domain::{ActivityType, DataSource, ValidationError};
@@ -185,6 +187,8 @@ pub struct CreateActivityRequest {
     pub active_ms: i64,
     pub distance_m: Option<f64>,
     pub notes: Option<String>,
+    /// The planned workout that this fulfils.
+    pub occurrence: Option<OccurrenceRef>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]

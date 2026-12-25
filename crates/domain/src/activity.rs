@@ -125,6 +125,17 @@ pub fn local_date(epoch_ms: i64, utc_offset_minutes: i32) -> String {
     )
 }
 
+/// Extra checks for what a person enters by hand.
+pub fn check_entry(data: &NewActivity, now_ms: i64) -> Result<(), ValidationError> {
+    if data.active_ms < 60_000 {
+        return Err(ValidationError::new("activeMs", "tooShort"));
+    }
+    if data.started_at_ms > now_ms.saturating_add(5 * 60_000) {
+        return Err(ValidationError::new("startedAt", "inFuture"));
+    }
+    Ok(())
+}
+
 fn clean(text: Option<String>) -> Option<String> {
     text.map(|t| t.trim().to_owned()).filter(|t| !t.is_empty())
 }
@@ -180,6 +191,16 @@ mod tests {
         // 2023-11-14T22:13:20Z is already the next day in Vietnam.
         assert_eq!(local_date(1_700_000_000_000, 0), "2023-11-14");
         assert_eq!(local_date(1_700_000_000_000, 420), "2023-11-15");
+    }
+
+    #[test]
+    fn an_entry_lasts_a_minute_and_does_not_start_later() {
+        let mut data = input();
+        let now = data.started_at_ms - 5 * 60_000;
+        assert_eq!(check_entry(&data, now), Ok(()));
+        assert_eq!(check_entry(&data, now - 1).unwrap_err().field, "startedAt");
+        data.active_ms = 59_999;
+        assert_eq!(check_entry(&data, now).unwrap_err().reason, "tooShort");
     }
 
     #[test]

@@ -195,10 +195,34 @@
           "markdownDescription": "Enables the activity_create command without any pre-configured scope."
         },
         {
+          "description": "Enables the activity_delete command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-activity-delete",
+          "markdownDescription": "Enables the activity_delete command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the activity_get command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-activity-get",
+          "markdownDescription": "Enables the activity_get command without any pre-configured scope."
+        },
+        {
           "description": "Enables the activity_list command without any pre-configured scope.",
           "type": "string",
           "const": "allow-activity-list",
           "markdownDescription": "Enables the activity_list command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the activity_update command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-activity-update",
+          "markdownDescription": "Enables the activity_update command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the analytics_get command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-analytics-get",
+          "markdownDescription": "Enables the analytics_get command without any pre-configured scope."
         },
         {
           "description": "Enables the app_status command without any pre-configured scope.",
@@ -241,6 +265,30 @@
           "type": "string",
           "const": "allow-comment-list",
           "markdownDescription": "Enables the comment_list command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the exercise_archive command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-exercise-archive",
+          "markdownDescription": "Enables the exercise_archive command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the exercise_history command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-exercise-history",
+          "markdownDescription": "Enables the exercise_history command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the exercise_list command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-exercise-list",
+          "markdownDescription": "Enables the exercise_list command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the exercise_save command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-exercise-save",
+          "markdownDescription": "Enables the exercise_save command without any pre-configured scope."
         },
         {
           "description": "Enables the feed_list command without any pre-configured scope.",
@@ -297,6 +345,78 @@
           "markdownDescription": "Enables the friends_set_close command without any pre-configured scope."
         },
         {
+          "description": "Enables the goal_end command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-goal-end",
+          "markdownDescription": "Enables the goal_end command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the goal_list command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-goal-list",
+          "markdownDescription": "Enables the goal_list command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the goal_save command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-goal-save",
+          "markdownDescription": "Enables the goal_save command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the gym_exercise_add command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-gym-exercise-add",
+          "markdownDescription": "Enables the gym_exercise_add command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the gym_exercise_remove command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-gym-exercise-remove",
+          "markdownDescription": "Enables the gym_exercise_remove command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the gym_rest command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-gym-rest",
+          "markdownDescription": "Enables the gym_rest command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the gym_set_delete command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-gym-set-delete",
+          "markdownDescription": "Enables the gym_set_delete command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the gym_set_save command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-gym-set-save",
+          "markdownDescription": "Enables the gym_set_save command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the gym_start command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-gym-start",
+          "markdownDescription": "Enables the gym_start command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the habit_archive command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-habit-archive",
+          "markdownDescription": "Enables the habit_archive command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the habit_check command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-habit-check",
+          "markdownDescription": "Enables the habit_check command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the habit_save command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-habit-save",
+          "markdownDescription": "Enables the habit_save command without any pre-configured scope."
+        },
+        {
           "description": "Enables the health_request_permissions command without any pre-configured scope.",
           "type": "string",
           "const": "allow-health-request-permissions",
@@ -349,6 +469,24 @@
           "type": "string",
           "const": "allow-media-pick",
           "markdownDescription": "Enables the media_pick command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the occurrence_change command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-occurrence-change",
+          "markdownDescription": "Enables the occurrence_change command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the phone_page_open command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-phone-page-open",
+          "markdownDescription": "Enables the phone_page_open command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the plan_get command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-plan-get",
+          "markdownDescription": "Enables the plan_get command without any pre-configured scope."
         },
         {
           "description": "Enables the post_cancel command without any pre-configured scope.",
@@ -441,10 +579,46 @@
           "markdownDescription": "Enables the reaction_set command without any pre-configured scope."
         },
         {
+          "description": "Enables the reminder_ask_permission command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-reminder-ask-permission",
+          "markdownDescription": "Enables the reminder_ask_permission command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the reminder_status command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-reminder-status",
+          "markdownDescription": "Enables the reminder_status command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the reminder_update command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-reminder-update",
+          "markdownDescription": "Enables the reminder_update command without any pre-configured scope."
+        },
+        {
           "description": "Enables the report_create command without any pre-configured scope.",
           "type": "string",
           "const": "allow-report-create",
           "markdownDescription": "Enables the report_create command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the routine_archive command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-routine-archive",
+          "markdownDescription": "Enables the routine_archive command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the routine_list command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-routine-list",
+          "markdownDescription": "Enables the routine_list command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the routine_save command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-routine-save",
+          "markdownDescription": "Enables the routine_save command without any pre-configured scope."
         },
         {
           "description": "Enables the run_current command without any pre-configured scope.",
@@ -489,6 +663,54 @@
           "markdownDescription": "Enables the run_watch command without any pre-configured scope."
         },
         {
+          "description": "Enables the schedule_end command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-schedule-end",
+          "markdownDescription": "Enables the schedule_end command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the schedule_get command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-schedule-get",
+          "markdownDescription": "Enables the schedule_get command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the schedule_save command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-schedule-save",
+          "markdownDescription": "Enables the schedule_save command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the session_current command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-session-current",
+          "markdownDescription": "Enables the session_current command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the session_discard command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-session-discard",
+          "markdownDescription": "Enables the session_discard command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the session_finish command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-session-finish",
+          "markdownDescription": "Enables the session_finish command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the session_pause command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-session-pause",
+          "markdownDescription": "Enables the session_pause command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the session_resume command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-session-resume",
+          "markdownDescription": "Enables the session_resume command without any pre-configured scope."
+        },
+        {
           "description": "Enables the settings_get command without any pre-configured scope.",
           "type": "string",
           "const": "allow-settings-get",
@@ -499,6 +721,12 @@
           "type": "string",
           "const": "allow-settings-update",
           "markdownDescription": "Enables the settings_update command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the timer_start command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-timer-start",
+          "markdownDescription": "Enables the timer_start command without any pre-configured scope."
         },
         {
           "description": "Denies the account_delete command without any pre-configured scope.",
@@ -519,10 +747,34 @@
           "markdownDescription": "Denies the activity_create command without any pre-configured scope."
         },
         {
+          "description": "Denies the activity_delete command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-activity-delete",
+          "markdownDescription": "Denies the activity_delete command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the activity_get command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-activity-get",
+          "markdownDescription": "Denies the activity_get command without any pre-configured scope."
+        },
+        {
           "description": "Denies the activity_list command without any pre-configured scope.",
           "type": "string",
           "const": "deny-activity-list",
           "markdownDescription": "Denies the activity_list command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the activity_update command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-activity-update",
+          "markdownDescription": "Denies the activity_update command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the analytics_get command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-analytics-get",
+          "markdownDescription": "Denies the analytics_get command without any pre-configured scope."
         },
         {
           "description": "Denies the app_status command without any pre-configured scope.",
@@ -565,6 +817,30 @@
           "type": "string",
           "const": "deny-comment-list",
           "markdownDescription": "Denies the comment_list command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the exercise_archive command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-exercise-archive",
+          "markdownDescription": "Denies the exercise_archive command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the exercise_history command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-exercise-history",
+          "markdownDescription": "Denies the exercise_history command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the exercise_list command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-exercise-list",
+          "markdownDescription": "Denies the exercise_list command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the exercise_save command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-exercise-save",
+          "markdownDescription": "Denies the exercise_save command without any pre-configured scope."
         },
         {
           "description": "Denies the feed_list command without any pre-configured scope.",
@@ -621,6 +897,78 @@
           "markdownDescription": "Denies the friends_set_close command without any pre-configured scope."
         },
         {
+          "description": "Denies the goal_end command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-goal-end",
+          "markdownDescription": "Denies the goal_end command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the goal_list command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-goal-list",
+          "markdownDescription": "Denies the goal_list command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the goal_save command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-goal-save",
+          "markdownDescription": "Denies the goal_save command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the gym_exercise_add command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-gym-exercise-add",
+          "markdownDescription": "Denies the gym_exercise_add command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the gym_exercise_remove command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-gym-exercise-remove",
+          "markdownDescription": "Denies the gym_exercise_remove command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the gym_rest command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-gym-rest",
+          "markdownDescription": "Denies the gym_rest command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the gym_set_delete command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-gym-set-delete",
+          "markdownDescription": "Denies the gym_set_delete command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the gym_set_save command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-gym-set-save",
+          "markdownDescription": "Denies the gym_set_save command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the gym_start command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-gym-start",
+          "markdownDescription": "Denies the gym_start command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the habit_archive command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-habit-archive",
+          "markdownDescription": "Denies the habit_archive command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the habit_check command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-habit-check",
+          "markdownDescription": "Denies the habit_check command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the habit_save command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-habit-save",
+          "markdownDescription": "Denies the habit_save command without any pre-configured scope."
+        },
+        {
           "description": "Denies the health_request_permissions command without any pre-configured scope.",
           "type": "string",
           "const": "deny-health-request-permissions",
@@ -673,6 +1021,24 @@
           "type": "string",
           "const": "deny-media-pick",
           "markdownDescription": "Denies the media_pick command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the occurrence_change command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-occurrence-change",
+          "markdownDescription": "Denies the occurrence_change command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the phone_page_open command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-phone-page-open",
+          "markdownDescription": "Denies the phone_page_open command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the plan_get command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-plan-get",
+          "markdownDescription": "Denies the plan_get command without any pre-configured scope."
         },
         {
           "description": "Denies the post_cancel command without any pre-configured scope.",
@@ -765,10 +1131,46 @@
           "markdownDescription": "Denies the reaction_set command without any pre-configured scope."
         },
         {
+          "description": "Denies the reminder_ask_permission command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-reminder-ask-permission",
+          "markdownDescription": "Denies the reminder_ask_permission command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the reminder_status command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-reminder-status",
+          "markdownDescription": "Denies the reminder_status command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the reminder_update command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-reminder-update",
+          "markdownDescription": "Denies the reminder_update command without any pre-configured scope."
+        },
+        {
           "description": "Denies the report_create command without any pre-configured scope.",
           "type": "string",
           "const": "deny-report-create",
           "markdownDescription": "Denies the report_create command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the routine_archive command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-routine-archive",
+          "markdownDescription": "Denies the routine_archive command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the routine_list command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-routine-list",
+          "markdownDescription": "Denies the routine_list command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the routine_save command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-routine-save",
+          "markdownDescription": "Denies the routine_save command without any pre-configured scope."
         },
         {
           "description": "Denies the run_current command without any pre-configured scope.",
@@ -813,6 +1215,54 @@
           "markdownDescription": "Denies the run_watch command without any pre-configured scope."
         },
         {
+          "description": "Denies the schedule_end command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-schedule-end",
+          "markdownDescription": "Denies the schedule_end command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the schedule_get command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-schedule-get",
+          "markdownDescription": "Denies the schedule_get command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the schedule_save command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-schedule-save",
+          "markdownDescription": "Denies the schedule_save command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the session_current command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-session-current",
+          "markdownDescription": "Denies the session_current command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the session_discard command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-session-discard",
+          "markdownDescription": "Denies the session_discard command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the session_finish command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-session-finish",
+          "markdownDescription": "Denies the session_finish command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the session_pause command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-session-pause",
+          "markdownDescription": "Denies the session_pause command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the session_resume command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-session-resume",
+          "markdownDescription": "Denies the session_resume command without any pre-configured scope."
+        },
+        {
           "description": "Denies the settings_get command without any pre-configured scope.",
           "type": "string",
           "const": "deny-settings-get",
@@ -823,6 +1273,12 @@
           "type": "string",
           "const": "deny-settings-update",
           "markdownDescription": "Denies the settings_update command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the timer_start command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-timer-start",
+          "markdownDescription": "Denies the timer_start command without any pre-configured scope."
         },
         {
           "description": "Default core plugins set.\n#### This default permission set includes:\n\n- `core:path:default`\n- `core:event:default`\n- `core:window:default`\n- `core:webview:default`\n- `core:app:default`\n- `core:image:default`\n- `core:resources:default`\n- `core:menu:default`\n- `core:tray:default`",

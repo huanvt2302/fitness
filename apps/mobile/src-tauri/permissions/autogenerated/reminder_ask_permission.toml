@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-reminder-ask-permission"
+description = "Enables the reminder_ask_permission command without any pre-configured scope."
+commands.allow = ["reminder_ask_permission"]
+
+[[permission]]
+identifier = "deny-reminder-ask-permission"
+description = "Denies the reminder_ask_permission command without any pre-configured scope."
+commands.deny = ["reminder_ask_permission"]

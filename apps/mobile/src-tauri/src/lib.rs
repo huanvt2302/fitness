@@ -6,6 +6,7 @@ mod bridge;
 mod build_settings;
 mod commands;
 mod core;
+mod fitness_commands;
 mod health_commands;
 mod health_source;
 #[cfg(target_os = "android")]
@@ -33,8 +34,46 @@ pub fn run() {
         .plugin(tauri_plugin_android_platform::init())
         .invoke_handler(tauri::generate_handler![
             commands::app_status,
-            commands::activity_create,
             commands::activity_list,
+            fitness_commands::activity_create,
+            fitness_commands::activity_get,
+            fitness_commands::activity_update,
+            fitness_commands::activity_delete,
+            fitness_commands::session_current,
+            fitness_commands::timer_start,
+            fitness_commands::session_pause,
+            fitness_commands::session_resume,
+            fitness_commands::session_finish,
+            fitness_commands::session_discard,
+            fitness_commands::exercise_list,
+            fitness_commands::exercise_save,
+            fitness_commands::exercise_archive,
+            fitness_commands::exercise_history,
+            fitness_commands::routine_list,
+            fitness_commands::routine_save,
+            fitness_commands::routine_archive,
+            fitness_commands::gym_start,
+            fitness_commands::gym_exercise_add,
+            fitness_commands::gym_exercise_remove,
+            fitness_commands::gym_set_save,
+            fitness_commands::gym_set_delete,
+            fitness_commands::gym_rest,
+            fitness_commands::schedule_get,
+            fitness_commands::schedule_save,
+            fitness_commands::schedule_end,
+            fitness_commands::plan_get,
+            fitness_commands::occurrence_change,
+            fitness_commands::reminder_status,
+            fitness_commands::reminder_update,
+            fitness_commands::reminder_ask_permission,
+            fitness_commands::phone_page_open,
+            fitness_commands::analytics_get,
+            fitness_commands::goal_list,
+            fitness_commands::goal_save,
+            fitness_commands::goal_end,
+            fitness_commands::habit_save,
+            fitness_commands::habit_archive,
+            fitness_commands::habit_check,
             health_commands::health_status,
             health_commands::health_request_permissions,
             health_commands::health_sync,

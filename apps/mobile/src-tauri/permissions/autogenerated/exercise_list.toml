@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-exercise-list"
+description = "Enables the exercise_list command without any pre-configured scope."
+commands.allow = ["exercise_list"]
+
+[[permission]]
+identifier = "deny-exercise-list"
+description = "Denies the exercise_list command without any pre-configured scope."
+commands.deny = ["exercise_list"]

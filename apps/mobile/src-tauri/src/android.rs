@@ -1,16 +1,18 @@
 //! Gives the core what only Android has: the Keystore, Google's sign-in sheet and alarms.
 
-use std::sync::Arc;
+use std::{sync::Arc, time::Duration};
 
 use async_trait::async_trait;
 use fitness_contracts::Theme;
 use fitness_mobile_core::{
-    Account, AccountObserver, Clock, IdentityError, IdentitySource, MobileCore, Platform, SecretVault,
-    SystemClock, VaultError, reminders,
+    Account, AccountObserver, IdentityError, IdentitySource, MobileCore, Now, Platform, SecretVault,
+    SystemClock, VaultError,
+    reminders::{self, Alarms},
 };
 use jiff::tz::TimeZone;
 use tauri::AppHandle;
 use tauri_plugin_android_platform::{AlarmEntry, AndroidPlatformExt, PlatformError};
+use tokio::sync::{Mutex, OnceCell};
 use uuid::Uuid;
 
 struct Android(AppHandle);
@@ -33,6 +35,51 @@ pub async fn show_theme(app: &AppHandle, theme: Theme) {
     if let Err(error) = app.android_platform().theme_show(is_dark(theme)).await {
         eprintln!("the status bar could not follow the theme: {error}");
     }
+}
+
+/// Changes only while the app is not running.
+static BOOT_COUNT: OnceCell<i64> = OnceCell::const_new();
+/// A list that was calculated earlier must not replace a newer one.
+static ALARMS: Mutex<()> = Mutex::const_new(());
+
+pub async fn now(app: &AppHandle) -> Now {
+    let count = BOOT_COUNT.get_or_init(|| async { app.android_platform().boot_count().await.unwrap_or(-1) });
+    Now::read(&SystemClock, *count.await, TimeZone::system())
+}
+
+/// Gives Android the alarms of the plan. A failure does not undo what the person did.
+pub async fn set_reminders(app: &AppHandle, account: &Account) {
+    let _order = ALARMS.lock().await;
+    match reminders::rebuild(&account.storage, &now(app).await).await {
+        Ok(alarms) => replace_alarms(app, alarms).await,
+        Err(error) => eprintln!("reminders could not be calculated: {error}"),
+    }
+}
+
+async fn replace_alarms(app: &AppHandle, Alarms { alarms, refresh_daily }: Alarms) {
+    let alarms: Vec<_> =
+        alarms.into_iter().map(|a| AlarmEntry { alarm_id: a.alarm_id, fire_at_ms: a.fire_at_ms }).collect();
+    if let Err(error) = app.android_platform().alarms_replace(&alarms, refresh_daily).await {
+        eprintln!("reminders could not be set: {error}");
+    }
+}
+
+/// Counts down to the end of a rest, or removes the countdown when no rest is left.
+pub async fn show_rest(app: &AppHandle, now_ms: i64, ends_at_ms: Option<i64>) {
+    let left = ends_at_ms.and_then(|end| u64::try_from(end - now_ms).ok()).map(Duration::from_millis);
+    let seconds = left.and_then(|left| u32::try_from(left.as_secs()).ok()).filter(|seconds| *seconds > 0);
+    let platform = app.android_platform();
+    let shown = match seconds {
+        Some(seconds) => platform.rest_show(seconds).await,
+        None => platform.rest_hide().await,
+    };
+    if let Err(error) = shown {
+        eprintln!("the rest could not be shown: {error}");
+    }
+}
+
+pub async fn hide_rest(app: &AppHandle, _account: &Account) {
+    show_rest(app, 0, None).await;
 }
 
 /// `None` follows the phone.
@@ -91,28 +138,13 @@ impl IdentitySource for Android {
 #[async_trait]
 impl AccountObserver for Android {
     async fn account_opened(&self, account: &Arc<Account>) {
-        match reminders::rebuild(&account.storage, &TimeZone::system(), SystemClock.wall_ms(), None).await {
-            Ok(alarms) => {
-                let alarms: Vec<_> = alarms
-                    .into_iter()
-                    .map(|a| AlarmEntry { alarm_id: a.alarm_id, fire_at_ms: a.fire_at_ms })
-                    .collect();
-                self.replace_alarms(&alarms).await;
-            }
-            Err(error) => eprintln!("reminders could not be calculated: {error}"),
-        }
+        set_reminders(&self.0, account).await;
     }
 
     async fn account_closed(&self, _account: Uuid) {
-        self.replace_alarms(&[]).await;
-    }
-}
-
-impl Android {
-    async fn replace_alarms(&self, alarms: &[AlarmEntry]) {
-        if let Err(error) = self.0.android_platform().alarms_replace(alarms).await {
-            eprintln!("reminders could not be set: {error}");
-        }
+        let _order = ALARMS.lock().await;
+        replace_alarms(&self.0, Alarms::default()).await;
+        show_rest(&self.0, 0, None).await;
     }
 }
 

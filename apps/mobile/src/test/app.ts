@@ -18,9 +18,11 @@ import type {
   SessionState,
   UserCard,
 } from '../lib/ipc';
+import { addDays, today } from '../lib/dates';
 import { me } from '../lib/me.svelte';
 import { notice } from '../lib/notice.svelte';
 import { posts } from '../lib/posts.svelte';
+import { run } from '../lib/run.svelte';
 import { settings } from '../lib/settings.svelte';
 import { session } from '../lib/session.svelte';
 
@@ -164,7 +166,7 @@ export async function open(state: SessionState, handlers: Handlers = {}) {
   const calls: Call[] = [];
   let watcher: Watcher | undefined;
   const all: Handlers = {
-    app_status: () => ({ appVersion: '9.8.7', schemaVersion: 3, session: state }),
+    app_status: () => ({ appVersion: '9.8.7', schemaVersion: 4, session: state }),
     settings_update: (value) => value,
     profile_me: () => own(),
     feed_list: () => ({ ...empty, savedAtMs: null }),
@@ -174,6 +176,29 @@ export async function open(state: SessionState, handlers: Handlers = {}) {
     comment_list: () => empty,
     friends_list: () => empty,
     activity_list: () => empty,
+    plan_get: ({ fromDate, toDate }) => {
+      const days = [];
+      for (let date = fromDate; date <= toDate; date = addDays(date, 1))
+        days.push({ date, restScheduleId: null, workouts: [] });
+      return { today: today(), days };
+    },
+    analytics_get: () => ({
+      periods: [],
+      types: [],
+      weeksInARow: 0,
+      bestWeeksInARow: 0,
+      records: [],
+      strength: [],
+    }),
+    goal_list: () => ({ today: today(), goals: [], habits: [] }),
+    exercise_list: () => [],
+    routine_list: () => [],
+    reminder_status: () => ({
+      settings: { enabled: true, quietFrom: null, quietUntil: null },
+      allowed: true,
+      backgroundRestricted: false,
+      nextAtMs: null,
+    }),
     health_status: () => ({ availability: 'UNAVAILABLE', granted: [], lastSyncMs: null }),
     ...handlers,
   };
@@ -204,6 +229,7 @@ export async function closeApp() {
   session.status = undefined;
   me.reset();
   posts.reset();
+  run.current = null;
   notice.clear();
   // Without a core, the settings follow the phone again.
   await settings.start();
@@ -225,6 +251,14 @@ export async function tap(name: string | RegExp) {
 }
 export const tab = async (name: string) =>
   void (await fireEvent.click(within(await screen.findByRole('navigation')).getByRole('button', { name })));
+/** Opens one of the links on the Activity tab. */
+export async function openLink(name: string) {
+  await tab('Activity');
+  await tap(name);
+  await title(name);
+}
+export const choose = async (label: string, value: string) =>
+  void (await fireEvent.change(await page().findByLabelText(label), { target: { value } }));
 export const answer = async (name: string) =>
   void (await fireEvent.click((await dialog()).getByRole('button', { name })));
 export const type = async (label: string, value: string) =>

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-gym-set-save"
+description = "Enables the gym_set_save command without any pre-configured scope."
+commands.allow = ["gym_set_save"]
+
+[[permission]]
+identifier = "deny-gym-set-save"
+description = "Denies the gym_set_save command without any pre-configured scope."
+commands.deny = ["gym_set_save"]

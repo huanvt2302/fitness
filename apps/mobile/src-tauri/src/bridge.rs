@@ -8,7 +8,11 @@ use std::{
 
 use fitness_contracts::{ErrorCode, IpcError};
 use fitness_domain::{ValidationError, fitness::recorder::Sample};
-use fitness_mobile_core::{Account, Clock, CoreError, MobileCore, SystemClock, reminders, runs::RunCommand};
+use fitness_mobile_core::{
+    Account, CoreError, MobileCore, Now, SystemClock,
+    reminders::{self, Alarms, ReminderAnswer},
+    runs::RunCommand,
+};
 use jiff::tz::TimeZone;
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -50,15 +54,52 @@ pub async fn current(core: &MobileCore) -> Reply {
 }
 
 pub async fn rebuild_reminders(core: &MobileCore, zone: &str) -> Reply {
-    let zone = TimeZone::get(zone).map_err(|_| invalid("zone"))?;
-    let alarms = match core.account() {
-        Some(account) => reminders::rebuild(&account.storage, &zone, SystemClock.wall_ms(), None).await?,
+    let now = now(zone)?;
+    Ok(list(match core.account() {
+        Some(account) => reminders::rebuild(&account.storage, &now).await?,
         // Android then cancels what is left of an earlier account.
-        None => Vec::new(),
+        None => Alarms::default(),
+    }))
+}
+
+/// What a due reminder says. Null: show nothing.
+pub async fn show_reminder(core: &MobileCore, zone: &str, alarm: &str) -> Reply {
+    let (now, alarm) = (now(zone)?, alarm_id(alarm)?);
+    let shown = match core.account() {
+        Some(account) => reminders::show(&account.storage, &now, alarm).await?,
+        None => None,
     };
+    let shown = shown.map(|shown| json!({ "title": shown.title, "localTime": shown.local_time }));
+    Ok(json!({ "reminder": shown }))
+}
+
+pub async fn answer_reminder(core: &MobileCore, zone: &str, alarm: &str, answer: &str) -> Reply {
+    let (now, alarm) = (now(zone)?, alarm_id(alarm)?);
+    let answer = match answer {
+        "SNOOZE" => ReminderAnswer::Snooze,
+        "SKIP" => ReminderAnswer::Skip,
+        "DONE" => ReminderAnswer::Done,
+        _ => return Err(invalid("answer")),
+    };
+    let alarms = reminders::answer(&open_account(core)?.storage, &now, alarm, answer).await?;
+    core.plan_changed();
+    Ok(list(alarms))
+}
+
+fn list(Alarms { alarms, refresh_daily }: Alarms) -> Value {
     let alarms: Vec<_> =
         alarms.iter().map(|a| json!({ "alarmId": a.alarm_id, "fireAtMs": a.fire_at_ms })).collect();
-    Ok(json!({ "alarms": alarms }))
+    json!({ "alarms": alarms, "refreshDaily": refresh_daily })
+}
+
+/// Reminders need no boot counter.
+fn now(zone: &str) -> Result<Now, CoreError> {
+    let zone = TimeZone::get(zone).map_err(|_| invalid("zone"))?;
+    Ok(Now::read(&SystemClock, -1, zone))
+}
+
+fn alarm_id(text: &str) -> Result<i64, CoreError> {
+    text.parse().map_err(|_| invalid("alarmId"))
 }
 
 /// The recording service ends itself after "not found".
@@ -80,8 +121,7 @@ fn to_value(value: impl Serialize) -> Reply {
 
 #[cfg(test)]
 mod tests {
-    use fitness_domain::schedule::Schedule;
-    use jiff::civil::{date, time};
+    use fitness_mobile_core::plans::schedule_save;
 
     use super::*;
 
@@ -105,18 +145,6 @@ mod tests {
         tauri::async_runtime::block_on(MobileCore::open(dir, Arc::new(SystemClock), settings)).unwrap()
     }
 
-    fn daily() -> Schedule {
-        Schedule {
-            start_date: date(2026, 1, 1),
-            end_date: None,
-            local_time: time(18, 0, 0, 0),
-            weekday_mask: 127,
-            is_rest_day: false,
-            reminder_minutes_before: Some(0),
-            exceptions: vec![],
-        }
-    }
-
     #[test]
     fn unusable_input_is_refused() {
         let dir = tempfile::TempDir::new().unwrap();
@@ -125,6 +153,8 @@ mod tests {
         assert_eq!(code(&answer(append(&core, "x", "[]"))), "VALIDATION");
         assert_eq!(code(&answer(command(&core, "x", "FINISH"))), "VALIDATION");
         assert_eq!(code(&answer(rebuild_reminders(&core, "Nowhere"))), "VALIDATION");
+        assert_eq!(code(&answer(show_reminder(&core, "UTC", "x"))), "VALIDATION");
+        assert_eq!(code(&answer(answer_reminder(&core, "UTC", "1", "OPEN"))), "VALIDATION");
     }
 
     #[test]
@@ -133,7 +163,12 @@ mod tests {
         let core = core(dir.path(), None);
         let id = Uuid::nil().to_string();
         assert_eq!(answer(current(&core)), r#"{"ok":{"run":null}}"#);
-        assert_eq!(answer(rebuild_reminders(&core, "Asia/Ho_Chi_Minh")), r#"{"ok":{"alarms":[]}}"#);
+        assert_eq!(
+            answer(rebuild_reminders(&core, "Asia/Ho_Chi_Minh")),
+            r#"{"ok":{"alarms":[],"refreshDaily":false}}"#
+        );
+        assert_eq!(answer(show_reminder(&core, "UTC", "1")), r#"{"ok":{"reminder":null}}"#);
+        assert_eq!(code(&answer(answer_reminder(&core, "UTC", "1", "DONE"))), "NOT_FOUND");
         assert_eq!(code(&answer(append(&core, &id, "[]"))), "NOT_FOUND");
         assert_eq!(code(&answer(command(&core, &id, "PAUSE"))), "NOT_FOUND");
     }
@@ -152,10 +187,23 @@ mod tests {
         assert_eq!(read(answer(append(&core, &id, "[]")))["ok"]["state"], "RECORDING");
         assert_eq!(read(answer(command(&core, &id, "PAUSE")))["ok"]["state"], "PAUSED");
 
-        let (plan, now) = (daily(), SystemClock.wall_ms());
-        let saved = reminders::save_schedule(&account.storage, Uuid::from_u128(1), "Test", &plan, now);
-        tauri::async_runtime::block_on(saved).unwrap();
-        let alarms = read(answer(rebuild_reminders(&core, "Asia/Ho_Chi_Minh")));
-        assert!(alarms["ok"]["alarms"].as_array().unwrap().len() >= 14, "{alarms}");
+        let now = now("Asia/Ho_Chi_Minh").unwrap();
+        let today = now.zone.to_datetime(jiff::Timestamp::now()).date();
+        let plan = json!({ "id": null, "title": "Test", "activityType": "GYM", "routineId": null,
+            "isRestDay": false, "startDate": today.to_string(), "endDate": null, "localTime": "23:59",
+            "weekdays": [1, 2, 3, 4, 5, 6, 7], "plannedMinutes": null, "reminderMinutesBefore": 0 });
+        let plan = serde_json::from_value(plan).unwrap();
+        tauri::async_runtime::block_on(schedule_save(&account.storage, &now, plan)).unwrap();
+        let list = read(answer(rebuild_reminders(&core, "Asia/Ho_Chi_Minh")));
+        let alarms = list["ok"]["alarms"].as_array().unwrap();
+        assert!(alarms.len() >= 13 && list["ok"]["refreshDaily"] == true, "{list}");
+
+        let first = alarms[0]["alarmId"].to_string();
+        let shown = read(answer(show_reminder(&core, "Asia/Ho_Chi_Minh", &first)));
+        assert_eq!(shown["ok"]["reminder"], json!({ "title": "Test", "localTime": "23:59" }));
+        let before = core.changes().borrow().plan;
+        let after = read(answer(answer_reminder(&core, "Asia/Ho_Chi_Minh", &first, "SKIP")));
+        assert_eq!(after["ok"]["alarms"].as_array().unwrap().len(), alarms.len() - 1);
+        assert_eq!(core.changes().borrow().plan, before + 1);
     }
 }

@@ -1,5 +1,7 @@
 //! Calculates when a recurring workout happens, in the user's local time.
 
+use std::collections::BTreeSet;
+
 use jiff::{
     SignedDuration, Timestamp, ToSpan,
     civil::{Date, Time},
@@ -16,6 +18,8 @@ pub struct Schedule {
     pub is_rest_day: bool,
     pub reminder_minutes_before: Option<u32>,
     pub exceptions: Vec<Exception>,
+    /// Dates that are done or have a record. They stay in the plan whatever happens to its days and its end.
+    pub kept: Vec<Date>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -44,8 +48,21 @@ pub struct Reminder {
     pub fire_at: Timestamp,
 }
 
+/// One day of a plan.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Occurrence {
+    /// Identifies it, even after it is moved.
+    pub original_date: Date,
+    pub date: Date,
+    pub time: Time,
+    pub is_moved: bool,
+    pub is_skipped: bool,
+}
+
 impl Schedule {
-    fn occurs_on(&self, date: Date) -> bool {
+    /// Whether the plan itself has this date, without the kept ones.
+    #[must_use]
+    pub fn plans(&self, date: Date) -> bool {
         if date < self.start_date || self.end_date.is_some_and(|end| date > end) {
             return false;
         }
@@ -53,6 +70,45 @@ impl Schedule {
             return date == self.start_date;
         }
         self.weekday_mask & (1 << date.weekday().to_monday_zero_offset()) != 0
+    }
+
+    #[must_use]
+    pub fn is_kept(&self, date: Date) -> bool {
+        self.kept.contains(&date)
+    }
+
+    /// Whether this original date belongs to the plan, also when it was skipped or moved.
+    #[must_use]
+    pub fn occurs_on(&self, date: Date) -> bool {
+        self.plans(date) || self.is_kept(date)
+    }
+
+    #[must_use]
+    pub fn occurrence(&self, original: Date) -> Option<Occurrence> {
+        if !self.occurs_on(original) {
+            return None;
+        }
+        let exception = self.exceptions.iter().find(|e| e.original_date == original).map(|e| &e.action);
+        let (date, time, is_moved) = match exception {
+            Some(ExceptionAction::Move { date, time }) => (*date, time.unwrap_or(self.local_time), true),
+            _ => (original, self.local_time, false),
+        };
+        let is_skipped = exception == Some(&ExceptionAction::Skip);
+        Some(Occurrence { original_date: original, date, time, is_moved, is_skipped })
+    }
+
+    /// Everything that is shown on these days, both included. A moved workout is only on its new day.
+    #[must_use]
+    pub fn occurrences(&self, from: Date, to: Date) -> Vec<Occurrence> {
+        let mut originals: BTreeSet<Date> = from
+            .series(1.day())
+            .take_while(|date| *date <= to)
+            .filter(|date| self.occurs_on(*date))
+            .collect();
+        // A moved one can come from a date outside of these days.
+        originals.extend(self.exceptions.iter().map(|e| e.original_date));
+        let all = originals.into_iter().filter_map(|date| self.occurrence(date));
+        all.filter(|o| (from..=to).contains(&o.date)).collect()
     }
 
     /// Reminders after `now` and up to `days` ahead, in order.
@@ -69,28 +125,17 @@ impl Schedule {
         };
         let today = zone.to_datetime(now).date();
         let horizon = now + SignedDuration::from_hours(24 * i64::from(days));
-        let mut dates: Vec<Date> = (0..=days + 1)
-            .filter_map(|n| today.checked_add(i64::from(n).days()).ok())
-            .filter(|d| self.occurs_on(*d))
-            .collect();
-        // A moved occurrence can come from a date outside the window.
-        for exception in &self.exceptions {
-            if self.occurs_on(exception.original_date) && !dates.contains(&exception.original_date) {
-                dates.push(exception.original_date);
-            }
-        }
-        let mut result: Vec<Reminder> = dates
+        // A reminder comes at most one day before its workout.
+        let last = today.saturating_add((i64::from(days) + 2).days());
+        let mut result: Vec<Reminder> = self
+            .occurrences(today, last)
             .into_iter()
-            .filter_map(|original| {
-                let exception = self.exceptions.iter().find(|e| e.original_date == original);
-                let (date, time) = match exception.map(|e| &e.action) {
-                    Some(ExceptionAction::Skip) => return None,
-                    Some(ExceptionAction::Move { date, time }) => (*date, time.unwrap_or(self.local_time)),
-                    None => (original, self.local_time),
-                };
-                let fire_at = resolve(zone, date, time)? - SignedDuration::from_mins(i64::from(before));
-                let fire_at = quiet.map_or(Some(fire_at), |q| q.delay(zone, fire_at))?;
-                (fire_at > now && fire_at <= horizon).then_some(Reminder { original_date: original, fire_at })
+            .filter(|o| !o.is_skipped)
+            .filter_map(|o| {
+                let fire_at = resolve(zone, o.date, o.time)? - SignedDuration::from_mins(i64::from(before));
+                let fire_at = quiet.map_or(Some(fire_at), |q| q.delay(zone, fire_at, o.date))?;
+                (fire_at > now && fire_at <= horizon)
+                    .then_some(Reminder { original_date: o.original_date, fire_at })
             })
             .collect();
         result.sort_by_key(|r| r.fire_at);
@@ -99,8 +144,8 @@ impl Schedule {
 }
 
 impl QuietHours {
-    /// Moves a reminder inside quiet hours to their end.
-    fn delay(self, zone: &TimeZone, at: Timestamp) -> Option<Timestamp> {
+    /// Moves a reminder inside quiet hours to their end. `None` when that is on a later day than the workout.
+    fn delay(self, zone: &TimeZone, at: Timestamp, workout: Date) -> Option<Timestamp> {
         let local = zone.to_datetime(at);
         let time = local.time();
         let crosses_midnight = self.from > self.until;
@@ -114,11 +159,12 @@ impl QuietHours {
         }
         let date =
             if crosses_midnight && time >= self.from { local.date().tomorrow().ok()? } else { local.date() };
-        resolve(zone, date, self.until)
+        (date <= workout).then(|| resolve(zone, date, self.until))?
     }
 }
 
 /// A time skipped by daylight saving moves forward by the skipped hour. A repeated time uses the first one.
-fn resolve(zone: &TimeZone, date: Date, time: Time) -> Option<Timestamp> {
+#[must_use]
+pub fn resolve(zone: &TimeZone, date: Date, time: Time) -> Option<Timestamp> {
     zone.to_ambiguous_timestamp(date.to_datetime(time)).compatible().ok()
 }

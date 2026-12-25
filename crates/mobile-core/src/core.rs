@@ -120,6 +120,8 @@ pub struct Changes {
     pub session: u64,
     /// Ask for `post_pending`.
     pub posts: u64,
+    /// Ask for the plan.
+    pub plan: u64,
     pub notice: Option<Notice>,
 }
 
@@ -328,6 +330,11 @@ impl MobileCore {
 
     pub(crate) fn posts_changed(&self) {
         self.0.changes.send_modify(|c| c.posts += 1);
+    }
+
+    /// A reminder was answered outside of the interface.
+    pub fn plan_changed(&self) {
+        self.0.changes.send_modify(|c| c.plan += 1);
     }
 
     pub(crate) fn view(&self) -> View {

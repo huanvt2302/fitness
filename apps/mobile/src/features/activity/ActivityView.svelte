@@ -1,0 +1,82 @@
+<script lang="ts">
+  import { Action } from '../../lib/action.svelte';
+  import Button from '../../lib/components/Button.svelte';
+  import ErrorBox from '../../lib/components/ErrorBox.svelte';
+  import Loaded from '../../lib/components/Loaded.svelte';
+  import Screen from '../../lib/components/Screen.svelte';
+  import { fitness, Source } from '../../lib/fitness.svelte';
+  import { formatStart, t } from '../../lib/i18n';
+  import { call } from '../../lib/ipc';
+  import { router } from '../../lib/router.svelte';
+  import { clock, kilometres, pace } from '../../lib/values';
+  import GymSets from '../gym/GymSets.svelte';
+  import { nameOf } from './open';
+
+  let { id }: { id: string } = $props();
+  const source = new Source(() => call('activity_get', { id }));
+  const action = new Action();
+  let editingSets = $state(false);
+
+  async function remove() {
+    const place = router.screen;
+    const label = t('activity.delete');
+    if (!(await router.confirm(t('activity.delete.title'), [t('activity.delete.text')], label))) return;
+    await action.run(async () => {
+      await call('activity_delete', { id });
+      await router.close(place);
+      fitness.changed();
+    });
+  }
+</script>
+
+<Screen title={source.value ? nameOf(source.value.activity) : t('session.title')}>
+  <ErrorBox error={action.error} />
+  <Loaded {source}>
+    {#snippet children(detail)}
+      {const activity = $derived(detail.activity)}
+      {#if activity.supersededBy}<p role="status">{t('activity.hidden')}</p>{/if}
+      <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 rounded-2xl border border-line bg-surface p-4">
+        <dt class="text-muted">{t('activity.type')}</dt>
+        <dd>{t(`activity.${activity.activityType}`)}</dd>
+        <dt class="text-muted">{t('activity.began')}</dt>
+        <dd>{formatStart(activity.startedAtMs, activity.utcOffsetMinutes)}</dd>
+        <dt class="text-muted">{t('activity.length')}</dt>
+        <dd>{clock(activity.activeMs)}</dd>
+        {#if activity.activityType !== 'GYM'}
+          <dt class="text-muted">{t('run.distance')}</dt>
+          <dd>{kilometres(activity.distanceM)}</dd>
+        {/if}
+        {#if detail.paceSPerKm !== null}
+          <dt class="text-muted">{t('activity.pace')}</dt>
+          <dd>{pace(detail.paceSPerKm)}</dd>
+        {/if}
+        {#if activity.avgHeartRateBpm !== null}
+          <dt class="text-muted">{t('activity.heartRate')}</dt>
+          <dd>{activity.avgHeartRateBpm}</dd>
+        {/if}
+        <dt class="text-muted">{t('activity.source')}</dt>
+        <dd>{t(`source.${activity.source}`)}</dd>
+        {#if activity.notes}
+          <dt class="text-muted">{t('activity.notes')}</dt>
+          <dd class="whitespace-pre-line">{activity.notes}</dd>
+        {/if}
+      </dl>
+      {#if detail.gym}
+        <GymSets
+          gym={detail.gym}
+          editing={editingSets}
+          changed={(gym) => {
+            source.value = { ...detail, gym };
+          }}
+        />
+        <Button onclick={() => (editingSets = !editingSets)}>
+          {editingSets ? t('gym.set.edit.end') : t('gym.set.edit')}
+        </Button>
+      {/if}
+      <Button onclick={() => void router.push({ name: 'activity-edit', id })}>{t('activity.edit')}</Button>
+      {#if detail.canDelete}
+        <Button kind="quiet" busy={action.busy} onclick={remove}>{t('activity.delete')}</Button>
+      {/if}
+    {/snippet}
+  </Loaded>
+</Screen>

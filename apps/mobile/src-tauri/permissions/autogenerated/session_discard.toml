@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-session-discard"
+description = "Enables the session_discard command without any pre-configured scope."
+commands.allow = ["session_discard"]
+
+[[permission]]
+identifier = "deny-session-discard"
+description = "Denies the session_discard command without any pre-configured scope."
+commands.deny = ["session_discard"]

@@ -2,8 +2,11 @@
 
 pub mod activity;
 pub mod fitness;
+pub mod gym;
 pub mod health;
+pub mod progress;
 pub mod schedule;
 pub mod social;
+pub mod stopwatch;
 
 pub use activity::{Activity, ActivityType, DataSource, NewActivity, ValidationError};

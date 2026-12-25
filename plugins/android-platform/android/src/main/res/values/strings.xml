@@ -11,6 +11,13 @@
     <string name="recording_interrupted_text">Open the app to continue or save it.</string>
     <string name="reminder_channel">Workout reminders</string>
     <string name="reminder_title">Time for your workout</string>
+    <string name="reminder_snooze">In 15 minutes</string>
+    <string name="reminder_skip">Skip</string>
+    <string name="reminder_done">Done</string>
+    <string name="rest_running_channel">Rest countdown</string>
+    <string name="rest_over_channel">End of rest</string>
+    <string name="rest_running">Rest</string>
+    <string name="rest_over">Rest is over</string>
     <string name="health_rationale_title">How FitnessCircle uses health data</string>
     <string name="health_rationale_text">FitnessCircle reads the exercise, distance and heart rate you allow, to show your own activity history and progress. It is stored on this phone. It is not used for advertising and not shared with other people unless you choose to share an activity. You can turn off each permission at any time in Health Connect.</string>
 </resources>

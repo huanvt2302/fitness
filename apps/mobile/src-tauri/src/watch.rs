@@ -68,7 +68,7 @@ impl News {
         }
     }
 
-    fn next(&mut self) -> [Option<AppEvent>; 2] {
+    fn next(&mut self) -> [Option<AppEvent>; 3] {
         // Looked at before the notice is taken: a change in between is then seen again, not missed.
         let now = *self.changes.borrow_and_update();
         let before = std::mem::replace(&mut self.told, now);
@@ -77,7 +77,11 @@ impl News {
             .take_notice()
             .map(AppEvent::from)
             .or((now.session != before.session).then_some(AppEvent::SessionChanged));
-        [session, (now.posts != before.posts).then_some(AppEvent::PostsChanged)]
+        [
+            session,
+            (now.posts != before.posts).then_some(AppEvent::PostsChanged),
+            (now.plan != before.plan).then_some(AppEvent::PlanChanged),
+        ]
     }
 }
 
@@ -144,6 +148,9 @@ mod tests {
         let request = PublishRequest { draft_id: draft.draft_id, caption: None, visibility: None };
         block_on(core.publish(request)).unwrap();
         assert_eq!(next(&events), AppEvent::PostsChanged);
+
+        core.plan_changed();
+        while next(&events) != AppEvent::PlanChanged {}
 
         block_on(core.sign_out()).unwrap();
         while next(&events) != AppEvent::SessionChanged {}

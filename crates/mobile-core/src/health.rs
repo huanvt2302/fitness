@@ -209,7 +209,10 @@ async fn upsert(
     resolve_overlap(connection, &activity).await
 }
 
-async fn resolve_overlap(connection: &mut SqliteConnection, activity: &Activity) -> Result<(), CoreError> {
+pub(crate) async fn resolve_overlap(
+    connection: &mut SqliteConnection,
+    activity: &Activity,
+) -> Result<(), CoreError> {
     let id = activity.id.to_string();
     let reviewed: bool = sqlx::query_scalar("SELECT overlap_reviewed FROM activity_sessions WHERE id = ?1")
         .bind(&id)

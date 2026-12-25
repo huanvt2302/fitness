@@ -1,7 +1,10 @@
 #![allow(dead_code)]
 use std::sync::atomic::{AtomicI64, AtomicU64, Ordering::SeqCst};
 
-use fitness_mobile_core::{Clock, Storage};
+use fitness_mobile_core::{Clock, CoreError, Now, Storage};
+use jiff::{civil::DateTime, tz::TimeZone};
+use serde::de::DeserializeOwned;
+use serde_json::Value;
 use tempfile::TempDir;
 use uuid::Uuid;
 
@@ -236,4 +239,34 @@ pub async fn eventually(what: &str, check: impl AsyncFn() -> bool) {
         tokio::time::sleep(Duration::from_millis(10)).await;
     }
     panic!("did not happen: {what}");
+}
+
+pub const HOME: &str = "Asia/Ho_Chi_Minh";
+
+/// A local time in a zone, for example `2027-01-04T07:00`.
+pub fn at(local: &str, zone: &str) -> Now {
+    let zone = TimeZone::get(zone).unwrap();
+    let time: DateTime = local.parse().unwrap();
+    let wall_ms = zone.to_timestamp(time).unwrap().as_millisecond();
+    Now { wall_ms, mono_ms: u64::try_from(wall_ms).unwrap() / 2, boot_count: 3, zone }
+}
+
+pub fn later(now: &Now, minutes: i64) -> Now {
+    let mono_ms = now.mono_ms + u64::try_from(minutes * 60_000).unwrap();
+    Now { wall_ms: now.wall_ms + minutes * 60_000, mono_ms, ..now.clone() }
+}
+
+/// A request as the interface sends it.
+pub fn req<T: DeserializeOwned>(json: Value) -> T {
+    serde_json::from_value(json).unwrap()
+}
+
+/// `field/reason` of a refusal.
+pub fn refusal<T: std::fmt::Debug>(result: Result<T, CoreError>) -> String {
+    match result.unwrap_err() {
+        CoreError::ConflictIn(field, reason) => format!("{field}/{reason}"),
+        CoreError::Validation(e) => format!("{}/{}", e.field, e.reason),
+        CoreError::NotFound => "not found".into(),
+        other => panic!("{other:?}"),
+    }
 }

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-gym-exercise-remove"
+description = "Enables the gym_exercise_remove command without any pre-configured scope."
+commands.allow = ["gym_exercise_remove"]
+
+[[permission]]
+identifier = "deny-gym-exercise-remove"
+description = "Denies the gym_exercise_remove command without any pre-configured scope."
+commands.deny = ["gym_exercise_remove"]

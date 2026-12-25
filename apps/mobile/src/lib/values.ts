@@ -1,0 +1,53 @@
+import { formatNumber, isMessageKey, plural, t } from './i18n';
+import { CommandError, type Exercise, type GymSet } from './ipc';
+
+/** An input that cannot be sent, reported like the errors that Rust finds. */
+export const wrong = (field: string, reason: string) =>
+  new CommandError({
+    code: 'VALIDATION',
+    messageKey: 'error.validation',
+    retryable: false,
+    fields: [{ field, reason }],
+  });
+
+/** Accepts a comma or a point. An empty text is `null`. */
+export function readNumber(text: string, field: string, digits = 0): number | null {
+  const plain = text.trim().replace(',', '.');
+  if (!plain) return null;
+  const pattern = digits ? new RegExp(`^\\d{1,7}(\\.\\d{1,${digits}})?$`) : /^\d{1,7}$/;
+  if (!pattern.test(plain)) throw wrong(field, 'notANumber');
+  return Number(plain);
+}
+
+/** Kilograms or kilometres as whole grams or metres. */
+export function readThousands(text: string, field: string): number | null {
+  const value = readNumber(text, field, 3);
+  return value === null ? null : Math.round(value * 1000);
+}
+
+/** For an input: without separators for thousands, because it is read again. */
+export const writeThousands = (value: number | null): string =>
+  value === null ? '' : String(Math.round(value) / 1000);
+
+/** `1:05:09` or `5:09`. */
+export function clock(ms: number): string {
+  const seconds = Math.max(0, Math.floor(ms / 1000));
+  const parts = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60];
+  const shown = parts[0] ? parts : parts.slice(1);
+  return shown.map((part, i) => (i ? String(part).padStart(2, '0') : part)).join(':');
+}
+
+export const kilometres = (m: number | null): string =>
+  m === null ? t('activity.missing') : `${formatNumber(m / 1000, 2)} km`;
+export const kilograms = (g: number): string => `${formatNumber(g / 1000, 3)} kg`;
+export const pace = (secondsPerKm: number): string => `${clock(secondsPerKm * 1000)} /km`;
+
+/** Built-in exercises have a key as their name. */
+export function exerciseName({ name, isCustom }: Exercise): string {
+  const key = `exercise.${name}`;
+  return !isCustom && isMessageKey(key) ? t(key) : name;
+}
+
+/** `8 × 60 kg`, or only the repetitions when no weight was entered. */
+export const setText = ({ reps, weightG }: Pick<GymSet, 'reps' | 'weightG'>): string =>
+  weightG === null ? plural('gym.set.reps', reps) : t('gym.set.value', { reps, weight: kilograms(weightG) });

@@ -1,0 +1,174 @@
+//! Commands for personal fitness: activities, timers, gym, plan, reminders, progress and goals.
+
+use fitness_contracts::*;
+use fitness_mobile_core::{
+    MobileCore, activities, goals, gym, plans, progress, reminders,
+    workouts::{self, session_current as open_session},
+};
+use tauri::{AppHandle, State};
+use tauri_plugin_android_platform::{AndroidPlatformExt, PlatformError};
+
+use crate::{
+    android,
+    commands::{Reply, failed},
+    health_commands::platform_failed,
+};
+
+/// `command => function of the core`. After `reminders`, Android gets a new list of alarms.
+macro_rules! forward {
+    ($($command:ident => $module:ident($($request:ident: $kind:ty)?) -> $answer:ty $(, then $after:ident)*;)+) => { $(
+        #[tauri::command]
+        pub async fn $command(
+            app: AppHandle,
+            core: State<'_, MobileCore>,
+            $($request: $kind)?
+        ) -> Reply<$answer> {
+            let account = core.signed_in().await.map_err(failed)?;
+            let now = android::now(&app).await;
+            let answer = $module::$command(&account.storage, &now, $($request)?).await.map_err(failed)?;
+            $(android::$after(&app, &account).await;)*
+            Ok(answer)
+        }
+    )+ };
+}
+
+forward! {
+    activity_create => activities(request: CreateActivityRequest) -> ActivityDto, then set_reminders;
+    activity_get => activities(request: ActivityRequest) -> ActivityDetail;
+    activity_update => activities(request: UpdateActivityRequest) -> ActivityDetail;
+    activity_delete => activities(request: ActivityRequest) -> (), then set_reminders;
+
+    timer_start => workouts(request: TimerStartRequest) -> ActiveSession, then set_reminders;
+    session_pause => workouts(request: SessionRequest) -> ActiveSession;
+    session_resume => workouts(request: SessionRequest) -> ActiveSession;
+    session_finish => workouts(request: SessionFinishRequest) -> ActivityDetail, then hide_rest, then set_reminders;
+    session_discard => workouts(request: SessionRequest) -> (), then hide_rest, then set_reminders;
+
+    exercise_list => gym() -> Vec<Exercise>;
+    exercise_save => gym(request: ExerciseSaveRequest) -> Exercise;
+    exercise_archive => gym(request: ExerciseRequest) -> ();
+    exercise_history => gym(request: ExerciseRequest) -> ExerciseHistory;
+    routine_list => gym() -> Vec<Routine>;
+    routine_save => gym(request: RoutineSaveRequest) -> Routine;
+    routine_archive => gym(request: RoutineRequest) -> (), then set_reminders;
+    gym_exercise_add => gym(request: GymExerciseAddRequest) -> GymWorkout;
+    gym_exercise_remove => gym(request: GymExerciseRemoveRequest) -> GymWorkout;
+    gym_set_delete => gym(request: GymSetRequest) -> GymWorkout;
+
+    schedule_get => plans(request: ScheduleRequest) -> Schedule;
+    schedule_save => plans(request: ScheduleSaveRequest) -> Schedule, then set_reminders;
+    schedule_end => plans(request: ScheduleRequest) -> (), then set_reminders;
+    plan_get => plans(request: PlanRequest) -> Plan;
+    occurrence_change => plans(request: OccurrenceChangeRequest) -> (), then set_reminders;
+
+    analytics_get => progress(request: AnalyticsRequest) -> Analytics;
+    goal_list => goals() -> Goals;
+    goal_save => goals(request: GoalSaveRequest) -> Goals;
+    goal_end => goals(request: GoalRequest) -> Goals;
+    habit_save => goals(request: HabitSaveRequest) -> Goals;
+    habit_archive => goals(request: HabitRequest) -> Goals;
+    habit_check => goals(request: HabitCheckRequest) -> Goals;
+}
+
+/// Nobody can have one before sign-in.
+#[tauri::command]
+pub async fn session_current(app: AppHandle, core: State<'_, MobileCore>) -> Reply<Option<ActiveSession>> {
+    match core.account() {
+        Some(account) => open_session(&account.storage, &android::now(&app).await).await.map_err(failed),
+        None => Ok(None),
+    }
+}
+
+#[tauri::command]
+pub async fn gym_start(
+    app: AppHandle,
+    core: State<'_, MobileCore>,
+    request: GymStartRequest,
+) -> Reply<ActiveSession> {
+    let account = core.signed_in().await.map_err(failed)?;
+    let now = android::now(&app).await;
+    let session = workouts::gym_start(&account.storage, &now, request).await.map_err(failed)?;
+    android::set_reminders(&app, &account).await;
+    // For the end of a rest. The workout goes on without waiting for the answer, and also after a refusal.
+    tauri::async_runtime::spawn(async move {
+        let _ = app.android_platform().notification_permission().await;
+    });
+    Ok(session)
+}
+
+#[tauri::command]
+pub async fn gym_set_save(
+    app: AppHandle,
+    core: State<'_, MobileCore>,
+    request: GymSetSaveRequest,
+) -> Reply<GymWorkout> {
+    let is_new = request.set_id.is_none();
+    let account = core.signed_in().await.map_err(failed)?;
+    let now = android::now(&app).await;
+    let workout = gym::gym_set_save(&account.storage, &now, request).await.map_err(failed)?;
+    if is_new && workout.is_open {
+        android::show_rest(&app, now.wall_ms, workout.rest_ends_at_ms).await;
+    }
+    Ok(workout)
+}
+
+#[tauri::command]
+pub async fn gym_rest(
+    app: AppHandle,
+    core: State<'_, MobileCore>,
+    request: GymRestRequest,
+) -> Reply<GymWorkout> {
+    let account = core.signed_in().await.map_err(failed)?;
+    let now = android::now(&app).await;
+    let workout = gym::gym_rest(&account.storage, &now, request).await.map_err(failed)?;
+    android::show_rest(&app, now.wall_ms, workout.rest_ends_at_ms).await;
+    Ok(workout)
+}
+
+async fn status(app: &AppHandle, core: &MobileCore) -> Reply<ReminderStatus> {
+    let account = core.signed_in().await.map_err(failed)?;
+    let state = app.android_platform().reminder_state().await.map_err(platform_failed)?;
+    let now = android::now(app).await;
+    let (settings, next_at_ms) = reminders::settings(&account.storage, &now).await.map_err(failed)?;
+    Ok(ReminderStatus {
+        settings,
+        allowed: state.allowed,
+        background_restricted: state.background_restricted,
+        next_at_ms,
+    })
+}
+
+#[tauri::command]
+pub async fn reminder_status(app: AppHandle, core: State<'_, MobileCore>) -> Reply<ReminderStatus> {
+    status(&app, &core).await
+}
+
+#[tauri::command]
+pub async fn reminder_update(
+    app: AppHandle,
+    core: State<'_, MobileCore>,
+    request: ReminderSettings,
+) -> Reply<ReminderStatus> {
+    let account = core.signed_in().await.map_err(failed)?;
+    let now = android::now(&app).await;
+    reminders::reminder_update(&account.storage, &now, request).await.map_err(failed)?;
+    android::set_reminders(&app, &account).await;
+    status(&app, &core).await
+}
+
+#[tauri::command]
+pub async fn reminder_ask_permission(app: AppHandle, core: State<'_, MobileCore>) -> Reply<ReminderStatus> {
+    // The answer is read from the phone again, because the channel can also be off.
+    app.android_platform().notification_permission().await.map_err(platform_failed)?;
+    status(&app, &core).await
+}
+
+#[tauri::command]
+pub async fn phone_page_open(app: AppHandle, request: PhonePageRequest) -> Reply<()> {
+    let page = match request.page {
+        PhonePage::Notifications => "NOTIFICATIONS",
+        PhonePage::App => "APP",
+    };
+    let opened: Result<(), PlatformError> = app.android_platform().phone_page_open(page).await;
+    opened.map_err(platform_failed)
+}

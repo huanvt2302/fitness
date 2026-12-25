@@ -4,7 +4,10 @@
 
   import FieldNote from './FieldNote.svelte';
 
-  type Props = Pick<HTMLInputAttributes, 'type' | 'autocomplete' | 'autocapitalize' | 'enterkeyhint'> & {
+  type Props = Pick<
+    HTMLInputAttributes,
+    'type' | 'autocomplete' | 'autocapitalize' | 'enterkeyhint' | 'inputmode'
+  > & {
     label: string;
     value: string;
     hint?: string;

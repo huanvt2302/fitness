@@ -5,6 +5,7 @@
   import Welcome from './features/auth/Welcome.svelte';
   import Compose from './features/feed/Compose.svelte';
   import EditPost from './features/feed/EditPost.svelte';
+  import FitnessScreen from './features/FitnessScreen.svelte';
   import Feed from './features/feed/Feed.svelte';
   import PostView from './features/feed/PostView.svelte';
   import ReportForm from './features/feed/ReportForm.svelte';
@@ -61,6 +62,7 @@
       {:else if route.name === 'edit-profile'}<EditProfile />
       {:else if route.name === 'settings'}<Settings />
       {:else if route.name === 'delete'}<DeleteData what={route.what} />
+      {:else}<FitnessScreen {route} />
       {/if}
     </div>
   {/each}

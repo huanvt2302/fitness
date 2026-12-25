@@ -63,7 +63,7 @@ async fn only_one_run_can_be_open() {
     let (store, clock) = (storage(&dir).await, Arc::new(TestClock::new()));
     let service = service(&store, &clock).await;
     service.start(0).await.unwrap();
-    assert!(matches!(service.start(0).await, Err(CoreError::Conflict(_))));
+    assert!(matches!(service.start(0).await, Err(CoreError::ConflictIn("activity", "open"))));
     assert!(matches!(service.append(Uuid::nil(), &[]).await, Err(CoreError::NotFound)));
 }
 

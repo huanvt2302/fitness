@@ -40,7 +40,9 @@ pub fn is_same_activity(a: &SessionSpan, b: &SessionSpan) -> bool {
         || b.activity_type == ActivityType::Other;
     let shared = a.end_ms.min(b.end_ms) - a.start_ms.max(b.start_ms);
     let shorter = (a.end_ms - a.start_ms).min(b.end_ms - b.start_ms);
-    compatible && shorter > 0 && shared as f64 >= OVERLAP_THRESHOLD * shorter as f64
+    // The person made both own records, so neither may vanish.
+    let imported = a.source == DataSource::HealthConnect || b.source == DataSource::HealthConnect;
+    imported && compatible && shorter > 0 && shared as f64 >= OVERLAP_THRESHOLD * shorter as f64
 }
 
 /// True when `new` should be counted instead of `existing`.
@@ -77,6 +79,9 @@ mod tests {
         assert!(!is_same_activity(&run, &span(DataSource::HealthConnect, 51, 71, 1)));
         assert!(!is_same_activity(&run, &span(DataSource::HealthConnect, 60, 90, 1)));
         assert!(!is_same_activity(&run, &span(DataSource::HealthConnect, 30, 30, 1)));
+        let own = [DataSource::Gps, DataSource::Manual].map(|source| span(source, 0, 60, 1));
+        assert!(!is_same_activity(&own[0], &own[1]));
+        assert!(is_same_activity(&run, &own[1]));
         let mut swim = span(DataSource::HealthConnect, 0, 60, 1);
         swim.activity_type = ActivityType::Swimming;
         assert!(!is_same_activity(&run, &swim));

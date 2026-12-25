@@ -4,10 +4,13 @@ import { auth } from './auth';
 import { common } from './common';
 import { fields } from './fields';
 import { friends } from './friends';
+import { gym } from './gym';
+import { plan } from './plan';
 import { posts } from './posts';
+import { progress } from './progress';
 import { settings } from './settings';
 
-export const parts = { common, fields, auth, friends, posts, settings, activity };
+export const parts = { common, fields, auth, friends, posts, settings, activity, gym, plan, progress };
 
 const en = {
   ...common.en,
@@ -17,6 +20,9 @@ const en = {
   ...posts.en,
   ...settings.en,
   ...activity.en,
+  ...gym.en,
+  ...plan.en,
+  ...progress.en,
 };
 
 export type MessageKey = keyof typeof en;
@@ -29,6 +35,9 @@ const vi: Record<MessageKey, string> = {
   ...posts.vi,
   ...settings.vi,
   ...activity.vi,
+  ...gym.vi,
+  ...plan.vi,
+  ...progress.vi,
 };
 
 export const messages = { en, vi };
@@ -53,7 +62,7 @@ export function t(key: MessageKey, values: Values = {}): string {
   return messages[locale][key].replace(/\{(\w+)\}/g, (_, name: string) => String(values[name] ?? ''));
 }
 
-type Counted = 'signOut.unsent' | 'post.comments';
+type Counted = 'signOut.unsent' | 'post.comments' | 'count.workouts' | 'count.sets' | 'gym.set.reps';
 
 export function plural(key: Counted, count: number): string {
   const form = new Intl.PluralRules(locale).select(count) === 'one' ? 'one' : 'other';
@@ -71,4 +80,19 @@ export function translateKey(key: string): string {
 
 export function formatTime(ms: number): string {
   return new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(ms);
+}
+
+/** A `YYYY-MM-DD` day. It has no time zone. */
+export function formatDay(day: string, options: Intl.DateTimeFormatOptions): string {
+  return new Intl.DateTimeFormat(locale, { ...options, timeZone: 'UTC' }).format(Date.parse(day));
+}
+
+/** The date and time as the clock showed them where the activity was. */
+export function formatStart(ms: number, utcOffsetMinutes: number): string {
+  const options = { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' } as const;
+  return new Intl.DateTimeFormat(locale, options).format(ms + utcOffsetMinutes * 60_000);
+}
+
+export function formatNumber(value: number, digits = 0): string {
+  return new Intl.NumberFormat(locale, { maximumFractionDigits: digits }).format(value);
 }

@@ -1,6 +1,7 @@
 //! Application services of the phone app. Runs with or without a Tauri window.
 
 pub mod accounts;
+pub mod activities;
 mod api;
 pub mod clock;
 mod copies;
@@ -8,10 +9,14 @@ pub mod core;
 mod deletion;
 pub mod error;
 mod files;
+pub mod goals;
+pub mod gym;
 pub mod health;
 mod jpeg;
 mod pictures;
+pub mod plans;
 mod privacy;
+pub mod progress;
 pub mod redact;
 pub mod reminders;
 pub mod runs;
@@ -19,10 +24,12 @@ mod session;
 mod settings;
 mod social;
 pub mod storage;
+mod text;
 mod uploads;
+pub mod workouts;
 
 pub use accounts::Account;
-pub use clock::{Clock, SystemClock};
+pub use clock::{Clock, Now, SystemClock};
 pub use core::{
     AccountObserver, BuildSettings, Changes, IdentityError, IdentitySource, MobileCore, Notice, Platform,
     SecretVault, VaultError,

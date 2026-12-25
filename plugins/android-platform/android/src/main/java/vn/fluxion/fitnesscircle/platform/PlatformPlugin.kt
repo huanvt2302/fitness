@@ -2,16 +2,19 @@ package vn.fluxion.fitnesscircle.platform
 
 import android.Manifest
 import android.app.Activity
+import android.app.ActivityManager
 import android.app.ForegroundServiceStartNotAllowedException
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.location.LocationManager
+import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.RemoteException
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.result.ActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -189,7 +192,43 @@ class PlatformPlugin(private val activity: Activity) : Plugin(activity) {
 
     @Command
     fun alarmsReplace(invoke: Invoke) = answer(invoke) {
-        Alarms.replace(context, invoke.getArgs().getJSONArray("alarms"))
+        val args = invoke.getArgs()
+        Alarms.replace(context, args.getJSONArray("alarms"), args.getBoolean("refreshDaily"))
+        null
+    }
+
+    @Command
+    fun reminderState(invoke: Invoke) = answer(invoke) {
+        val restricted = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P &&
+            context.getSystemService(ActivityManager::class.java).isBackgroundRestricted
+        JSONObject().put("allowed", Alarms.areAllowed(context)).put("backgroundRestricted", restricted)
+    }
+
+    @Command
+    fun phonePageOpen(invoke: Invoke) = answer(invoke) {
+        val intent = if (invoke.getArgs().getString("page") == "NOTIFICATIONS") {
+            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+        } else {
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
+        }
+        context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        null
+    }
+
+    @Command
+    fun bootCount(invoke: Invoke) = answer(invoke) {
+        JSONObject().put("count", Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, -1))
+    }
+
+    @Command
+    fun restShow(invoke: Invoke) = answer(invoke) {
+        RestTimer.show(context, invoke.getArgs().getInt("seconds"))
+        null
+    }
+
+    @Command
+    fun restHide(invoke: Invoke) = answer(invoke) {
+        RestTimer.hide(context)
         null
     }
 

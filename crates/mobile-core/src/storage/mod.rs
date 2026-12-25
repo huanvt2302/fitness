@@ -15,7 +15,9 @@ use uuid::Uuid;
 
 use crate::CoreError;
 
-pub(crate) use activities::{insert_activity, spans_overlapping, update_imported_activity};
+pub(crate) use activities::{
+    complete_activity, find_activity, insert_activity, spans_overlapping, update_imported_activity,
+};
 
 static MIGRATOR: sqlx::migrate::Migrator = sqlx::migrate!("./migrations");
 

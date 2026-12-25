@@ -63,16 +63,7 @@ impl Storage {
     }
 
     pub async fn activity(&self, id: Uuid) -> Result<ActivityDto, CoreError> {
-        sqlx::query_as::<_, Row>(
-            "SELECT a.*, i.source_package FROM activity_sessions a
-             LEFT JOIN imported_health_records i ON i.session_id = a.id AND i.record_type = 'EXERCISE'
-             WHERE a.id = ?1 AND a.status = 'COMPLETED'",
-        )
-        .bind(id.to_string())
-        .fetch_optional(&self.reader)
-        .await?
-        .ok_or(CoreError::NotFound)?
-        .try_into()
+        find_activity(&mut *self.reader.acquire().await?, id).await
     }
 
     /// Newest first. The cursor is the start time and ID of the last item.
@@ -118,6 +109,22 @@ impl Storage {
     }
 }
 
+pub(crate) async fn find_activity(
+    connection: &mut SqliteConnection,
+    id: Uuid,
+) -> Result<ActivityDto, CoreError> {
+    sqlx::query_as::<_, Row>(
+        "SELECT a.*, i.source_package FROM activity_sessions a
+         LEFT JOIN imported_health_records i ON i.session_id = a.id AND i.record_type = 'EXERCISE'
+         WHERE a.id = ?1 AND a.status = 'COMPLETED'",
+    )
+    .bind(id.to_string())
+    .fetch_optional(connection)
+    .await?
+    .ok_or(CoreError::NotFound)?
+    .try_into()
+}
+
 pub(crate) async fn insert_activity(
     connection: &mut SqliteConnection,
     activity: &Activity,
@@ -145,6 +152,21 @@ pub(crate) async fn insert_activity(
     .bind(now_ms)
     .execute(connection)
     .await?;
+    Ok(())
+}
+
+/// Writes all values of a session that the person finished or changed.
+pub(crate) async fn complete_activity(
+    connection: &mut SqliteConnection,
+    activity: &Activity,
+    now_ms: i64,
+) -> Result<(), CoreError> {
+    update_imported_activity(connection, activity, now_ms).await?;
+    sqlx::query("UPDATE activity_sessions SET status = 'COMPLETED', notes = ?2 WHERE id = ?1")
+        .bind(activity.id.to_string())
+        .bind(&activity.data.notes)
+        .execute(connection)
+        .await?;
     Ok(())
 }
 
