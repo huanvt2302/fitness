@@ -2,7 +2,7 @@
 
 use fitness_domain::schedule::{Exception, ExceptionAction, QuietHours, Schedule};
 use jiff::{
-    Timestamp,
+    SignedDuration, Timestamp,
     civil::{Date, Time},
     tz::TimeZone,
 };
@@ -11,6 +11,9 @@ use uuid::Uuid;
 use crate::{CoreError, Storage};
 
 const DAYS_AHEAD: u32 = 14;
+/// Android can still be waiting to deliver a recent reminder, or the phone was restarting. The list includes
+/// these, and Android shows the ones it has not shown yet.
+const LOOK_BACK: SignedDuration = SignedDuration::from_mins(60);
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Alarm {
@@ -80,7 +83,7 @@ pub async fn cancel_schedule(storage: &Storage, id: Uuid, now_ms: i64) -> Result
     Ok(())
 }
 
-/// Call after a plan change, restart, app update, or a change of time or time zone.
+/// The first alarms can be in the past by up to one hour. Call after a plan change, restart, app update, or a change of time or time zone.
 pub async fn rebuild(
     storage: &Storage,
     zone: &TimeZone,
@@ -88,6 +91,7 @@ pub async fn rebuild(
     quiet: Option<QuietHours>,
 ) -> Result<Vec<Alarm>, CoreError> {
     let now = Timestamp::from_millisecond(now_ms).map_err(|_| CoreError::Corrupt("time"))?;
+    let after = now - LOOK_BACK;
     let mut tx = storage.writer().begin().await?;
     sqlx::query("UPDATE scheduled_notifications SET fire_at_ms = -1 WHERE state = 'SCHEDULED'")
         .execute(&mut *tx)
@@ -108,7 +112,7 @@ pub async fn rebuild(
         .await?;
         let id = row.id.clone();
         let schedule = row.into_schedule(exceptions)?;
-        for reminder in schedule.reminders(zone, now, DAYS_AHEAD, quiet) {
+        for reminder in schedule.reminders(zone, after, DAYS_AHEAD, quiet) {
             sqlx::query(
                 "INSERT INTO scheduled_notifications (schedule_id, occurrence_date, fire_at_ms, state)
                  VALUES (?1, ?2, ?3, 'SCHEDULED')
@@ -126,7 +130,7 @@ pub async fn rebuild(
     let alarms: Vec<(i64, i64)> = sqlx::query_as(
         "SELECT alarm_id, fire_at_ms FROM scheduled_notifications WHERE fire_at_ms > ?1 ORDER BY fire_at_ms",
     )
-    .bind(now_ms)
+    .bind(after.as_millisecond())
     .fetch_all(&mut *tx)
     .await?;
     tx.commit().await?;

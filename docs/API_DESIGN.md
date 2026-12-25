@@ -6,7 +6,7 @@ Status: proposed strategy. Each feature specification adds its full request and 
 
 - Base path `/api/v1`, JSON, HTTPS. Every endpoint except `GET /health` needs a bearer token.
 - Errors follow RFC 9457 problem details, with the same codes as [IPC_CONTRACTS.md](IPC_CONTRACTS.md#error-codes).
-- Creating requests carry an `Idempotency-Key`. A repeated key returns the first result; the same key with a different body gives 409.
+- Creating requests carry an `Idempotency-Key`. A repeated key returns the first result; the same key with a different body gives 409. Media uploads use the media ID chosen by the phone for this purpose instead.
 - Pages use an opaque cursor, 20 items by default and 50 at most.
 - 400 invalid, 401 not signed in, 404 missing or not permitted, 409 conflict, 413 too large, 422 rule broken, 429 too many requests. 403 is used only when the person already knows the resource exists.
 

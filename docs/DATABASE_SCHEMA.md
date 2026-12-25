@@ -416,7 +416,7 @@ CREATE TABLE schedule_exceptions (
 );
 
 CREATE TABLE scheduled_notifications (
-  alarm_id INTEGER PRIMARY KEY,
+  alarm_id INTEGER PRIMARY KEY AUTOINCREMENT,
   schedule_id TEXT NOT NULL REFERENCES workout_schedules(id) ON DELETE CASCADE,
   occurrence_date TEXT NOT NULL,
   fire_at_ms INTEGER NOT NULL,

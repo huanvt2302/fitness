@@ -63,3 +63,17 @@ async fn a_new_time_zone_keeps_the_local_time() {
     let ids: std::collections::HashSet<_> = away.iter().map(|a| a.alarm_id).collect();
     assert_eq!(ids.len(), away.len());
 }
+
+#[tokio::test]
+async fn a_reminder_that_may_still_be_waiting_stays_in_the_list() {
+    let dir = TempDir::new().unwrap();
+    let store = storage(&dir).await;
+    let zone = zone("Asia/Ho_Chi_Minh");
+    save_schedule(&store, ID, "Gym", &daily("18:00"), 0).await.unwrap();
+    let due = ms("2027-01-04T11:00:00Z");
+    let planned = rebuild(&store, &zone, due - 60_000, None).await.unwrap();
+    let soon_after = rebuild(&store, &zone, due + 10 * 60_000, None).await.unwrap();
+    assert_eq!(soon_after[0], planned[0]);
+    let much_later = rebuild(&store, &zone, due + 61 * 60_000, None).await.unwrap();
+    assert_eq!(much_later[0], planned[1]);
+}

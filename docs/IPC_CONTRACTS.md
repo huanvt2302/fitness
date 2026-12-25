@@ -1,11 +1,11 @@
 # Tauri IPC Contracts
 
-Status: proposed. `crates/contracts` becomes the source of truth once it exists, and TypeScript types are generated from it.
+Status: `crates/contracts` is the source of truth, and TypeScript types are generated from it. Commands for later phases are proposals.
 
 ## Conventions
 
 - Commands are named `area_action` and take one request object.
-- Fields are camelCase in JSON. IDs are UUID strings. Times are ISO 8601 with offset. Durations are integer milliseconds, distances are metres and weights are grams.
+- Fields are camelCase in JSON. IDs are UUID strings. Times are milliseconds since 1970 in UTC, with the offset in minutes beside them where the local time matters. Durations are integer milliseconds, distances are metres and weights are grams.
 - A value that is not available is `null`. It is never `0`.
 - Lists use `{ items, nextCursor }`.
 - CI regenerates the TypeScript types and fails if the result differs from the committed file.
@@ -78,6 +78,8 @@ export async function call<K extends keyof Commands>(
 
 ## Updates from Rust to the UI
 
+`run_watch` opens the `run_progress` channel. The other channels are proposals.
+
 | Channel | Payload | Notes |
 |---|---|---|
 | `run_progress` | state, active ms, distance or null, pace or null, signal quality | At most once a second, only while subscribed |
@@ -91,13 +93,14 @@ An update is only a hint to redraw. After the WebView reloads, the UI asks for t
 
 | Plugin command | Request | Response |
 |---|---|---|
-| `healthAvailability` | none | `AVAILABLE`, `UPDATE_REQUIRED` or `UNAVAILABLE`, with features |
+| `healthState` | none | `AVAILABLE`, `UPDATE_REQUIRED` or `UNAVAILABLE`, and granted types |
 | `healthRequestPermissions` | data types | granted types |
-| `healthReadChanges` | types, token | records, deleted IDs, next token, `tokenExpired` |
-| `healthReadRange`, `healthAggregateDay` | types, range | records; totals |
-| `recordingStart`, `recordingPause`, `recordingResume`, `recordingStop` | session ID, sampling settings | service state |
-| `alarmsReplace` | full list of alarm ID, time, neutral text | scheduled IDs |
-| `secretStore`, `secretLoad`, `secretDelete` | name, bytes | bytes or none |
+| `healthNewToken`, `healthChanges` | none; token | token; records, deleted IDs, next token, expired or not |
+| `healthRange` | start, end, page | records, next page |
+| `locationPermission`, `notificationPermission` | none | granted or not |
+| `recordingStart`, `recordingRefresh` | run | none |
+| `alarmsReplace` | full list of alarm ID and time | none |
+| `secretStore`, `secretLoad`, `secretDelete` | name, text | text or none |
 | `photoPick`, `photoCapture` | none | private file reference |
 
 `alarmsReplace` sends the complete list each time. Obsolete reminders therefore cannot remain.
@@ -105,8 +108,10 @@ An update is only a hint to redraw. After the WebView reloads, the UI asks for t
 ## Kotlin service to Rust (JNI)
 
 ```rust
-// Runs on a worker thread. Returns a status code; a panic never crosses the boundary.
-fn recorder_append(session_id: Uuid, batch: &[RawLocation]) -> RecorderStatus;
-fn recorder_command(session_id: Uuid, command: RecorderCommand) -> RecorderStatus;
-fn recorder_restore(database_path: &Path) -> Option<ActiveRun>;
+// Kotlin calls these through CoreBridge, on a worker thread. Each takes the app's data folder and returns
+// JSON: { "ok": … } or { "error": { "code": … } }. A panic becomes INTERNAL and never crosses the boundary.
+recorderAppend(dir, sessionId, samples)      // saves GPS samples, returns the run
+recorderCommand(dir, sessionId, command)     // PAUSE, RESUME or FINISH from the notification
+recorderCurrent(dir)                         // the unfinished run, or null
+remindersRebuild(dir, zone)                  // the complete list of alarms for this time zone
 ```

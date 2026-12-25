@@ -1,6 +1,6 @@
 # 0004: Authorize media on every request
 
-**Status**: proposed
+**Status**: accepted 2026-12-25 with the Phase 0 plan, confirmed by spike S8
 
 **Decision**: The API checks `can_view_post` and returns a storage link valid for 60 seconds. The Rust core downloads the image.
 

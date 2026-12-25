@@ -1,6 +1,6 @@
 # 0005: Health records and routes stay on the phone
 
-**Status**: proposed
+**Status**: accepted 2026-12-25 with the Phase 0 plan, approved with the plan
 
 **Decision**: The API accepts only a limited summary chosen by the user. It has no field for heart rate, steps, source records or coordinates.
 

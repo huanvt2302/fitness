@@ -23,44 +23,81 @@ import org.json.JSONObject
 internal object Alarms {
     private const val WINDOW_MS = 10 * 60 * 1000L
     private const val DAY_MS = 24 * 60 * 60 * 1000L
+    private const val CHANNEL = "reminders"
     private const val WINDOW = "window"
     private const val IDLE = "idle"
     const val MAINTENANCE_ID = -1L
 
+    /**
+     * Shows a reminder at once when it was due and never delivered, for example because the phone was
+     * restarting. Returns the IDs of those.
+     */
     @Synchronized
-    fun replace(context: Context, alarms: JSONArray) {
+    fun replace(context: Context, alarms: JSONArray, now: Long = System.currentTimeMillis()): List<Long> {
         val manager = context.getSystemService(AlarmManager::class.java)
-        val saved = context.getSharedPreferences("alarms", Context.MODE_PRIVATE)
-        for (id in saved.getStringSet("ids", emptySet()).orEmpty()) {
-            cancel(context, manager, id.toLong())
-        }
-        val ids = mutableSetOf<String>()
+        val waiting = load(context)
+        waiting.keys.forEach { cancel(context, manager, it) }
+        val next = mutableMapOf<Long, Long>()
+        val overdue = mutableListOf<Long>()
         for (i in 0 until alarms.length()) {
             val alarm = alarms.getJSONObject(i)
             val id = alarm.getLong("alarmId")
             val time = alarm.getLong("fireAtMs")
-            manager.setWindow(AlarmManager.RTC_WAKEUP, time, WINDOW_MS, intentFor(context, id, WINDOW))
-            manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, time, intentFor(context, id, IDLE))
-            ids += id.toString()
+            if (time > now) {
+                manager.setWindow(AlarmManager.RTC_WAKEUP, time, WINDOW_MS, intentFor(context, id, WINDOW))
+                manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, time, intentFor(context, id, IDLE))
+                next[id] = time
+            } else if ((waiting[id] ?: Long.MAX_VALUE) <= now) {
+                overdue += id
+            }
         }
         // Extends the list when the app is not opened for a long time.
-        if (ids.isNotEmpty()) {
-            val next = System.currentTimeMillis() + DAY_MS
-            manager.setWindow(AlarmManager.RTC, next, DAY_MS / 24, intentFor(context, MAINTENANCE_ID, WINDOW))
-            ids += MAINTENANCE_ID.toString()
+        if (next.isNotEmpty()) {
+            val time = now + DAY_MS
+            manager.setWindow(AlarmManager.RTC, time, DAY_MS / 24, intentFor(context, MAINTENANCE_ID, WINDOW))
+            next[MAINTENANCE_ID] = time
         }
-        saved.edit().putStringSet("ids", ids).commit()
+        save(context, next)
+        overdue.forEach { show(context, it) }
+        return overdue
     }
 
-    /** True for the first alarm of a reminder only. */
+    /** Shows the reminder for the first of its two alarms only. */
     @Synchronized
-    fun claim(context: Context, id: Long): Boolean {
-        val saved = context.getSharedPreferences("alarms", Context.MODE_PRIVATE)
-        val ids = saved.getStringSet("ids", emptySet()).orEmpty()
-        if (id.toString() !in ids) return false
+    fun deliver(context: Context, id: Long) {
+        val waiting = load(context)
+        if (id !in waiting) return
         cancel(context, context.getSystemService(AlarmManager::class.java), id)
-        saved.edit().putStringSet("ids", ids - id.toString()).commit()
-        return true
+        save(context, waiting - id)
+        show(context, id)
+    }
+
+    private fun load(context: Context): Map<Long, Long> =
+        preferences(context).getStringSet("waiting", emptySet()).orEmpty().associate {
+            it.substringBefore(':').toLong() to it.substringAfter(':').toLong()
+        }
+
+    private fun save(context: Context, waiting: Map<Long, Long>) {
+        preferences(context).edit().putStringSet("waiting", waiting.map { "${it.key}:${it.value}" }.toSet()).commit()
+    }
+
+    private fun preferences(context: Context) = context.getSharedPreferences("alarms", Context.MODE_PRIVATE)
+
+    private fun show(context: Context, id: Long) {
+        val manager = context.getSystemService(NotificationManager::class.java)
+        manager.createNotificationChannel(
+            NotificationChannel(
+                CHANNEL, context.getString(R.string.reminder_channel), NotificationManager.IMPORTANCE_DEFAULT,
+            ),
+        )
+        // Shows no plan details, because a locked screen can be read by others.
+        val notification = NotificationCompat.Builder(context, CHANNEL)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(context.getString(R.string.reminder_title))
+            .setContentIntent(openApp(context))
+            .setAutoCancel(true)
+            .build()
+        if (manager.areNotificationsEnabled()) manager.notify("reminder", id.toInt(), notification)
     }
 
     fun rebuild(context: Context) {
@@ -88,25 +125,7 @@ class AlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val id = intent.data?.schemeSpecificPart?.toLongOrNull() ?: return
         if (id == Alarms.MAINTENANCE_ID) return inBackground { Alarms.rebuild(context) }
-        if (!Alarms.claim(context, id)) return
-        val manager = context.getSystemService(NotificationManager::class.java)
-        manager.createNotificationChannel(
-            NotificationChannel(
-                CHANNEL, context.getString(R.string.reminder_channel), NotificationManager.IMPORTANCE_DEFAULT,
-            ),
-        )
-        // Shows no plan details, because a locked screen can be read by others.
-        val notification = NotificationCompat.Builder(context, CHANNEL)
-            .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(context.getString(R.string.reminder_title))
-            .setContentIntent(openApp(context))
-            .setAutoCancel(true)
-            .build()
-        if (manager.areNotificationsEnabled()) manager.notify("reminder", id.toInt(), notification)
-    }
-
-    private companion object {
-        const val CHANNEL = "reminders"
+        Alarms.deliver(context, id)
     }
 }
 

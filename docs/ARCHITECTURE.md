@@ -67,7 +67,7 @@ Only Rust opens the database. All writes go through one connection, and reads us
 5. Pause and finish go through Rust, whether they come from the UI or the notification.
 6. After a crash, Rust finds an unfinished session at the next start and offers to resume, save or discard it. The missing time is stored as a gap.
 
-Time is measured with the monotonic clock. Wall-clock changes do not affect duration. If JNI from the service proves unreliable in S6, the fallback is an append-only file written by Kotlin and imported by Rust.
+Time is measured with the monotonic clock. Wall-clock changes do not affect duration. JNI from the service worked in S6 on an emulator, also without a window.
 
 ## Domain model
 

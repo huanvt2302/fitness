@@ -1,6 +1,6 @@
 # 0001: Tauri 2 with a Rust core and Svelte UI
 
-**Status**: proposed
+**Status**: accepted 2026-12-25 with the Phase 0 plan, confirmed by spikes S1 and S2 on an emulator
 
 **Context**: The specification requires Rust, Android and Tauri 2. Tauri 3 is in alpha.
 

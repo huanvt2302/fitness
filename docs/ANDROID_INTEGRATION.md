@@ -1,6 +1,6 @@
 # Android Integration
 
-Status: proposed. Health Connect and GPS move to `HEALTH_CONNECT.md` and `GPS_TRACKING.md` when their phases begin.
+Status: secret storage, health reading, recording and reminders exist since Phase 0; the rest is proposed. Health Connect and GPS move to `HEALTH_CONNECT.md` and `GPS_TRACKING.md` when their phases begin.
 
 ## Platform levels
 
@@ -23,7 +23,7 @@ All belong to the single plugin `android-platform`, except where an existing plu
 | Reminders | AlarmManager, receivers for restart, time and zone changes | F07 | Official notification plugin 2.8.1; S7 tests whether it covers rescheduling and snooze | 2 |
 | Push | Firebase Cloud Messaging | F07 | None confirmed | 2 |
 | Health | Health Connect client 1.1.0 | F10, F11 | None confirmed | 3 |
-| Recording service | Foreground service, fused location | F12 | Official geolocation plugin does not provide this service; confirm in S6 | 4 |
+| Recording service | Foreground service, GPS provider | F12 | Official geolocation plugin does not provide this service; confirm in S6 | 4 |
 | Widgets | Jetpack Glance | F17 | None | 6 |
 
 WorkManager is used for retrying uploads and other deferrable work, not for reminders. Community plugins are considered only if maintained and reviewed.
@@ -43,7 +43,8 @@ Not requested: background location, exact alarms, broad photo access, contacts, 
 ## Reminders
 
 - Rust calculates the next 14 days of occurrences from the plan, rest days, exceptions and quiet hours. It passes the complete list to Android, which replaces everything scheduled before.
-- `setWindow` with a 10-minute window is proposed. Android treats shorter windows as 10 minutes, and battery saving can still delay delivery.
+- Each reminder has a `setWindow` alarm (10 minutes) and a `setAndAllowWhileIdle` alarm, because the first kind waits while the phone sleeps deeply. The first to arrive counts. See [0007](decisions/0007-inexact-reminders.md).
+- The list includes the last hour. A reminder that was due but never delivered, for example during a restart, is shown once.
 - The list is rebuilt after a restart, app update, time or time-zone change, plan edit and app start. Receivers run Rust through JNI, so there is no second rule set in Kotlin.
 - If the app is not opened for 14 days, a daily maintenance alarm extends the list.
 
@@ -67,7 +68,8 @@ Not requested: background location, exact alarms, broad photo access, contacts, 
 | Same time, different source | Same or compatible activity type and at least 50% overlap of the shorter session: treat as the same activity |
 | Which one counts | Session recorded in FitnessCircle, then the import with more metrics, then the earliest import. The other is linked and excluded from totals |
 | User disagrees | They can separate or merge the sessions, and later imports respect it |
-| Steps and distance per day | Use Health Connect's own daily totals, which already handle overlapping sources |
+| Distance of one session | Add up the records of the app that wrote the session. Health Connect's total leaves out apps that are not in the user's priority list |
+| Steps and distance per day | Health Connect's own daily totals handle overlapping sources, but have the same limit. Decide in F10 |
 | Metric missing | Stored as empty and shown as "not available" |
 
 The 50% value is a starting assumption to test with synthetic and real watch data in F10.
@@ -75,7 +77,7 @@ The 50% value is a starting assumption to test with synthetic and real watch dat
 ## GPS recording
 
 - Service type `location`, started only by a tap while the app is visible, stopped when the run ends.
-- Proposed request: high accuracy, 1 second interval, batches of up to 5 seconds while the screen is off. S6 compares battery use with other values.
+- One position a second from the GPS provider, without batching. Battery use must be measured on a phone before Phase 4 settles this.
 - Rust rejects points with accuracy worse than 30 m, out-of-order times, or a speed above 12.5 m/s. These limits are starting values.
 - Distance is the sum between accepted neighboring points in one segment. Pause, or more than 30 seconds without a good point, starts a new segment. Nothing is interpolated.
 - While the signal is poor, the UI shows the last known distance and a signal warning.
@@ -85,7 +87,8 @@ The 50% value is a starting assumption to test with synthetic and real watch dat
 
 | Event | Behavior |
 |---|---|
-| WebView reload or activity recreation | UI asks Rust for the current state |
+| WebView reload or activity recreation | UI asks Rust for the current state. Each new activity gets its own window name, because the old one can still exist |
+| WebView older than 111 | A static page explains how to update it |
 | App swiped away during a run | Service continues where the phone allows it; behavior is recorded per device |
 | Low memory kill | Unfinished session is recovered at next start |
 | Back button | Closes sheet, then screen, then returns to Home, then leaves the app; never ends a run |

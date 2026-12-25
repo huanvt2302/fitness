@@ -1,6 +1,6 @@
 # Roadmap
 
-Status: draft for approval, 2026-12-25.
+Status: approved for Phase 0 on 2026-12-25. Each later phase needs its own approval.
 
 ## Phases
 
@@ -63,7 +63,7 @@ Sizes compare features with each other. The time shown is how long Claude Code n
 | 5 | Hardening, about L | about 25 minutes |
 | 6 | F16 M, F17 L, F18 L, F19 M, F20 M | about 1 hour 25 minutes |
 
-These are not delivery dates. Build, emulator and test run times are not included because nothing has been built on this machine yet; Phase 0 measures them. The schedule will mostly be set by work that needs people: reviewing each specification, running on physical phones and watches, outdoor GPS runs, Google Play review, and legal review of the privacy policy.
+These are not delivery dates. Build, emulator and test run times are not included. For scale: the first Android build took about 3 minutes, and all local checks take about 1 minute. The schedule will mostly be set by work that needs people: reviewing each specification, running on physical phones and watches, outdoor GPS runs, Google Play review, and legal review of the privacy policy.
 
 ## Risks
 
@@ -76,16 +76,18 @@ Likelihood and impact are judgments, not measurements.
 | R3 | The WebView or activity is destroyed during a run | High | High | The Android service owns recording and calls Rust directly; the UI only observes |
 | R4 | Recording cannot restart by itself after the process is killed, because Android blocks location services started from the background | Medium | High | Save state, notify the user, resume when they open the app, mark the gap and never invent distance |
 | R5 | GPS drains the battery | Medium | Medium | Measure in S6 and Phase 4, tune sampling, stop updates while paused |
-| R6 | A Rust crate fails on Android or on 16 KB memory pages | Medium | High | Spikes S1 and S4, NDK 28 or newer, automated alignment check |
+| R6 | A Rust crate fails on Android or on 16 KB memory pages. S1 and S4 passed | Low | High | Spikes S1 and S4, NDK 28 or newer, automated alignment check |
 | R7 | Tauri 3 is in alpha, so Tauri 2 will need a migration later | Medium | Medium | Stay on stable 2.x, keep Tauri types out of domain crates |
-| R8 | Type-binding tool for Tauri 2 is still a release candidate | Medium | Low | Generate types only, with a thin wrapper; compare in S2 |
+| R8 | Type-binding tool for Tauri 2 is still a release candidate. Avoided by using `ts-rs` | Low | Low | Generate types only, with a thin wrapper; compare in S2 |
 | R9 | A private photo reaches the wrong person | Low | Very high | One authorization function, four-role tests on each endpoint, 60-second media links |
 | R10 | Imported and recorded sessions overlap and inflate totals | High | Medium | Stable external IDs, overlap rule, user can undo a merge |
-| R11 | Reminders arrive late because exact alarms are avoided | High | Low | Set expectations in the UI, measure in S7 |
+| R11 | Reminders arrive late because exact alarms are avoided | High | Low | Set expectations in the UI. S7 led to a second alarm that works in deep sleep |
 | R12 | Google Play rejects or delays the release over health, location, foreground service or user content rules | Medium | High | Declarations drafted in Phase 1, demo videos, in-app and web deletion, report and block, moderation owner |
 | R13 | Widgets refresh later than users expect | High | Low | P1 only; describe refresh as periodic |
 | R14 | Free hosting limits interrupt a beta (free Supabase projects pause after a week of low activity) | Medium | Medium | Local stack for development, decide on a paid plan before the beta |
 | R17 | The single home server loses power, internet or its disk, taking the API offline or losing social data | Medium | High | Copy backups to another place, restart after power loss, confirm before outside testers join |
+| R18 | Android recreates the screen and the app loses its window, as found in S1 | Low | High | Fixed with one window per screen; repeat the test after each Tauri update |
+| R19 | The interface fails on phones with an old WebView | Medium | Medium | Update message since Phase 0; test an Android 9 phone |
 | R15 | A phone is lost with all fitness history | Medium | High | Export in F15, decide on encrypted backup (D8) |
 | R16 | 15 P0 features are a large MVP for a small team | High | High | Each phase is usable alone; a social-only or fitness-only beta remains possible |
 
@@ -98,12 +100,12 @@ These need the product owner. Work proceeds on the recommendation where it can b
 | D1 | Install the missing tools, initialize Spec Kit and create a git repository | Approved by the owner on 2026-12-25 and done. See [quickstart.md](../specs/001-project-foundation/quickstart.md) | Done |
 | D2 | Oldest supported Android version | Approved 2026-12-25: Android 9 (API 28), the oldest that can run Health Connect; target API 37 | Done |
 | D3 | Permanent Android application ID | Approved 2026-12-25: `vn.fluxion.fitnesscircle`. It cannot change after the first Play release | Done |
-| D4 | Phones and watches available for testing | At least one Samsung or Xiaomi phone and one watch, since emulators cannot prove battery behavior | Spikes S5 and S6 |
+| D4 | Phones and watches available for testing | At least one Samsung or Xiaomi phone and one watch, since emulators cannot prove battery behavior | Phase 4; S5 and S6 are complete only on emulators |
 | D5 | Hosting | Owner chose their own Mac mini for production on 2026-12-25. API and PostgreSQL run there ([PRODUCTION_SERVER.md](PRODUCTION_SERVER.md)). Still open: sign-in (Supabase Auth proposed) and photo storage (Cloudflare R2 proposed) | Phase 1 |
 | D6 | Route display | Draw the route shape without map tiles. Tiles would send users' locations to a map provider and may cost money | Phase 4 |
-| D7 | Reminder timing | Inexact alarms with a window of about 10 minutes, with no special permission | Phase 2 |
+| D7 | Reminder timing | Inexact alarms, with no special permission. S7 measured delays of up to about 8 minutes in deep sleep | Phase 2 |
 | D8 | Backup of personal fitness records | None in the MVP, with export available; consider user-held-key backup later | Phase 2 |
-| D9 | Extra encryption of the local database | Rely on Android storage encryption and app isolation first; add SQLCipher if S4 shows acceptable cost | Phase 2 |
+| D9 | Extra encryption of the local database | Rely on Android storage encryption and app isolation first; S4 shows a small cost, about 0.1 s when the app opens. Recommended: add it, with the key in Android Keystore | Phase 2 |
 | D10 | Who reviews reported content, and how fast | Name one person before anyone outside the team joins | Phase 1 release to testers |
 | D11 | Confirming users are adults | Self-declared date of birth check at sign-up, storing only the confirmation | Phase 1 |
 | D12 | Countries for the beta | Name them, so that a lawyer can review health-data and privacy obligations. This has not been researched | Phase 5 |

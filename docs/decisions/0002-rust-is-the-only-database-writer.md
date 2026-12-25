@@ -1,6 +1,6 @@
 # 0002: Rust is the only database writer
 
-**Status**: proposed
+**Status**: accepted 2026-12-25 with the Phase 0 plan, confirmed by spikes S4 and S6 on an emulator
 
 **Context**: A run must continue when the WebView is gone. If Kotlin saved samples itself, there would be two writers and two sets of rules.
 

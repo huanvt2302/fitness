@@ -12,7 +12,7 @@ Create the smallest real version of the app, core, plugin and API, then use it t
 
 **Primary Dependencies**: Tauri 2.13.1, Svelte 5, Vite, Tailwind CSS, Axum 0.8.9, SQLx 0.9.1, Tokio, Serde, Health Connect client 1.1.0. Exact versions are locked in T003
 
-**Storage**: SQLite on the phone; PostgreSQL and S3-compatible storage from the local Supabase stack
+**Storage**: SQLite on the phone; PostgreSQL and S3-compatible storage in local containers (the local Supabase stack was planned first; see research.md, S8)
 
 **Testing**: cargo test, Vitest, JUnit, Android instrumented tests, written physical-device protocol
 
