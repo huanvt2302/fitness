@@ -2,7 +2,7 @@
   import { router, type Route } from '../router.svelte';
   import Icon, { type IconName } from './Icon.svelte';
 
-  type Row = { label: string; icon: IconName; route: Route };
+  type Row = { label: string; icon: IconName; route: Route; note?: string };
   let { rows }: { rows: Row[] } = $props();
 </script>
 
@@ -15,7 +15,10 @@
         onclick={() => void router.push(row.route)}
       >
         <span class="text-accent-ink"><Icon name={row.icon} /></span>
-        <span class="min-w-0 flex-1">{row.label}</span>
+        <span class="flex min-w-0 flex-1 flex-col">
+          <span>{row.label}</span>
+          {#if row.note}<span class="text-sm font-normal text-muted">{row.note}</span>{/if}
+        </span>
         <span class="text-muted"><Icon name="next" size={18} /></span>
       </button>
     </li>

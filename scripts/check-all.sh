@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs the same checks as CI, except the Android build. Needs Docker for the API tests.
+# Runs the same checks as CI, except the Android build and lint. Needs Docker for the API tests.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export DATABASE_URL="postgres://test:test@127.0.0.1:55732/test"
@@ -9,6 +9,7 @@ cargo fmt --all -- --check
 cargo clippy --locked --workspace --all-targets -- -D warnings
 cargo test --locked --workspace
 cargo deny check
+./scripts/check-android-libraries.sh
 pnpm audit --audit-level moderate
 pnpm check
 pnpm lint

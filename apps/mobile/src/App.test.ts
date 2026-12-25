@@ -26,7 +26,9 @@ test('a failed start can be tried again', async () => {
   let works = false;
   mockIPC(async (name) => {
     if (name !== 'app_status') return null;
-    return works ? { appVersion: '1', schemaVersion: null, session: 'SIGNED_OUT' } : fail('STORAGE');
+    return works
+      ? { appVersion: '1', schemaVersion: null, hasPolicy: false, session: 'SIGNED_OUT' }
+      : fail('STORAGE');
   });
   render(App);
   const retry = await screen.findByRole('button', { name: 'Try again' });
@@ -75,6 +77,7 @@ test('a session that ended by itself opens the welcome screen and says why', asy
     app_status: () => ({
       appVersion: '1',
       schemaVersion: null,
+      hasPolicy: false,
       session: ended ? 'SIGNED_OUT' : 'SIGNED_IN',
     }),
     friends_list: () => {
@@ -91,7 +94,12 @@ test('a session that ended by itself opens the welcome screen and says why', asy
 test('an account that is being deleted signs the person out', async () => {
   let ended = false;
   await open('SIGNED_IN', {
-    app_status: () => ({ appVersion: '1', schemaVersion: null, session: ended ? 'SIGNED_OUT' : 'SIGNED_IN' }),
+    app_status: () => ({
+      appVersion: '1',
+      schemaVersion: null,
+      hasPolicy: false,
+      session: ended ? 'SIGNED_OUT' : 'SIGNED_IN',
+    }),
     feed_list: () => {
       ended = true;
       return fail('CONFLICT', ['account', 'deleting']);
@@ -105,7 +113,7 @@ test('an account that is being deleted signs the person out', async () => {
 async function openWatched(state: SessionState, handlers: Parameters<typeof open>[1] = {}) {
   let session = state;
   const app = await open(state, {
-    app_status: () => ({ appVersion: '1', schemaVersion: null, session }),
+    app_status: () => ({ appVersion: '1', schemaVersion: null, hasPolicy: false, session }),
     ...handlers,
   });
   return { ...app, change: (next: SessionState) => (session = next) };
@@ -155,7 +163,8 @@ test('a reason that Rust tells before the first screen is shown on it', async ()
   mockIPC(async (name, args) => {
     if (name === 'app_watch')
       (args as { channel: { onmessage: (event: AppEvent) => void } }).channel.onmessage('SESSION_ENDED');
-    if (name === 'app_status') return { appVersion: '1', schemaVersion: null, session: 'SIGNED_OUT' };
+    if (name === 'app_status')
+      return { appVersion: '1', schemaVersion: null, hasPolicy: false, session: 'SIGNED_OUT' };
     return null;
   });
   render(App);

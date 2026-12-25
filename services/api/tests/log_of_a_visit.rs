@@ -119,6 +119,11 @@ async fn the_log_of_a_whole_visit_holds_nothing_personal(db: PgPool) {
     let refused = send(&app, "GET", "/api/v1/me", Some("secret-broken-token"), None).await;
     assert_eq!(refused.0.as_u16(), 401);
 
+    for part in ["COMMENTS", "REACTIONS", "HIDDEN_POSTS", "REPORTS", "ACCOUNT"] {
+        call(1, "GET", &format!("/me/export?part={part}"), None, 200).await;
+    }
+    call(1, "GET", "/pages/delete-account?from=secret", None, 200).await;
+
     // Failing storage, database and sign-in service.
     let no_storage = Store::new(&StorageConfig { endpoint: NOWHERE.into(), ..storage_config() }).unwrap();
     let broken = app_with(&db, no_storage.clone());
@@ -158,7 +163,7 @@ async fn the_log_of_a_whole_visit_holds_nothing_personal(db: PgPool) {
         assert!(text.contains(expected), "{expected}\n{text}");
     }
     let ids = [me, other, media, post, comment, waiting].map(|id| id.to_string());
-    let known = ["secret", "Secret", "example.test", "X-Amz", "Bearer", "eyJ", code.as_str()];
+    let known = ["secret", "Secret", "example.test", "X-Amz", "Bearer", "eyJ", code.as_str(), CONTACT];
     for secret in
         known.into_iter().chain(ids.iter().map(String::as_str)).chain(tokens.iter().map(String::as_str))
     {

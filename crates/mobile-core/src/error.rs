@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use fitness_contracts::{ErrorCode, FieldError, IpcError};
+use fitness_contracts::{ErrorCode, FieldError, IpcError, errors::expect_known};
 use fitness_domain::ValidationError;
 use fitness_domain::fitness::recorder::TransitionError;
 use thiserror::Error;
@@ -50,6 +50,9 @@ pub enum CoreError {
     Refused { status: u16, code: ErrorCode, fields: Vec<FieldError> },
     #[error("unexpected answer: {0}")]
     Unexpected(&'static str),
+    /// About the file with all records: `busy`, `gone`, `full` or `notSaved`.
+    #[error("transfer: {0}")]
+    Transfer(&'static str),
 }
 
 impl From<sqlx::Error> for CoreError {
@@ -97,6 +100,7 @@ impl CoreError {
 }
 
 fn with_field(code: ErrorCode, field: &str, reason: &str) -> IpcError {
+    expect_known(field, reason);
     IpcError {
         fields: vec![FieldError { field: field.to_owned(), reason: reason.to_owned() }],
         ..code.into()
@@ -106,7 +110,7 @@ fn with_field(code: ErrorCode, field: &str, reason: &str) -> IpcError {
 impl From<&CoreError> for IpcError {
     fn from(error: &CoreError) -> Self {
         match error {
-            CoreError::Validation(e) => e.clone().into(),
+            CoreError::Validation(e) => with_field(ErrorCode::Validation, e.field, e.reason),
             CoreError::NotFound => ErrorCode::NotFound.into(),
             CoreError::Conflict(_) | CoreError::Transition(_) => ErrorCode::Conflict.into(),
             CoreError::ConflictIn(field, reason) => with_field(ErrorCode::Conflict, field, reason),
@@ -122,6 +126,14 @@ impl From<&CoreError> for IpcError {
             }
             CoreError::Storage(_) | CoreError::Migration(_) | CoreError::File(_) | CoreError::Vault => {
                 ErrorCode::Storage.into()
+            }
+            CoreError::Transfer(reason) => {
+                let code = match *reason {
+                    "busy" => ErrorCode::Conflict,
+                    "gone" => ErrorCode::NotFound,
+                    _ => ErrorCode::Storage,
+                };
+                with_field(code, "transfer", reason)
             }
             CoreError::Unauthenticated => ErrorCode::Unauthenticated.into(),
             CoreError::Offline { .. } => ErrorCode::Offline.into(),

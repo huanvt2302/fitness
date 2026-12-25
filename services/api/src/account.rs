@@ -1,6 +1,6 @@
 //! One's own profile and picture, and deleting content and the account.
 
-use std::{io::Cursor, time::Duration};
+use std::{error::Error, io::Cursor, time::Duration};
 
 use axum::{
     Json, Router,
@@ -14,12 +14,12 @@ use fitness_contracts::{
 };
 use fitness_domain::social::{TERMS_VERSION, bio, display_name, username};
 use image::{ImageFormat, ImageReader, codecs::jpeg::JpegEncoder, imageops::FilterType};
-use sqlx::{PgConnection, Row, postgres::PgRow};
+use sqlx::{PgConnection, PgPool, Row, postgres::PgRow};
 use uuid::Uuid;
 
 use crate::{
     App,
-    auth::{SignIn, Viewer},
+    auth::{AuthAdmin, SignIn, Viewer},
     error::ApiError,
     jobs::{Job, enqueue},
     limits::Limit,
@@ -376,10 +376,41 @@ async fn delete_account(State(app): State<App>, sign_in: SignIn) -> Result<Statu
         return Ok(StatusCode::NO_CONTENT);
     }
     sign_in.require_recent()?;
-    mark_deleted(&mut tx, viewer).await?;
-    enqueue(&mut tx, &Job::EraseAccount(viewer), Duration::ZERO).await?;
+    accept_deletion(&mut tx, viewer).await?;
     tx.commit().await?;
     Ok(StatusCode::NO_CONTENT)
+}
+
+async fn accept_deletion(db: &mut PgConnection, person: Uuid) -> Result<(), ApiError> {
+    mark_deleted(db, person).await?;
+    enqueue(db, &Job::EraseAccount(person), Duration::ZERO).await
+}
+
+/// For the operator, after a request by email. Does the same as the person's own request. False when the
+/// account is being deleted already.
+pub async fn erase(db: &PgPool, person: Uuid) -> Result<bool, ApiError> {
+    let mut tx = db.begin().await?;
+    lock_person(&mut tx, person).await?;
+    if is_being_deleted(&mut tx, person).await? {
+        return Ok(false);
+    }
+    accept_deletion(&mut tx, person).await?;
+    tx.commit().await?;
+    Ok(true)
+}
+
+/// For the operator: the account with this Google address. The answer holds private text: never log it.
+pub async fn find(db: &PgPool, admin: &AuthAdmin, address: &str) -> Result<String, Box<dyn Error>> {
+    let mut found = admin.find_users(address.trim()).await?;
+    let Some(person) = found.pop() else { return Ok("there is no account with this address".to_owned()) };
+    if !found.is_empty() {
+        return Err("several accounts have this address".into());
+    }
+    let name: Option<String> = sqlx::query_scalar("SELECT username FROM profiles WHERE id = $1")
+        .bind(person)
+        .fetch_optional(db)
+        .await?;
+    Ok(format!("user      {person}\nusername  {}", name.as_deref().unwrap_or("none, there is no profile")))
 }
 
 /// From here on the person is absent from every answer, and their own token is refused.

@@ -21,7 +21,7 @@ export type FitnessRoute =
         'session' | 'activities' | 'timer-start' | 'routines' | 'plan' | 'reminders' | 'progress' | 'goals';
     }
   | { name: 'run'; occurrence?: OccurrenceRef }
-  | { name: 'runs' | 'run-battery' | 'health' }
+  | { name: 'runs' | 'run-battery' | 'health' | 'data' | 'data-export' | 'data-import' | 'problems' }
   | { name: 'activity-view' | 'exercise'; id: string }
   | { name: 'activity-edit'; id: string | null; planned?: PlannedWorkout }
   | { name: 'routine-edit'; id: string | null }

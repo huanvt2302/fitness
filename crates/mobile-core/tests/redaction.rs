@@ -6,12 +6,16 @@ use std::{
     sync::{Arc, Mutex},
 };
 
-use common::{Phone, eventually, fake::Fault};
+use common::{
+    Phone, eventually,
+    fake::Fault,
+    transfer::{export, open, sql},
+};
 use fitness_contracts::{
     CreateCommentRequest, CreateProfileRequest, InviteCodeRequest, IpcError, PublishRequest, SearchRequest,
 };
 use fitness_domain::fitness::recorder::Sample;
-use fitness_mobile_core::{Clock, redact::Sensitive, runs::RunCommand};
+use fitness_mobile_core::{Clock, problems, redact::Sensitive, running, runs::RunCommand};
 
 #[derive(Clone, Default)]
 struct Buffer(Arc<Mutex<Vec<u8>>>);
@@ -84,6 +88,15 @@ async fn the_log_of_a_whole_visit_holds_nothing_personal() {
     }
     errors.push(runs.append(uuid::Uuid::nil(), &[]).await.unwrap_err());
     runs.command(run, RunCommand::Finish).await.unwrap();
+    let detail = running::get(&core.account().unwrap().storage, run).await.unwrap();
+    assert_eq!(detail.splits.len(), 1);
+    sql(&core, "UPDATE activity_sessions SET title = 'secret title', notes = 'secret notes'").await;
+    let mut files = export(&core).await;
+    let data = String::from_utf8(files["fitness/data.json"].clone()).unwrap();
+    files.insert("fitness/data.json".into(), data.replace("secret title", "secret \\u0007").into_bytes());
+    errors.push(open(&core, &files).await.unwrap_err());
+    problems::write_panic(phone.dir.path(), "0.5.0", 1, "src/runs.rs:1:2");
+    core.problems_at_start("0.5.0", Some((2, "ANR")));
     let draft_id = phone.draft(&core).await.draft_id;
     let post = PublishRequest { draft_id, caption: Some("secret caption".into()), visibility: None };
     core.publish(post).await.unwrap();

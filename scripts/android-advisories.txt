@@ -1,0 +1,1 @@
+# Advisories that do not concern this app, one per line: ID, date, reason.

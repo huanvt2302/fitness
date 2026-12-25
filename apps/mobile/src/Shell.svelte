@@ -20,6 +20,8 @@
   import Profile from './features/profile/Profile.svelte';
   import AppearanceScreen from './features/settings/AppearanceScreen.svelte';
   import DeleteData from './features/settings/DeleteData.svelte';
+  import ProblemsScreen from './features/data/ProblemsScreen.svelte';
+  import ScreenFailed from './features/data/ScreenFailed.svelte';
   import RunBar from './features/run/RunBar.svelte';
   import Settings from './features/settings/Settings.svelte';
   import ClockStrip from './lib/components/ClockStrip.svelte';
@@ -59,28 +61,32 @@
       data-current={open || undefined}
       inert={!open || question !== undefined}
     >
-      {#if route.name === 'terms'}<Terms />
-      {:else if route.name === 'appearance'}<AppearanceScreen />
-      {:else if RUNNING.includes(route.name)}<FitnessScreen route={route as FitnessRoute} />
-      {:else if state === 'SIGNED_OUT'}<Welcome />
-      {:else if state === 'NEEDS_PROFILE' && route.name !== 'delete'}<NewProfile />
-      {:else if route.name === 'feed'}<Feed />
-      {:else if route.name === 'friends'}<Friends />
-      {:else if route.name === 'activity'}<Activity />
-      {:else if route.name === 'profile'}<Profile />
-      {:else if route.name === 'compose'}<Compose />
-      {:else if route.name === 'post'}<PostView id={route.id} />
-      {:else if route.name === 'edit-post'}<EditPost id={route.id} />
-      {:else if route.name === 'report'}<ReportForm kind={route.kind} id={route.id} />
-      {:else if route.name === 'search'}<Search />
-      {:else if route.name === 'invite'}<Invite />
-      {:else if route.name === 'person'}<Person id={route.id} />
-      {:else if route.name === 'people'}<PeopleScreen filter={route.filter} />
-      {:else if route.name === 'edit-profile'}<EditProfile />
-      {:else if route.name === 'settings'}<Settings />
-      {:else if route.name === 'delete'}<DeleteData what={route.what} />
-      {:else}<FitnessScreen {route} />
-      {/if}
+      <svelte:boundary>
+        {#if route.name === 'terms'}<Terms />
+        {:else if route.name === 'appearance'}<AppearanceScreen />
+        {:else if route.name === 'problems'}<ProblemsScreen />
+        {:else if RUNNING.includes(route.name)}<FitnessScreen route={route as FitnessRoute} />
+        {:else if state === 'SIGNED_OUT'}<Welcome />
+        {:else if state === 'NEEDS_PROFILE' && route.name !== 'delete'}<NewProfile />
+        {:else if route.name === 'feed'}<Feed />
+        {:else if route.name === 'friends'}<Friends />
+        {:else if route.name === 'activity'}<Activity />
+        {:else if route.name === 'profile'}<Profile />
+        {:else if route.name === 'compose'}<Compose />
+        {:else if route.name === 'post'}<PostView id={route.id} />
+        {:else if route.name === 'edit-post'}<EditPost id={route.id} />
+        {:else if route.name === 'report'}<ReportForm kind={route.kind} id={route.id} />
+        {:else if route.name === 'search'}<Search />
+        {:else if route.name === 'invite'}<Invite />
+        {:else if route.name === 'person'}<Person id={route.id} />
+        {:else if route.name === 'people'}<PeopleScreen filter={route.filter} />
+        {:else if route.name === 'edit-profile'}<EditProfile />
+        {:else if route.name === 'settings'}<Settings />
+        {:else if route.name === 'delete'}<DeleteData what={route.what} />
+        {:else}<FitnessScreen {route} />
+        {/if}
+        {#snippet failed(error, reset)}<ScreenFailed {error} {reset} />{/snippet}
+      </svelte:boundary>
     </div>
   {/each}
   <div class="sticky bottom-0 z-10" inert={question !== undefined}>

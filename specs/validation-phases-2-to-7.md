@@ -11,6 +11,7 @@ Meaning: **PASS** was run and seen to work. **PARTLY** names what is missing. **
 | Phase 2, 2026-12-25 | 373 passed | 241 passed | Build passed |
 | Phase 3, 2026-12-26 | 391 passed | 250 passed | Build passed; `HealthReaderTest` 5 passed, 1 skipped (step totals, because the test app cannot add itself to the phone's list of step sources) |
 | Phase 4, 2026-12-26 | 428 passed | 269 passed | Build passed; `RecordingTest` 4 passed |
+| Phase 5, 2026-12-26 | 458 passed | 368 passed | Build and lint passed; all plugin tests 71 passed, 1 skipped (as in Phase 3) |
 
 Each run also includes formatting, Clippy without warnings, the check that the domain has no outside effects, `cargo deny`, ESLint, the type check, the interface build and `pnpm audit`.
 
@@ -47,3 +48,22 @@ Each run also includes formatting, Clippy without warnings, the check that the d
 | Route: ends hidden first, whole route after a tap, deleting it | PASS |
 | Battery texts for each maker | NOT RUN: need the phones |
 | Outdoors, with the screen off, for an hour, with battery use | NOT RUN: see the [field protocol](013-running-tracker/field-protocol.md) |
+
+## Phase 5: beta readiness (014)
+
+| Scenario | Result |
+|---|---|
+| Save a file, delete all records, restore it. A second file has the same records, routes and sets, byte for byte | PASS. The first try found a fault that no test had: some distances came back from the file with another last digit, so the app refused its own file. It is fixed and has a test |
+| No connection, airplane mode: the file is made without the social part, and the screen says so | PASS |
+| Cancel a restore; damaged, foreign and newer files; repeated restore; every limit of the storage | PASS in automated tests, not tapped in the app |
+| 1,000 activities with routes | PASS on this Mac: saved in 1.54 s, restored in 2.05 s, 287 MB at most (limits 10 s, 20 s, 300 MB). Not measured on a phone |
+| A crash is written down, one notice appears at the next start, the list can be deleted | PASS with a crash that Android caused. Rust panics, Kotlin exceptions and page errors: automated tests |
+| The privacy policy opens in the browser | PASS. The page itself is a draft and answers 404 |
+| `/pages/delete-account` | PASS on the local server |
+| The log holds no file name, title or note | PASS |
+| Text at 200% on a screen 320 dp wide: 24 screens without sideways scrolling, cut words or controls below 48 dp | PASS for the screens reached from the four tabs and Settings. NOT RUN: screens inside a running workout or run |
+| Accessible names and roles on every route, in both languages | PASS in automated tests. TalkBack itself NOT RUN: needs a person |
+| Android 9 | NOT RUN after Phase 1 |
+| Known faults in Android libraries | PASS: 101 libraries, none open. Newer Guava and Jackson are forced |
+
+**Release build on the emulator** (an emulator says little about a phone, so these numbers only show that nothing is badly wrong): 28.9 MB for all processors; first picture after 248 ms and first screen with its data after 680 ms (medians of 20 cold starts); 166 MB of memory with the WebView; in 60 seconds with the screen off about 0.7 s of processor time, no wake lock held by the app, no alarm and no location request.

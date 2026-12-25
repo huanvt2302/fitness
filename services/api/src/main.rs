@@ -1,7 +1,7 @@
-use std::{error::Error, net::SocketAddr, sync::Arc};
+use std::{error::Error, io::Write, net::SocketAddr, sync::Arc};
 
 use fitness_api::{
-    App, MIGRATOR,
+    App, MIGRATOR, account,
     auth::{AuthAdmin, Verifier},
     config::{Config, required},
     jobs::{Worker, reapply_deletions},
@@ -14,6 +14,7 @@ use tracing_subscriber::EnvFilter;
 
 /// `fitness-api` serves requests. `fitness-api migrate` changes the schema with a separate, stronger role.
 /// `reports` and `resolve` are for the operator. `reapply-deletions` follows the restore of a backup.
+/// `find-account` and `erase-account` answer a request for deletion by email.
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn Error>> {
     let filter = EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info"));
@@ -29,6 +30,8 @@ async fn main() -> Result<(), Box<dyn Error>> {
             reports::cli(&app(&config, Verifier::refuse_all()).await?, &args).await
         }
         Some("reapply-deletions") => reapply().await,
+        Some("find-account") => find_account().await,
+        Some("erase-account") => erase_account(args.get(1)).await,
         Some(_) => Err("unknown command".into()),
     }
 }
@@ -56,6 +59,33 @@ async fn reapply() -> Result<(), Box<dyn Error>> {
     if unreadable > 0 { Err("some lines of the deletion log could not be read".into()) } else { Ok(()) }
 }
 
+/// The address comes from standard input, so that it does not stay in the shell's history.
+async fn find_account() -> Result<(), Box<dyn Error>> {
+    let config = Config::from_env()?;
+    let admin = config.auth_admin.as_ref().ok_or("AUTH_ADMIN_URL and AUTH_ADMIN_TOKEN are not set")?;
+    let db = PgPoolOptions::new().max_connections(1).connect(&config.database_url).await?;
+    let mut address = String::new();
+    std::io::stdin().read_line(&mut address)?;
+    let text = account::find(&db, &AuthAdmin::new(admin)?, &address).await?;
+    writeln!(std::io::stdout().lock(), "{text}")?;
+    Ok(())
+}
+
+async fn erase_account(person: Option<&String>) -> Result<(), Box<dyn Error>> {
+    let person =
+        person.and_then(|text| text.parse().ok()).ok_or("usage: fitness-api erase-account <user-id>")?;
+    let config = Config::from_env()?;
+    let db = PgPoolOptions::new().max_connections(1).connect(&config.database_url).await?;
+    let is_new = account::erase(&db, person).await?;
+    let text = if is_new {
+        "accepted: the account is hidden now, and erased within days"
+    } else {
+        "already accepted"
+    };
+    writeln!(std::io::stdout().lock(), "{text}")?;
+    Ok(())
+}
+
 async fn app(config: &Config, verifier: Verifier) -> Result<App, Box<dyn Error>> {
     Ok(App {
         db: PgPoolOptions::new().max_connections(10).connect(&config.database_url).await?,
@@ -63,6 +93,7 @@ async fn app(config: &Config, verifier: Verifier) -> Result<App, Box<dyn Error>>
         verifier: Arc::new(verifier),
         limits: Arc::new(Limits::new(config.trust_cf_connecting_ip)),
         turns: Arc::default(),
+        contact: config.contact.as_deref().map(Arc::from),
     })
 }
 

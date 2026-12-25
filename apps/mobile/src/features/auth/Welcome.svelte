@@ -61,6 +61,7 @@
     <div class="flex flex-wrap justify-center">
       <Button kind="quiet" onclick={() => router.push({ name: 'appearance' })}>{t('auth.appearance')}</Button>
       <Button kind="quiet" onclick={() => router.push({ name: 'terms' })}>{t('auth.terms')}</Button>
+      <Button kind="quiet" onclick={() => router.push({ name: 'problems' })}>{t('problems.title')}</Button>
     </div>
   </div>
 </main>

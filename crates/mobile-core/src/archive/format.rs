@@ -1,0 +1,188 @@
+//! The content of the saved file. Later versions may only add fields, with `#[serde(default)]`.
+
+use fitness_contracts::{ActivityKind, DataCounts, GoalKind, MuscleGroup, OccurrenceRef, SourceKind};
+use serde::{Deserialize, Serialize};
+use uuid::Uuid;
+
+macro_rules! rows {
+    ($($name:ident { $($field:ident: $ty:ty),+ $(,)? })+) => { $(
+        #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+        #[serde(rename_all = "camelCase", deny_unknown_fields)]
+        pub struct $name { $(pub $field: $ty),+ }
+    )+ };
+}
+
+rows! {
+    // manifest.json
+    Manifest {
+        format: String,          // "fitnesscircle-export"
+        format_version: u32,     // 1
+        app_version: String,
+        created_at_ms: i64,
+        account_id: Uuid,
+        social: bool,
+    }
+
+    // fitness/data.json. Everything is sorted by creation, then ID.
+    Archive {
+        activities: Vec<ActivityRow>,
+        exercises: Vec<ExerciseRow>,
+        routines: Vec<RoutineRow>,
+        plans: Vec<PlanRow>,
+        goals: Vec<GoalRow>,
+        habits: Vec<HabitRow>,
+        steps: Vec<StepsRow>,
+        reminders: Option<RemindersRow>,
+        // Imported workouts that the person deleted. Without them, the next import would bring them back.
+        deleted_imports: Vec<OriginRow>,
+    }
+    ActivityRow {
+        id: Uuid,
+        activity_type: ActivityKind,
+        title: Option<String>,
+        source: SourceKind,
+        started_at_ms: i64,
+        ended_at_ms: i64,
+        utc_offset_minutes: i32,
+        active_ms: i64,
+        distance_m: Option<f64>,
+        avg_heart_rate_bpm: Option<i64>,
+        notes: Option<String>,
+        superseded_by: Option<Uuid>,
+        overlap_reviewed: bool,
+        occurrence: Option<OccurrenceRef>,
+        created_at_ms: i64,
+        updated_at_ms: i64,
+        // Only for GYM, else empty.
+        gym: Vec<WorkoutRow>,
+        // Only for GPS.
+        run: Option<RunRow>,
+        // Only for HEALTH_CONNECT.
+        origin: Option<OriginRow>,
+    }
+    WorkoutRow {
+        id: Uuid,
+        exercise_id: Uuid,
+        target_sets: Option<u32>,
+        target_reps: Option<u32>,
+        rest_seconds: Option<u32>,
+        sets: Vec<SetRow>,
+    }
+    SetRow { id: Uuid, reps: u32, weight_g: Option<i64>, completed_at_ms: i64 }
+    RunRow {
+        gap_ms: i64,
+        no_signal_ms: i64,
+        rejected_points: i64,
+        route_deleted_at_ms: Option<i64>,
+        // Number of points in fitness/routes/<id>.gpx. 0: there is no such file.
+        points: u32,
+        splits: Vec<SplitRow>,
+    }
+    SplitRow { distance_m: f64, active_ms: i64, pace_s_per_km: Option<u32>, has_gap: bool }
+    OriginRow {
+        external_id: String,
+        source_package: String,
+        source_name: Option<String>,
+        source_device: Option<String>,
+        source_device_kind: Option<String>,
+        start_ms: i64,
+        end_ms: i64,
+        external_modified_ms: i64,
+        imported_at_ms: i64,
+        removed_at_source_ms: Option<i64>,
+    }
+    // Own exercises only. Built-in ones have the same ID on every phone.
+    ExerciseRow {
+        id: Uuid,
+        name: String,
+        muscle_group: MuscleGroup,
+        archived_at_ms: Option<i64>,
+        created_at_ms: i64,
+        updated_at_ms: i64,
+    }
+    RoutineRow {
+        id: Uuid,
+        name: String,
+        archived_at_ms: Option<i64>,
+        created_at_ms: i64,
+        updated_at_ms: i64,
+        exercises: Vec<RoutineExerciseRow>,
+    }
+    RoutineExerciseRow {
+        id: Uuid,
+        exercise_id: Uuid,
+        target_sets: Option<u32>,
+        target_reps: Option<u32>,
+        rest_seconds: Option<u32>,
+    }
+    PlanRow {
+        id: Uuid,
+        title: String,
+        activity_type: ActivityKind,
+        routine_id: Option<Uuid>,
+        is_rest_day: bool,
+        start_date: String,
+        end_date: Option<String>,
+        local_time: String,
+        weekday_mask: i64,
+        planned_minutes: Option<i64>,
+        reminder_minutes_before: Option<i64>,
+        created_at_ms: i64,
+        updated_at_ms: i64,
+        changes: Vec<PlanChangeRow>,
+        done: Vec<PlanDoneRow>,
+    }
+    // Without a new date the workout was skipped, otherwise it was moved.
+    PlanChangeRow { original_date: String, new_date: Option<String>, new_local_time: Option<String> }
+    PlanDoneRow { original_date: String, done_at_ms: i64 }
+    GoalRow {
+        id: Uuid,
+        kind: GoalKind,
+        target: i64,
+        paused: bool,
+        effective_from: String,
+        effective_to: Option<String>,
+        created_at_ms: i64,
+    }
+    HabitRow {
+        id: Uuid,
+        name: String,
+        days_per_week: i64,
+        archived_at_ms: Option<i64>,
+        created_at_ms: i64,
+        updated_at_ms: i64,
+        days: Vec<String>,
+    }
+    StepsRow { local_date: String, steps: i64, updated_at_ms: i64 }
+    RemindersRow { enabled: bool, quiet_from: Option<String>, quiet_until: Option<String> }
+}
+
+pub const FORMAT: &str = "fitnesscircle-export";
+pub const VERSION: u32 = 1;
+
+impl Archive {
+    pub fn counts(&self) -> DataCounts {
+        let gym = self.activities.iter().flat_map(|a| &a.gym);
+        DataCounts {
+            activities: count(self.activities.len()),
+            routes: count(self.activities.iter().filter(|a| a.has_route()).count()),
+            sets: count(gym.map(|w| w.sets.len()).sum()),
+            routines: count(self.routines.len()),
+            exercises: count(self.exercises.len()),
+            plans: count(self.plans.len()),
+            goals: count(self.goals.len()),
+            habits: count(self.habits.len()),
+            step_days: count(self.steps.len()),
+        }
+    }
+}
+
+impl ActivityRow {
+    pub fn has_route(&self) -> bool {
+        self.run.as_ref().is_some_and(|run| run.points > 0)
+    }
+}
+
+pub fn count(number: usize) -> u32 {
+    u32::try_from(number).unwrap_or(u32::MAX)
+}

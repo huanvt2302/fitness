@@ -102,3 +102,26 @@ pub struct CreateCommentBody {
 pub struct ReactionBody {
     pub kind: ReactionKind,
 }
+
+/// `GET /me/export?part=`: what no other route gives a person about themselves.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+pub enum ExportPart {
+    Comments,
+    Reactions,
+    HiddenPosts,
+    Reports,
+    Account,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ExportEntry {
+    pub created_at_ms: i64,
+    /// Null when there is none, or when the person cannot see that post any more.
+    pub post_id: Option<Uuid>,
+    /// The reaction, the reason of a report, or the event for `ACCOUNT`.
+    pub value: Option<String>,
+    /// The comment, or the details of a report.
+    pub text: Option<String>,
+}

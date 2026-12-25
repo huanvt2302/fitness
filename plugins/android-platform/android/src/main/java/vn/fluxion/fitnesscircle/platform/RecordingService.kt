@@ -59,6 +59,7 @@ class RecordingService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        Crashes.watch(this)
         thread = HandlerThread("recording").apply { start() }
         worker = Handler(thread.looper)
         notifications = getSystemService(NotificationManager::class.java)

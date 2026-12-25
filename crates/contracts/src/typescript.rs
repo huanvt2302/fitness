@@ -178,6 +178,15 @@ pub fn bindings() -> String {
         HabitWeek,
         Habit,
         Goals,
+        SocialPart,
+        ProblemSource,
+        ExportPrepareRequest,
+        PageProblemRequest,
+        DataCounts,
+        DataOverview,
+        ExportReady,
+        ImportPreview,
+        Problem,
     );
     out.push_str("\nexport type Commands = {\n");
     commands!(
@@ -242,6 +251,16 @@ pub fn bindings() -> String {
         "run_get": RunRequest => RunDetail,
         "run_route": RunRouteRequest => RunRoute,
         "run_delete_route": RunRequest => RunDetail,
+        "data_overview": () => DataOverview,
+        "data_export_prepare": ExportPrepareRequest => ExportReady,
+        "data_export_save": () => bool,
+        "data_import_open": () => Option<ImportPreview>,
+        "data_import_apply": () => DataCounts,
+        "data_transfer_cancel": () => (),
+        "data_delete_local": () => DataOverview,
+        "problem_list": () => Vec<Problem>,
+        "problem_clear": () => (),
+        "problem_report": PageProblemRequest => (),
         "auth_sign_in_google": () => Option<SessionState>,
         "auth_sign_out": () => (),
         "profile_create": CreateProfileRequest => MyProfile,
@@ -283,7 +302,11 @@ pub fn bindings() -> String {
         "account_delete_content": () => bool,
         "account_delete": () => bool,
     );
-    out.push_str("};\n");
+    out.push_str("};\n\n/// Every field and reason that an error can name.\nexport const FIELD_ERRORS = [\n");
+    for (field, reason) in crate::errors::FIELD_ERRORS {
+        out.push_str(&format!("  ['{field}', '{reason}'],\n"));
+    }
+    out.push_str("] as const;\n");
     out
 }
 

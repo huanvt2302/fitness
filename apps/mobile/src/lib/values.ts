@@ -51,3 +51,6 @@ export function exerciseName({ name, isCustom }: Exercise): string {
 /** `8 × 60 kg`, or only the repetitions when no weight was entered. */
 export const setText = ({ reps, weightG }: Pick<GymSet, 'reps' | 'weightG'>): string =>
   weightG === null ? plural('gym.set.reps', reps) : t('gym.set.value', { reps, weight: kilograms(weightG) });
+
+/** Never "0 MB" for something. */
+export const megabytes = (bytes: number): string => `${formatNumber(Math.max(bytes / 1e6, 0.1), 1)} MB`;

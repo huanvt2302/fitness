@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Tauri uses this provider for the file chooser of a web page, which this app does not have. So it shares only a
+     folder that does not exist. The camera has a provider of its own. -->
 <paths xmlns:android="http://schemas.android.com/apk/res/android">
-  <external-path name="my_images" path="." />
-  <cache-path name="my_cache_images" path="." />
+  <cache-path name="unused" path="unused/" />
 </paths>

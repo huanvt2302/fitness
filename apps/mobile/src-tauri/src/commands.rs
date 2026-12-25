@@ -1,3 +1,5 @@
+use std::sync::Once;
+
 use fitness_contracts::{ActivityDto, AppStatus, IpcError, ListActivitiesRequest, Page};
 use fitness_mobile_core::{CoreError, MobileCore};
 use tauri::State;
@@ -12,7 +14,11 @@ pub(crate) fn failed(error: CoreError) -> IpcError {
 
 #[tauri::command]
 pub async fn app_status(core: State<'_, MobileCore>) -> Reply<AppStatus> {
-    core.app_status(env!("CARGO_PKG_VERSION")).await.map_err(failed)
+    static READY: Once = Once::new();
+    let status = core.app_status(env!("CARGO_PKG_VERSION")).await.map_err(failed);
+    // The first question of the interface. scripts/measure-app.sh waits for this line.
+    READY.call_once(|| eprintln!("ready"));
+    status
 }
 
 #[tauri::command]

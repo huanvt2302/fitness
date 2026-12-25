@@ -4,10 +4,12 @@ pub mod account;
 pub mod auth;
 pub mod config;
 pub mod error;
+pub mod export;
 pub mod interactions;
 pub mod jobs;
 pub mod limits;
 pub mod media;
+pub mod pages;
 pub mod people;
 pub mod posts;
 pub mod reports;
@@ -29,6 +31,8 @@ pub struct App {
     pub verifier: Arc<auth::Verifier>,
     pub limits: Arc<limits::Limits>,
     pub turns: Arc<media::Turns>,
+    /// The address on the public pages. Without it they do not exist.
+    pub contact: Option<Arc<str>>,
 }
 
 pub fn router(app: App) -> Router {
@@ -53,7 +57,9 @@ pub fn router(app: App) -> Router {
                 .merge(media::routes())
                 .merge(posts::routes())
                 .merge(interactions::routes())
-                .merge(reports::routes()),
+                .merge(reports::routes())
+                .merge(export::routes())
+                .merge(pages::routes()),
         )
         .fallback(|| async { error::ApiError::NotFound })
         .with_state(app)

@@ -2,6 +2,7 @@ import type { Language } from '../ipc';
 import { activity } from './activity';
 import { auth } from './auth';
 import { common } from './common';
+import { data } from './data';
 import { fields } from './fields';
 import { friends } from './friends';
 import { gym } from './gym';
@@ -25,6 +26,7 @@ export const parts = {
   progress,
   health,
   run,
+  data,
 };
 
 const en = {
@@ -40,6 +42,7 @@ const en = {
   ...progress.en,
   ...health.en,
   ...run.en,
+  ...data.en,
 };
 
 export type MessageKey = keyof typeof en;
@@ -57,6 +60,7 @@ const vi: Record<MessageKey, string> = {
   ...progress.vi,
   ...health.vi,
   ...run.vi,
+  ...data.vi,
 };
 
 export const messages = { en, vi };

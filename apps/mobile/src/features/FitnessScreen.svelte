@@ -5,6 +5,10 @@
   import ActivityView from './activity/ActivityView.svelte';
   import Session from './activity/Session.svelte';
   import TimerStart from './activity/TimerStart.svelte';
+  import DataScreen from './data/DataScreen.svelte';
+  import ExportScreen from './data/ExportScreen.svelte';
+  import ImportScreen from './data/ImportScreen.svelte';
+  import ProblemsScreen from './data/ProblemsScreen.svelte';
   import Exercises from './gym/Exercises.svelte';
   import ExerciseView from './gym/ExerciseView.svelte';
   import RoutineEdit from './gym/RoutineEdit.svelte';
@@ -41,5 +45,9 @@
 {:else if route.name === 'run'}<RunScreen occurrence={route.occurrence} />
 {:else if route.name === 'runs'}<Runs />
 {:else if route.name === 'run-battery'}<BatteryHelp />
+{:else if route.name === 'data'}<DataScreen />
+{:else if route.name === 'data-export'}<ExportScreen />
+{:else if route.name === 'data-import'}<ImportScreen />
+{:else if route.name === 'problems'}<ProblemsScreen />
 {:else}<HealthScreen />
 {/if}

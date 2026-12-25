@@ -9,6 +9,7 @@
   import Screen from '../../lib/components/Screen.svelte';
   import Section from '../../lib/components/Section.svelte';
   import { t } from '../../lib/i18n';
+  import { call } from '../../lib/ipc';
   import { me } from '../../lib/me.svelte';
   import { session } from '../../lib/session.svelte';
   import { signOut } from '../../lib/signOut';
@@ -17,6 +18,8 @@
 
   const loading = new Action();
   const leaving = new Action();
+  const reading = new Action();
+  const policy = () => reading.run(async () => void (await call('phone_page_open', { page: 'POLICY' })));
   const load = () => loading.read(() => me.load());
 
   onMount(() => void load());
@@ -38,7 +41,12 @@
     />
   </Section>
   <Section title={t('settings.data')}>
-    <LinkRows rows={[{ label: t('health.title'), icon: 'HEART', route: { name: 'health' } }]} />
+    <LinkRows
+      rows={[
+        { label: t('data.open'), icon: 'list', route: { name: 'data' } },
+        { label: t('health.title'), icon: 'HEART', route: { name: 'health' } },
+      ]}
+    />
   </Section>
   <Section title={t('settings.limits')}>
     <p>{t('settings.limits.does')}</p>
@@ -62,5 +70,10 @@
     <ErrorBox error={leaving.error} />
     <Button busy={leaving.busy} onclick={() => signOut(leaving)}>{t('signOut.action')}</Button>
   </Section>
+  <LinkRows rows={[{ label: t('problems.title'), icon: 'alert', route: { name: 'problems' } }]} />
+  {#if session.status?.hasPolicy}
+    <ErrorBox error={reading.error} />
+    <Button kind="quiet" busy={reading.busy} onclick={policy}>{t('settings.policy')}</Button>
+  {/if}
   <p class="text-center text-sm text-muted">{t('app.version')} {session.status?.appVersion}</p>
 </Screen>

@@ -3,9 +3,11 @@
 pub mod accounts;
 pub mod activities;
 mod api;
+mod archive;
 pub mod clock;
 mod copies;
 pub mod core;
+mod data;
 mod deletion;
 pub mod error;
 mod files;
@@ -17,6 +19,7 @@ pub mod overlap;
 mod pictures;
 pub mod plans;
 mod privacy;
+pub mod problems;
 pub mod progress;
 pub mod redact;
 pub mod reminders;
@@ -31,6 +34,7 @@ mod uploads;
 pub mod workouts;
 
 pub use accounts::Account;
+pub use archive::{MAX_ENTRIES, MAX_ENTRY_BYTES, MAX_TOTAL_BYTES, Transfer, Unpacked};
 pub use clock::{Clock, Now, SystemClock};
 pub use core::{
     AccountObserver, BuildSettings, Changes, IdentityError, IdentitySource, MobileCore, Notice, Platform,

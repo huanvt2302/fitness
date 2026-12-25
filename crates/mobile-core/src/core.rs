@@ -21,7 +21,7 @@ use crate::{
     Account, Clock, CoreError,
     accounts::{self, Step},
     api::{Call, Http},
-    copies,
+    archive, copies,
     session::Slot,
 };
 
@@ -87,6 +87,8 @@ pub struct BuildSettings {
     pub auth_url: Option<String>,
     /// `FITNESS_GOOGLE_CLIENT_ID`: the web client ID.
     pub google_client_id: Option<String>,
+    /// `FITNESS_POLICY_URL`: the page with the privacy policy.
+    pub policy_url: Option<String>,
     /// `FITNESS_DEV_ISSUER`: identity tokens come from the file `dev-id-token` instead of Google.
     #[cfg(debug_assertions)]
     pub dev_issuer: Option<String>,
@@ -122,6 +124,8 @@ pub struct Changes {
     pub posts: u64,
     /// Ask for the plan.
     pub plan: u64,
+    /// The app stopped unexpectedly last time.
+    pub stopped: bool,
     pub notice: Option<Notice>,
 }
 
@@ -155,6 +159,10 @@ pub(crate) struct Inner {
     offline: AtomicBool,
     /// IDs of comments whose answer was lost, so that sending the same text again cannot double it.
     pub comments: StdMutex<HashMap<(Uuid, String), Uuid>>,
+    /// The file that is being saved or restored.
+    pub transfers: StdMutex<archive::Transfers>,
+    /// How many problems the interface has reported since the start.
+    pub page_problems: StdMutex<u32>,
 }
 
 /// Cheap to clone. All clones share one state.
@@ -171,6 +179,9 @@ impl MobileCore {
     /// not stop the app: every command then tries again, and fails with the reason.
     pub async fn open(dir: &Path, clock: Arc<dyn Clock>, settings: BuildSettings) -> Result<Self, CoreError> {
         std::fs::create_dir_all(dir)?;
+        if let Err(error) = archive::empty_folder(dir) {
+            tracing::error!(%error, "could not empty the transfer folder");
+        }
         let opened = accounts::open_last(dir, &clock).await;
         if let Err(error) = &opened {
             tracing::error!(%error, "the records could not be opened");
@@ -198,6 +209,8 @@ impl MobileCore {
             wake: Arc::new(Notify::new()),
             offline: AtomicBool::new(false),
             comments: StdMutex::new(HashMap::new()),
+            transfers: StdMutex::default(),
+            page_problems: StdMutex::new(0),
         })))
     }
 
@@ -294,12 +307,23 @@ impl MobileCore {
             Err(CoreError::Unauthenticated) => (None, SessionState::SignedOut),
             Err(error) => return Err(error),
         };
-        Ok(AppStatus { app_version: app_version.to_owned(), schema_version, session })
+        Ok(AppStatus {
+            app_version: app_version.to_owned(),
+            schema_version,
+            session,
+            has_policy: self.policy_url().is_some(),
+        })
     }
 
     async fn open_state(&self) -> Result<(i64, SessionState), CoreError> {
         let account = self.signed_in().await?;
         Ok((account.storage.schema_version().await?, self.session_state(&account).await?))
+    }
+
+    /// The address of the privacy policy, if this build has one that is encrypted.
+    #[must_use]
+    pub fn policy_url(&self) -> Option<&str> {
+        self.0.settings.policy_url.as_deref().filter(|url| url.starts_with("https://"))
     }
 
     /// Hints that the state changed by itself.
@@ -319,6 +343,21 @@ impl MobileCore {
             false
         });
         notice
+    }
+
+    /// Whether to say that the app stopped unexpectedly last time. It is said once.
+    #[must_use]
+    pub fn take_stopped(&self) -> bool {
+        let mut stopped = false;
+        self.0.changes.send_if_modified(|c| {
+            stopped = std::mem::take(&mut c.stopped);
+            false
+        });
+        stopped
+    }
+
+    pub(crate) fn stopped_before(&self) {
+        self.0.changes.send_modify(|c| c.stopped = true);
     }
 
     pub(crate) fn session_changed(&self, notice: Option<Notice>) {

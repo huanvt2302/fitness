@@ -1,12 +1,41 @@
 //! Types shared by the interface, the mobile core and the API.
 //! `cargo run -p fitness-contracts --bin export-types` generates the TypeScript version.
 
+macro_rules! names {
+    ($($name:ident { $($variant:ident),+ $(,)? })+) => { $(
+        #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+        #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+        pub enum $name { $($variant),+ }
+    )+ };
+}
+
+macro_rules! answers {
+    ($($(#[$meta:meta])* $name:ident { $($field:ident: $ty:ty),+ $(,)? })+) => { $(
+        #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+        #[serde(rename_all = "camelCase")]
+        $(#[$meta])*
+        pub struct $name { $(pub $field: $ty),+ }
+    )+ };
+}
+
+/// Also used inside answers. Unknown fields are refused.
+macro_rules! requests {
+    ($($name:ident { $($field:ident: $ty:ty),+ $(,)? })+) => { $(
+        #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+        #[serde(rename_all = "camelCase", deny_unknown_fields)]
+        pub struct $name { $(pub $field: $ty),+ }
+    )+ };
+}
+
+pub mod data;
+pub mod errors;
 pub mod fitness;
 pub mod rest;
 pub mod running;
 pub mod social;
 pub mod typescript;
 
+pub use data::*;
 pub use fitness::*;
 pub use running::*;
 pub use social::*;
@@ -114,6 +143,8 @@ pub struct AppStatus {
     /// `null` while signed out, because no account's database is open.
     pub schema_version: Option<i64>,
     pub session: SessionState,
+    /// The build knows the address of the privacy policy.
+    pub has_policy: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -449,11 +480,13 @@ mod tests {
             app_version: "0.1.0".into(),
             schema_version: Some(1),
             session: SessionState::SignedOut,
+            has_policy: false,
         };
         let page = Page { items: vec![status], next_cursor: None };
         assert_eq!(
             serde_json::to_value(page).unwrap(),
-            serde_json::json!({"items":[{"appVersion":"0.1.0","schemaVersion":1,"session":"SIGNED_OUT"}],
+            serde_json::json!({"items":[{"appVersion":"0.1.0","schemaVersion":1,"session":"SIGNED_OUT",
+                "hasPolicy":false}],
                 "nextCursor":null})
         );
     }

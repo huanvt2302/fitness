@@ -150,6 +150,10 @@ const NEW: Uuid = Uuid::from_u128(0x99);
 const ENTRIES: &[Entry] = &[
     // Columns:                        author close friend pending declined received former stranger blocked blocker | signed out, no profile, deleting
     each("GET", "/health", nothing, "200 200 200 200 200 200 200 200 200 200 200 200 200"),
+    each("GET", "/pages/delete-account", nothing, "200 200 200 200 200 200 200 200 200 200 200 200 200"),
+    // A draft until a lawyer has read it.
+    each("GET", "/pages/privacy", nothing, "404 404 404 404 404 404 404 404 404 404 404 404 404"),
+    each("GET", "/me/export?part=COMMENTS", nothing, OWN_200),
     each("GET", "/me", nothing, "200 200 200 200 200 200 200 200 200 200 401 404 409"),
     each("POST", "/me", |w, _| json!({ "username": w.name, "displayName": w.name, "adultConfirmed": true, "termsVersion": TERMS_VERSION }),
         "200 200 200 200 200 200 200 200 200 200 401 200 409"),
@@ -296,7 +300,8 @@ const FIELDS: &str = "title status code fields field reason \
     id username displayName bio preferredActivities avatarVersion searchable defaultVisibility wordsRevision privacyRevision \
     user relationship kind isCloseFriend items nextCursor expiresAtMs \
     author caption visibility media mediaId width height publishedAtMs reactions count myReaction commentCount \
-    body createdAtMs canDelete url expiresInSeconds";
+    body createdAtMs canDelete url expiresInSeconds \
+    postId value text";
 
 /// Looks for things that no answer to `viewer` may hold.
 fn leaks(value: &Value, viewer: Option<Uuid>, found: &mut Vec<String>) {

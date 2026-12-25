@@ -6,7 +6,12 @@ import { call, CommandError, watchApp, type AppEvent, type AppStatus } from '.';
 afterEach(clearMocks);
 
 test('returns the typed result', async () => {
-  const status: AppStatus = { appVersion: '1.0.0', schemaVersion: 1, session: 'SIGNED_OUT' };
+  const status: AppStatus = {
+    appVersion: '1.0.0',
+    schemaVersion: 1,
+    hasPolicy: false,
+    session: 'SIGNED_OUT',
+  };
   mockIPC((name) => (name === 'app_status' ? status : undefined));
   const result = await call('app_status');
   expect(result).toEqual(status);

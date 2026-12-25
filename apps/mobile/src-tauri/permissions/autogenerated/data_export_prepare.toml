@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-data-export-prepare"
+description = "Enables the data_export_prepare command without any pre-configured scope."
+commands.allow = ["data_export_prepare"]
+
+[[permission]]
+identifier = "deny-data-export-prepare"
+description = "Denies the data_export_prepare command without any pre-configured scope."
+commands.deny = ["data_export_prepare"]

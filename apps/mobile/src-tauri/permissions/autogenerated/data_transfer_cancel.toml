@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-data-transfer-cancel"
+description = "Enables the data_transfer_cancel command without any pre-configured scope."
+commands.allow = ["data_transfer_cancel"]
+
+[[permission]]
+identifier = "deny-data-transfer-cancel"
+description = "Denies the data_transfer_cancel command without any pre-configured scope."
+commands.deny = ["data_transfer_cancel"]

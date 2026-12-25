@@ -6,6 +6,7 @@ mod bridge;
 mod build_settings;
 mod commands;
 mod core;
+mod data_commands;
 mod fitness_commands;
 mod health_commands;
 mod health_source;
@@ -95,6 +96,16 @@ pub fn run() {
             run_commands::run_delete_route,
             run_commands::run_watch,
             watch::app_watch,
+            data_commands::data_overview,
+            data_commands::data_export_prepare,
+            data_commands::data_export_save,
+            data_commands::data_import_open,
+            data_commands::data_import_apply,
+            data_commands::data_transfer_cancel,
+            data_commands::data_delete_local,
+            data_commands::problem_list,
+            data_commands::problem_clear,
+            data_commands::problem_report,
             social_commands::auth_sign_in_google,
             social_commands::auth_sign_out,
             social_commands::profile_create,

@@ -1,0 +1,2 @@
+# Files as people have them. Git must not change their line ends.
+crates/mobile-core/tests/files/** -text

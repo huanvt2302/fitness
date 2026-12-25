@@ -371,7 +371,7 @@ impl Import<'_> {
             // The edge of the period is not exact, because it is counted in the time of the source.
             let known: Vec<String> = sqlx::query_scalar(
                 "SELECT external_id FROM imported_health_records
-                 WHERE session_id IS NOT NULL AND start_ms > ?1 AND start_ms < ?2",
+                 WHERE session_id IS NOT NULL AND restored = 0 AND start_ms > ?1 AND start_ms < ?2",
             )
             .bind(from_ms + DAY_MS)
             .bind(self.now_ms)
@@ -396,6 +396,13 @@ impl Import<'_> {
         record: &ExternalExercise,
         allowed: &Granted,
     ) -> Result<(), CoreError> {
+        // Health Connect knows it now, so from here on its absence means that it was deleted.
+        sqlx::query(
+            "UPDATE imported_health_records SET restored = 0 WHERE external_id = ?1 AND restored = 1",
+        )
+        .bind(&record.external_id)
+        .execute(&mut *connection)
+        .await?;
         let known: Option<(Option<String>, i64)> = sqlx::query_as(
             "SELECT session_id, external_modified_ms FROM imported_health_records WHERE external_id = ?1",
         )

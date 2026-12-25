@@ -17,7 +17,7 @@ use sqlx::SqliteConnection;
 use tokio::sync::{Mutex, watch};
 use uuid::Uuid;
 
-use crate::{Clock, CoreError, MobileCore, Storage, copies, core::View, files, runs::RunService};
+use crate::{Clock, CoreError, MobileCore, Storage, copies, core::View, files, problems, runs::RunService};
 
 const ACTIVE: &str = "active-account";
 const TASK: &str = "unfinished-task";
@@ -234,6 +234,7 @@ async fn wipe_closed(dir: &Path, id: Uuid) -> Result<(), CoreError> {
 
 pub fn erase_records(dir: &Path, id: Uuid) -> Result<(), CoreError> {
     files::remove_folder(&social_folder(dir, id))?;
+    problems::erase(dir)?;
     let file = Storage::file(dir, id);
     // The question goes last. Until then, this can be repeated.
     for part in [beside(&file, "-wal"), beside(&file, "-shm"), file, question(dir, id)] {
@@ -381,6 +382,7 @@ impl MobileCore {
     /// records stay open and the rest happens when the run ends. Returns true when everything is done.
     pub(crate) async fn close(&self, account: &Arc<Account>, step: Step) -> bool {
         account.stopped.send_replace(true);
+        self.transfer_cancel();
         let sending = account.sending.lock().await;
         crate::core::locked(&self.0.comments).clear();
         let wiped = account.wipe_social(step == Step::SessionEnded).await;

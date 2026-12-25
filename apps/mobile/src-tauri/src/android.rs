@@ -15,6 +15,8 @@ use tauri_plugin_android_platform::{AlarmEntry, AndroidPlatformExt, PlatformErro
 use tokio::sync::{Mutex, OnceCell};
 use uuid::Uuid;
 
+use crate::data_commands::collect_problems;
+
 struct Android(AppHandle);
 
 /// Connects the core to Android. Commands wait until this has finished, and waiting posts are sent after it.
@@ -22,6 +24,7 @@ pub fn start(app: &AppHandle, core: MobileCore) {
     let android = Arc::new(Android(app.clone()));
     tauri::async_runtime::spawn(async move {
         show_theme(&android.0, core.settings().theme).await;
+        collect_problems(&android.0, &core).await;
         // Android ended the app before the core could take these over. No picker can be open yet.
         if let Err(error) = android.0.android_platform().photos_clear().await {
             eprintln!("old pictures could not be deleted: {error}");

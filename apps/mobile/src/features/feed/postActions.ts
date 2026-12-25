@@ -42,7 +42,7 @@ async function hide(post: Post, action: Action) {
   const done = await action.run(async () => {
     await call('post_set_hidden', { postId: post.id, on: true });
     posts.hide(post.id, true);
-    notice.show(t('post.hidden'), () => void unhide(post.id));
+    notice.show(t('post.hidden'), { label: t('app.undo'), run: () => void unhide(post.id) });
   });
   if (!done) return;
   await leaveScreen(post.id);

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-problem-clear"
+description = "Enables the problem_clear command without any pre-configured scope."
+commands.allow = ["problem_clear"]
+
+[[permission]]
+identifier = "deny-problem-clear"
+description = "Denies the problem_clear command without any pre-configured scope."
+commands.deny = ["problem_clear"]

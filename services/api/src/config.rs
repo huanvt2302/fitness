@@ -2,6 +2,8 @@ use std::{env, path::PathBuf};
 
 use thiserror::Error;
 
+use crate::pages::is_address;
+
 #[derive(Debug, Error)]
 #[error("environment variable {0} is missing or invalid")]
 pub struct ConfigError(pub &'static str);
@@ -20,6 +22,8 @@ pub struct Config {
     pub trust_cf_connecting_ip: bool,
     /// Accepted deletions are added here, to be repeated after a backup is restored. Without it, they come back.
     pub deletion_log: Option<PathBuf>,
+    /// Shown on the public pages, which do not exist without it.
+    pub contact: Option<String>,
 }
 
 pub struct AuthConfig {
@@ -86,6 +90,10 @@ impl Config {
             deletion_log: any_set(&["DELETION_LOG"])
                 .then(|| required("DELETION_LOG").map(PathBuf::from))
                 .transpose()?,
+            contact: match env::var("CONTACT_EMAIL").ok().filter(|v| !v.is_empty()) {
+                Some(address) if !is_address(&address) => return Err(ConfigError("CONTACT_EMAIL")),
+                address => address,
+            },
         })
     }
 }

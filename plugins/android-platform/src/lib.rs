@@ -1,7 +1,7 @@
 //! Android features that Rust cannot reach by itself. Contains no business rules.
 //! The WebView has no access: only Rust code holds the [`AndroidPlatform`] handle.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use tauri::{
@@ -65,6 +65,65 @@ pub struct Photo {
     pub path: PathBuf,
     pub width: u32,
     pub height: u32,
+}
+
+/// Why a file was not saved or opened. Closing the dialog is not an error.
+#[derive(Debug, Clone, PartialEq, Eq, Error)]
+pub enum TransferError {
+    #[error("another dialog is open")]
+    Busy,
+    #[error("the file cannot be read")]
+    Unreadable,
+    #[error("the file is too large")]
+    TooLarge,
+    /// On the phone or at the chosen place.
+    #[error("no free storage")]
+    StorageFull,
+    #[error("the file was not saved")]
+    NotSaved,
+    /// `Unavailable` means that the phone has no app for files.
+    #[error(transparent)]
+    Platform(PlatformError),
+}
+
+impl From<PlatformError> for TransferError {
+    fn from(error: PlatformError) -> Self {
+        let PlatformError::Failed(code) = error else { return Self::Platform(error) };
+        match &*code {
+            "BUSY" => Self::Busy,
+            "UNREADABLE_FILE" => Self::Unreadable,
+            "TOO_LARGE" => Self::TooLarge,
+            "STORAGE_FULL" => Self::StorageFull,
+            "NOT_SAVED" => Self::NotSaved,
+            _ => Self::Platform(PlatformError::Failed(code)),
+        }
+    }
+}
+
+/// What is unpacked at most. Entries whose name begins with one of `skip` are passed over.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TransferLimits {
+    pub skip: Vec<&'static str>,
+    pub max_entries: usize,
+    pub max_entry_bytes: u64,
+    pub max_total_bytes: u64,
+}
+
+/// `name` as it is in the ZIP, `path` where the entry is now.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct UnpackedEntry {
+    pub name: String,
+    pub path: PathBuf,
+    pub bytes: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LastExit {
+    pub at_ms: i64,
+    /// `CRASH`, `CRASH_NATIVE` or `ANR`.
+    pub reason: String,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -227,6 +286,33 @@ impl<R: Runtime> AndroidPlatform<R> {
         self.call("phonePageOpen", serde_json::json!({ "page": page })).await
     }
 
+    /// `Unavailable` when the phone has no browser.
+    pub async fn policy_open(&self, url: &str) -> Result<(), PlatformError> {
+        self.call("phonePageOpen", serde_json::json!({ "page": "POLICY", "url": url })).await
+    }
+
+    /// Asks for a place and packs the folder there. `false` when the person closes the dialog.
+    pub async fn transfer_save(&self, folder: &Path, name: &str) -> Result<bool, TransferError> {
+        let payload = serde_json::json!({ "folder": folder, "name": name });
+        Ok(self.call("transferSave", payload).await.map(|v: Value<_>| v.value)?)
+    }
+
+    /// Asks for a file and unpacks it into the folder. `None` when the person closes the dialog.
+    pub async fn transfer_open(
+        &self,
+        folder: &Path,
+        limits: &TransferLimits,
+    ) -> Result<Option<Vec<UnpackedEntry>>, TransferError> {
+        let mut payload = serde_json::json!(limits);
+        payload["folder"] = serde_json::json!(folder);
+        Ok(self.call("transferOpen", payload).await.map(|v: Value<_>| v.value)?)
+    }
+
+    /// The last unexpected end of the app. Always `None` below Android 11.
+    pub async fn last_exit(&self) -> Result<Option<LastExit>, PlatformError> {
+        self.call("lastExit", Nothing {}).await.map(|v: Value<_>| v.value)
+    }
+
     /// How often the phone was started, or -1 when Android does not tell.
     pub async fn boot_count(&self) -> Result<i64, PlatformError> {
         self.call("bootCount", Nothing {}).await.map(|c: BootCount| c.count)
@@ -329,6 +415,18 @@ mod tests {
         assert_eq!(photo_error("IO"), PhotoError::Platform(PlatformError::Failed("IO".into())));
         assert_eq!(PlatformError::from_code(Some("PERMISSION_DENIED")), PlatformError::PermissionDenied);
         assert_eq!(PlatformError::from_code(None), PlatformError::Failed("rejected".into()));
+    }
+
+    #[test]
+    fn a_file_that_was_not_saved_has_its_own_errors() {
+        let error = |code: &str| TransferError::from(PlatformError::from_code(Some(code)));
+        assert_eq!(error("BUSY"), TransferError::Busy);
+        assert_eq!(error("UNREADABLE_FILE"), TransferError::Unreadable);
+        assert_eq!(error("TOO_LARGE"), TransferError::TooLarge);
+        assert_eq!(error("STORAGE_FULL"), TransferError::StorageFull);
+        assert_eq!(error("NOT_SAVED"), TransferError::NotSaved);
+        assert_eq!(error("UNAVAILABLE"), TransferError::Platform(PlatformError::Unavailable));
+        assert_eq!(error("IO"), TransferError::Platform(PlatformError::Failed("IO".into())));
     }
 
     #[test]

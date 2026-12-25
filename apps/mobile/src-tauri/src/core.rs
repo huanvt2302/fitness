@@ -6,7 +6,7 @@ use fitness_mobile_core::{CoreError, MobileCore, SystemClock};
 use tokio::sync::OnceCell;
 use tracing_subscriber::{filter::Targets, fmt, layer::SubscriberExt, util::SubscriberInitExt};
 
-use crate::build_settings::build_settings;
+use crate::{build_settings::build_settings, data_commands::watch_panics};
 
 static CORE: OnceCell<MobileCore> = OnceCell::const_new();
 
@@ -42,6 +42,7 @@ fn check_opened(core: &MobileCore, dir: &Path) -> Result<(), CoreError> {
 
 async fn open(dir: &Path) -> Result<MobileCore, CoreError> {
     write_log();
+    watch_panics(dir);
     MobileCore::open(dir, Arc::new(SystemClock), build_settings()).await
 }
 

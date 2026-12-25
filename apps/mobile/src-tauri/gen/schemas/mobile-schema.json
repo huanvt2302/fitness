@@ -273,6 +273,48 @@
           "markdownDescription": "Enables the comment_list command without any pre-configured scope."
         },
         {
+          "description": "Enables the data_delete_local command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-data-delete-local",
+          "markdownDescription": "Enables the data_delete_local command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the data_export_prepare command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-data-export-prepare",
+          "markdownDescription": "Enables the data_export_prepare command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the data_export_save command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-data-export-save",
+          "markdownDescription": "Enables the data_export_save command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the data_import_apply command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-data-import-apply",
+          "markdownDescription": "Enables the data_import_apply command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the data_import_open command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-data-import-open",
+          "markdownDescription": "Enables the data_import_open command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the data_overview command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-data-overview",
+          "markdownDescription": "Enables the data_overview command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the data_transfer_cancel command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-data-transfer-cancel",
+          "markdownDescription": "Enables the data_transfer_cancel command without any pre-configured scope."
+        },
+        {
           "description": "Enables the exercise_archive command without any pre-configured scope.",
           "type": "string",
           "const": "allow-exercise-archive",
@@ -571,6 +613,24 @@
           "type": "string",
           "const": "allow-post-update",
           "markdownDescription": "Enables the post_update command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the problem_clear command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-problem-clear",
+          "markdownDescription": "Enables the problem_clear command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the problem_list command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-problem-list",
+          "markdownDescription": "Enables the problem_list command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the problem_report command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-problem-report",
+          "markdownDescription": "Enables the problem_report command without any pre-configured scope."
         },
         {
           "description": "Enables the profile_create command without any pre-configured scope.",
@@ -891,6 +951,48 @@
           "markdownDescription": "Denies the comment_list command without any pre-configured scope."
         },
         {
+          "description": "Denies the data_delete_local command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-data-delete-local",
+          "markdownDescription": "Denies the data_delete_local command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the data_export_prepare command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-data-export-prepare",
+          "markdownDescription": "Denies the data_export_prepare command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the data_export_save command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-data-export-save",
+          "markdownDescription": "Denies the data_export_save command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the data_import_apply command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-data-import-apply",
+          "markdownDescription": "Denies the data_import_apply command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the data_import_open command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-data-import-open",
+          "markdownDescription": "Denies the data_import_open command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the data_overview command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-data-overview",
+          "markdownDescription": "Denies the data_overview command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the data_transfer_cancel command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-data-transfer-cancel",
+          "markdownDescription": "Denies the data_transfer_cancel command without any pre-configured scope."
+        },
+        {
           "description": "Denies the exercise_archive command without any pre-configured scope.",
           "type": "string",
           "const": "deny-exercise-archive",
@@ -1189,6 +1291,24 @@
           "type": "string",
           "const": "deny-post-update",
           "markdownDescription": "Denies the post_update command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the problem_clear command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-problem-clear",
+          "markdownDescription": "Denies the problem_clear command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the problem_list command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-problem-list",
+          "markdownDescription": "Denies the problem_list command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the problem_report command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-problem-report",
+          "markdownDescription": "Denies the problem_report command without any pre-configured scope."
         },
         {
           "description": "Denies the profile_create command without any pre-configured scope.",

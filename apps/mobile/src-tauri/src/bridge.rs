@@ -32,7 +32,7 @@ pub fn answer(work: impl Future<Output = Reply>) -> String {
 }
 
 pub async fn append(core: &MobileCore, session: &str, samples: &str) -> Reply {
-    let samples: Vec<Sample> = serde_json::from_str(samples).map_err(|_| invalid("samples"))?;
+    let samples: Vec<Sample> = serde_json::from_str(samples).map_err(|_| invalid())?;
     to_value(open_account(core)?.runs.append(id(session)?, &samples).await?)
 }
 
@@ -41,7 +41,7 @@ pub async fn command(core: &MobileCore, session: &str, command: &str) -> Reply {
         "PAUSE" => RunCommand::Pause,
         "RESUME" => RunCommand::Resume,
         "FINISH" => RunCommand::Finish,
-        _ => return Err(invalid("command")),
+        _ => return Err(invalid()),
     };
     to_value(open_account(core)?.runs.command(id(session)?, command).await?)
 }
@@ -80,7 +80,7 @@ pub async fn answer_reminder(core: &MobileCore, zone: &str, alarm: &str, answer:
         "SNOOZE" => ReminderAnswer::Snooze,
         "SKIP" => ReminderAnswer::Skip,
         "DONE" => ReminderAnswer::Done,
-        _ => return Err(invalid("answer")),
+        _ => return Err(invalid()),
     };
     let alarms = reminders::answer(&open_account(core)?.storage, &now, alarm, answer).await?;
     core.plan_changed();
@@ -95,12 +95,12 @@ fn list(Alarms { alarms, refresh_daily }: Alarms) -> Value {
 
 /// Reminders need no boot counter.
 fn now(zone: &str) -> Result<Now, CoreError> {
-    let zone = TimeZone::get(zone).map_err(|_| invalid("zone"))?;
+    let zone = TimeZone::get(zone).map_err(|_| invalid())?;
     Ok(Now::read(&SystemClock, -1, zone))
 }
 
 fn alarm_id(text: &str) -> Result<i64, CoreError> {
-    text.parse().map_err(|_| invalid("alarmId"))
+    text.parse().map_err(|_| invalid())
 }
 
 /// The recording service ends itself after "not found".
@@ -109,11 +109,11 @@ fn open_account(core: &MobileCore) -> Result<Arc<Account>, CoreError> {
 }
 
 fn id(text: &str) -> Result<Uuid, CoreError> {
-    Uuid::parse_str(text).map_err(|_| invalid("sessionId"))
+    Uuid::parse_str(text).map_err(|_| invalid())
 }
 
-fn invalid(field: &'static str) -> CoreError {
-    ValidationError { field, reason: "invalid" }.into()
+fn invalid() -> CoreError {
+    ValidationError { field: "request", reason: "invalid" }.into()
 }
 
 fn to_value(value: impl Serialize) -> Reply {

@@ -293,7 +293,7 @@ test('a new profile picture says who can see it, and a failed save keeps the old
 });
 
 test.each([
-  ['tooLarge', 'This picture is too large'],
+  ['tooLarge', 'This file is too large'],
   ['notUploaded', 'The picture did not arrive'],
 ])('a refused profile picture is explained: %s', async (reason, text) => {
   await open('SIGNED_IN', {

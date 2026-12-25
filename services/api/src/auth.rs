@@ -13,7 +13,7 @@ use jsonwebtoken::{Algorithm, DecodingKey, Validation, decode, decode_header, jw
 use serde::Deserialize;
 use uuid::Uuid;
 
-use crate::{App, config::AuthAdminConfig, error::ApiError};
+use crate::{App, config::AuthAdminConfig, error::ApiError, pages::is_address};
 
 const AUDIENCE: &str = "authenticated";
 /// Unknown key IDs cannot make the API call the sign-in service more often than this.
@@ -205,6 +205,36 @@ impl AuthAdmin {
         }
         Err(format!("the sign-in service answered {}", status.as_u16()))
     }
+
+    /// People with exactly this email address. The filter of the service also finds parts of addresses.
+    pub async fn find_users(&self, address: &str) -> Result<Vec<Uuid>, String> {
+        if !is_address(address) {
+            return Err("this is not an email address".to_owned());
+        }
+        // The service stores addresses in lower case.
+        let filter = address.to_lowercase().replace('+', "%2B");
+        let base = self.config.url.trim_end_matches('/');
+        let request = self.http.get(format!("{base}/admin/users?per_page=1000&filter={filter}"));
+        let request = request.header("apikey", &self.config.token).bearer_auth(&self.config.token);
+        let response = request.send().await.map_err(|error| error.without_url().to_string())?;
+        if !response.status().is_success() {
+            return Err(format!("the sign-in service answered {}", response.status().as_u16()));
+        }
+        let found: FoundUsers = response.json().await.map_err(|error| error.without_url().to_string())?;
+        Ok(found.users.into_iter().filter(|u| u.email.eq_ignore_ascii_case(address)).map(|u| u.id).collect())
+    }
+}
+
+#[derive(Deserialize)]
+struct FoundUsers {
+    users: Vec<FoundUser>,
+}
+
+#[derive(Deserialize)]
+struct FoundUser {
+    id: Uuid,
+    #[serde(default)]
+    email: String,
 }
 
 /// A 404 for a wrong address, such as a missing path prefix, must not count as an erased user.

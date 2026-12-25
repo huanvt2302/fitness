@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-problem-list"
+description = "Enables the problem_list command without any pre-configured scope."
+commands.allow = ["problem_list"]
+
+[[permission]]
+identifier = "deny-problem-list"
+description = "Denies the problem_list command without any pre-configured scope."
+commands.deny = ["problem_list"]

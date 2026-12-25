@@ -75,7 +75,7 @@ impl News {
         }
     }
 
-    fn next(&mut self) -> [Option<AppEvent>; 3] {
+    fn next(&mut self) -> [Option<AppEvent>; 4] {
         // Looked at before the notice is taken: a change in between is then seen again, not missed.
         let now = *self.changes.borrow_and_update();
         let before = std::mem::replace(&mut self.told, now);
@@ -88,6 +88,7 @@ impl News {
             session,
             (now.posts != before.posts).then_some(AppEvent::PostsChanged),
             (now.plan != before.plan).then_some(AppEvent::PlanChanged),
+            self.core.take_stopped().then_some(AppEvent::AppStopped),
         ]
     }
 }

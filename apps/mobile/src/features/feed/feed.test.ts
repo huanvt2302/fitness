@@ -622,7 +622,7 @@ test('a failed post shows the reason and can be sent again or deleted', async ()
 });
 
 test.each([
-  ['field.file.tooLarge', /This picture is too large/],
+  ['field.file.tooLarge', /This file is too large/],
   ['field.file.notUploaded', /The picture did not arrive/],
 ])('a refused picture of a post is explained: %s', async (errorKey, text) => {
   await open('SIGNED_IN', { post_pending: () => [{ ...pending, state: 'FAILED', errorKey }] });

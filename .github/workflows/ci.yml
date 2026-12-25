@@ -99,3 +99,5 @@ jobs:
       - name: Android lint
         working-directory: apps/mobile/src-tauri/gen/android
         run: ./gradlew :tauri-plugin-android-platform:lintDebug
+      - name: Known vulnerabilities in Android libraries
+        run: ./scripts/check-android-libraries.sh

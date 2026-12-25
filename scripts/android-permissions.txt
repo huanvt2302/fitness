@@ -1,0 +1,21 @@
+# What the release may ask for and what other apps may reach. scripts/build-android.sh fails on any difference.
+# A new line needs its reason in docs/ANDROID_INTEGRATION.md and, for a permission, in the Play declarations.
+exported androidx.health.platform.client.impl.sdkservice.HealthDataSdkService
+exported androidx.profileinstaller.ProfileInstallReceiver
+exported com.google.android.gms.auth.api.signin.RevocationBoundService
+exported vn.fluxion.fitnesscircle.MainActivity
+exported vn.fluxion.fitnesscircle.platform.HealthPermissionUsage
+exported vn.fluxion.fitnesscircle.platform.HealthRationaleActivity
+permission android.permission.ACCESS_COARSE_LOCATION
+permission android.permission.ACCESS_FINE_LOCATION
+permission android.permission.FOREGROUND_SERVICE
+permission android.permission.FOREGROUND_SERVICE_LOCATION
+permission android.permission.INTERNET
+permission android.permission.POST_NOTIFICATIONS
+permission android.permission.RECEIVE_BOOT_COMPLETED
+permission android.permission.WAKE_LOCK
+permission android.permission.health.READ_DISTANCE
+permission android.permission.health.READ_EXERCISE
+permission android.permission.health.READ_HEART_RATE
+permission android.permission.health.READ_STEPS
+permission vn.fluxion.fitnesscircle.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION

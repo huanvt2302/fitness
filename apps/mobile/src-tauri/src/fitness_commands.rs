@@ -11,6 +11,7 @@ use tauri_plugin_android_platform::{AndroidPlatformExt, PlatformError};
 use crate::{
     android,
     commands::{Reply, failed},
+    data_commands,
     health_commands::platform_failed,
 };
 
@@ -164,8 +165,13 @@ pub async fn reminder_ask_permission(app: AppHandle, core: State<'_, MobileCore>
 }
 
 #[tauri::command]
-pub async fn phone_page_open(app: AppHandle, request: PhonePageRequest) -> Reply<()> {
+pub async fn phone_page_open(
+    app: AppHandle,
+    core: State<'_, MobileCore>,
+    request: PhonePageRequest,
+) -> Reply<()> {
     let page = match request.page {
+        PhonePage::Policy => return data_commands::policy_open(&app, &core).await,
         PhonePage::Notifications => "NOTIFICATIONS",
         PhonePage::App => "APP",
         PhonePage::Location => "LOCATION",

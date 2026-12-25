@@ -1,10 +1,11 @@
-type Content = { text: string; undo?: () => void };
+type Next = { label: string; run: () => void };
+type Content = { text: string; next?: Next };
 
 class Notice {
   content = $state.raw<Content>();
 
-  show(text: string, undo?: () => void) {
-    this.content = undo ? { text, undo } : { text };
+  show(text: string, next?: Next) {
+    this.content = next ? { text, next } : { text };
   }
 
   clear = () => (this.content = undefined);

@@ -4,7 +4,7 @@ use axum::{
     http::{StatusCode, header},
     response::{IntoResponse, Response},
 };
-use fitness_contracts::{ErrorCode, FieldError, rest::Problem};
+use fitness_contracts::{ErrorCode, FieldError, errors::expect_known, rest::Problem};
 use thiserror::Error;
 
 #[derive(Debug, Error)]
@@ -79,8 +79,10 @@ impl IntoResponse for ApiError {
                 (StatusCode::INTERNAL_SERVER_ERROR, ErrorCode::Internal)
             }
         };
-        let named =
-            |field: &str, reason: &str| FieldError { field: field.to_owned(), reason: reason.to_owned() };
+        let named = |field: &str, reason: &str| {
+            expect_known(field, reason);
+            FieldError { field: field.to_owned(), reason: reason.to_owned() }
+        };
         let fields = match &self {
             Self::Invalid(field, reason) | Self::ConflictIn(field, reason) => vec![named(field, reason)],
             Self::Outdated { words, privacy } => {

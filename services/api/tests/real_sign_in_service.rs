@@ -63,7 +63,11 @@ async fn the_service_keeps_nothing_about_an_erased_person() {
     let settings = std::fs::read_to_string(format!("{DEV}/.env.local")).unwrap();
     let token = settings.lines().find_map(|line| line.strip_prefix("DEV_ADMIN_TOKEN=")).unwrap();
     let admin = AuthAdmin::new(&AuthAdminConfig { url, token: token.to_owned() }).unwrap();
+    let address = format!("{name}@example.test");
+    assert_eq!(admin.find_users(&address.to_uppercase()).await.unwrap(), [id]);
+    assert_eq!(admin.find_users(address.strip_prefix("api").unwrap()).await.unwrap(), [] as [Uuid; 0]);
     admin.delete_user(id).await.unwrap();
+    assert_eq!(admin.find_users(&address).await.unwrap(), [] as [Uuid; 0]);
     // A repeat, as after a lost answer.
     admin.delete_user(id).await.unwrap();
     assert_eq!(traces(&db, &name, id).await, Vec::<String>::new());

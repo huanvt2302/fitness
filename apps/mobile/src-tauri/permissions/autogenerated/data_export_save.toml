@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-data-export-save"
+description = "Enables the data_export_save command without any pre-configured scope."
+commands.allow = ["data_export_save"]
+
+[[permission]]
+identifier = "deny-data-export-save"
+description = "Denies the data_export_save command without any pre-configured scope."
+commands.deny = ["data_export_save"]

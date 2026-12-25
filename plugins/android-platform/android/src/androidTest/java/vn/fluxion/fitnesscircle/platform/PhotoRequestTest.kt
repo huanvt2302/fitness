@@ -6,57 +6,24 @@ import android.graphics.Bitmap
 import android.net.Uri
 import android.provider.MediaStore
 import androidx.core.content.FileProvider
-import androidx.lifecycle.Lifecycle
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import androidx.test.platform.app.InstrumentationRegistry
 import app.tauri.plugin.Invoke
-import app.tauri.plugin.PluginManager
-import com.fasterxml.jackson.databind.ObjectMapper
 import java.io.File
-import java.util.concurrent.LinkedBlockingQueue
-import java.util.concurrent.TimeUnit
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotSame
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
-import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 
 /** The way from a tap to the answer, with a stand-in for the system's picker and camera. */
 @RunWith(AndroidJUnit4::class)
-class PhotoRequestTest {
-    private val instrumentation = InstrumentationRegistry.getInstrumentation()
-    private val context = instrumentation.targetContext
+class PhotoRequestTest : DialogTest() {
     private val originals = File(context.filesDir, "platform-camera")
-    private lateinit var plugin: PlatformPlugin
-
-    private class Call(val invoke: Invoke, private val answers: LinkedBlockingQueue<JSONObject>) {
-        fun answer(): JSONObject = checkNotNull(answers.poll(10, TimeUnit.SECONDS)) { "no answer" }
-
-        fun assertNoAnswer() = assertNull(answers.poll(1_500, TimeUnit.MILLISECONDS))
-    }
-
-    @Before
-    fun open() {
-        HostActivity.nothingInstalled = false
-        HostActivity.opened.clear()
-        openHost()
-        instrumentation.runOnMainSync {
-            plugin = PlatformPlugin(host())
-            PluginManager.load(null, "platform", plugin, "{}")
-        }
-    }
 
     @After
-    fun close() {
-        instrumentation.runOnMainSync {
-            FakePickerActivity.current?.finish()
-            HostActivity.current?.finish()
-        }
-        HostActivity.current = null
+    fun deletePictures() {
         File(context.noBackupFilesDir, "prepared-pictures").deleteRecursively()
         originals.deleteRecursively()
     }
@@ -72,7 +39,7 @@ class PhotoRequestTest {
     @Test
     fun closingThePickerOrCameraGivesNull() {
         for (command in listOf<(Invoke) -> Unit>({ plugin.photoPick(it) }, { plugin.photoCapture(it) })) {
-            val call = call(command)
+            val call = call(command = command)
             finishPicker(Activity.RESULT_CANCELED, null)
             assertTrue(call.answer().getJSONObject("ok").isNull("value"))
         }
@@ -166,19 +133,6 @@ class PhotoRequestTest {
         assertTrue(File(photo.getString("path")).isFile)
     }
 
-    private fun newCall(): Call {
-        val answers = LinkedBlockingQueue<JSONObject>()
-        val send = { id: Long, data: String ->
-            answers.add(JSONObject().put(if (id == 0L) "ok" else "error", JSONObject(data)))
-            Unit
-        }
-        return Call(Invoke(1, "test", 0, 1, send, "{}", ObjectMapper()), answers)
-    }
-
-    /** Commands run on the main thread, as in the app. */
-    private fun call(command: (Invoke) -> Unit) =
-        newCall().also { instrumentation.runOnMainSync { command(it.invoke) } }
-
     private fun samplePicture(): Uri {
         originals.mkdirs()
         return address(File(originals, "sample.jpg")).also(::writePicture)
@@ -190,29 +144,4 @@ class PhotoRequestTest {
 
     private fun address(file: File): Uri =
         FileProvider.getUriForFile(context, "${context.packageName}.platform.camera", file)
-
-    private fun finishPicker(code: Int, picture: Uri?) {
-        val picker = waitFor { FakePickerActivity.current }
-        instrumentation.runOnMainSync {
-            picker.setResult(code, picture?.let { Intent().setData(it) })
-            picker.finish()
-        }
-        waitFor { picker.takeIf { it.isDestroyed } }
-    }
-
-    private fun host(): HostActivity = checkNotNull(HostActivity.current)
-
-    private fun openHost() {
-        HostActivity.current = null
-        context.startActivity(Intent(context, HostActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        waitFor { HostActivity.current?.takeIf { it.lifecycle.currentState == Lifecycle.State.RESUMED } }
-    }
-
-    private fun <T : Any> waitFor(read: () -> T?): T {
-        repeat(100) {
-            read()?.let { return it }
-            Thread.sleep(100)
-        }
-        error("timed out")
-    }
 }

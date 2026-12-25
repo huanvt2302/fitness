@@ -4,17 +4,21 @@ use fitness_mobile_core::BuildSettings;
 
 const API_URL: Option<&str> = option_env!("FITNESS_API_URL");
 const AUTH_URL: Option<&str> = option_env!("FITNESS_AUTH_URL");
+/// The public page with the privacy policy.
+const POLICY_URL: Option<&str> = option_env!("FITNESS_POLICY_URL");
 const GOOGLE_CLIENT_ID: Option<&str> = option_env!("FITNESS_GOOGLE_CLIENT_ID");
 
 // A wrong address stops the build instead of the first sign-in.
 const _: () = assert!(is_usable(API_URL, cfg!(debug_assertions)), "FITNESS_API_URL must use https");
 const _: () = assert!(is_usable(AUTH_URL, cfg!(debug_assertions)), "FITNESS_AUTH_URL must use https");
+const _: () = assert!(is_usable(POLICY_URL, false), "FITNESS_POLICY_URL must use https");
 
 pub fn build_settings() -> BuildSettings {
     BuildSettings {
         api_url: owned(API_URL),
         auth_url: owned(AUTH_URL),
         google_client_id: owned(GOOGLE_CLIENT_ID),
+        policy_url: owned(POLICY_URL),
         #[cfg(debug_assertions)]
         dev_issuer: owned(option_env!("FITNESS_DEV_ISSUER")),
     }

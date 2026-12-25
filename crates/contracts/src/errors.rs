@@ -1,0 +1,143 @@
+//! Every field and reason that an error can name. The interface has a text for each, which a test demands.
+
+/// Sorted. A pair that is not here stops a debug build.
+pub const FIELD_ERRORS: &[(&str, &str)] = &[
+    ("acceptsTerms", "required"),
+    ("account", "deleting"),
+    ("account", "maybeDeleted"),
+    ("account", "notDeleted"),
+    ("activeMs", "outOfRange"),
+    ("activeMs", "tooShort"),
+    ("activity", "open"),
+    ("adultConfirmed", "required"),
+    ("avgHeartRateBpm", "outOfRange"),
+    ("bio", "format"),
+    ("bio", "tooLong"),
+    ("birthDate", "format"),
+    ("birthDate", "tooYoung"),
+    ("body", "format"),
+    ("body", "required"),
+    ("body", "tooLong"),
+    ("byteSize", "empty"),
+    ("caption", "format"),
+    ("caption", "tooLong"),
+    ("code", "format"),
+    ("code", "limit"),
+    ("content", "maybeDeleted"),
+    ("contentType", "unsupported"),
+    ("cursor", "invalid"),
+    ("date", "invalid"),
+    ("date", "outOfRange"),
+    ("daysPerWeek", "outOfRange"),
+    ("details", "format"),
+    ("details", "tooLong"),
+    ("displayName", "format"),
+    ("displayName", "required"),
+    ("displayName", "tooLong"),
+    ("distanceM", "invalid"),
+    ("distanceM", "outOfRange"),
+    ("endDate", "invalid"),
+    ("endDate", "outOfRange"),
+    ("endedAt", "beforeStart"),
+    ("endedAt", "outOfRange"),
+    ("endedAt", "tooLong"),
+    ("exercises", "limit"),
+    ("exercises", "required"),
+    ("file", "damaged"),
+    ("file", "newer"),
+    ("file", "notAnImage"),
+    ("file", "notOurs"),
+    ("file", "notUploaded"),
+    ("file", "tooLarge"),
+    ("fromDate", "invalid"),
+    ("google", "otherAccount"),
+    ("google", "unavailable"),
+    ("gps", "missing"),
+    ("habits", "limit"),
+    ("healthConnect", "noStore"),
+    ("healthConnect", "notConnected"),
+    ("healthConnect", "running"),
+    ("healthConnect", "unavailable"),
+    ("localTime", "invalid"),
+    ("location", "approximate"),
+    ("location", "blocked"),
+    ("location", "denied"),
+    ("location", "off"),
+    ("mediaId", "notReady"),
+    ("mediaIds", "count"),
+    ("mediaIds", "notReady"),
+    ("name", "required"),
+    ("name", "tooLong"),
+    ("newDate", "invalid"),
+    ("newDate", "outOfRange"),
+    ("newTime", "invalid"),
+    ("notes", "tooLong"),
+    ("occurrence", "done"),
+    ("occurrence", "invalid"),
+    ("originalDate", "invalid"),
+    ("otherId", "notSame"),
+    ("plannedMinutes", "outOfRange"),
+    ("plans", "limit"),
+    ("policy", "noBrowser"),
+    ("privacyRevision", "outdated"),
+    ("query", "format"),
+    ("query", "tooShort"),
+    ("quietHours", "invalid"),
+    ("reminderMinutesBefore", "outOfRange"),
+    ("reps", "outOfRange"),
+    // What Kotlin sends. The person can never see it.
+    ("request", "invalid"),
+    ("restSeconds", "outOfRange"),
+    ("run", "tooLong"),
+    ("run", "unfinished"),
+    ("schedule", "limit"),
+    ("schedule", "past"),
+    ("seconds", "outOfRange"),
+    ("sets", "limit"),
+    ("signIn", "notConfigured"),
+    ("source", "locked"),
+    ("startDate", "invalid"),
+    ("startDate", "outOfRange"),
+    ("startedAt", "inFuture"),
+    ("target", "outOfRange"),
+    ("targetReps", "outOfRange"),
+    ("targetSets", "outOfRange"),
+    ("termsVersion", "unknown"),
+    ("title", "required"),
+    ("title", "tooLong"),
+    ("toDate", "invalid"),
+    ("toDate", "outOfRange"),
+    ("toDate", "tooLong"),
+    ("transfer", "busy"),
+    ("transfer", "full"),
+    ("transfer", "gone"),
+    ("transfer", "noFiles"),
+    ("transfer", "notSaved"),
+    ("username", "format"),
+    ("username", "taken"),
+    ("utcOffsetMinutes", "outOfRange"),
+    ("weekdays", "invalid"),
+    ("weightG", "outOfRange"),
+    ("wordsRevision", "outdated"),
+];
+
+/// For the places through which every error leaves this program.
+pub fn expect_known(field: &str, reason: &str) {
+    debug_assert!(is_known(field, reason), "{field}/{reason} is missing in FIELD_ERRORS");
+}
+
+#[must_use]
+pub fn is_known(field: &str, reason: &str) -> bool {
+    FIELD_ERRORS.binary_search(&(field, reason)).is_ok()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_list_is_sorted_and_searched() {
+        assert!(FIELD_ERRORS.is_sorted() && FIELD_ERRORS.windows(2).all(|two| two[0] != two[1]));
+        assert!(is_known("transfer", "busy") && !is_known("transfer", "other"));
+    }
+}

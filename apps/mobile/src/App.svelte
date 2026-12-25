@@ -7,6 +7,8 @@
   import { watchApp, type AppEvent } from './lib/ipc';
   import { fitness } from './lib/fitness.svelte';
   import { health } from './lib/health.svelte';
+  import { t } from './lib/i18n';
+  import { notice } from './lib/notice.svelte';
   import { posts } from './lib/posts.svelte';
   import { router } from './lib/router.svelte';
   import { session } from './lib/session.svelte';
@@ -23,8 +25,14 @@
   function changed(event: AppEvent) {
     if (event === 'POSTS_CHANGED') posts.pendingChanged();
     else if (event === 'PLAN_CHANGED') fitness.changed();
+    else if (event === 'APP_STOPPED') notice.show(t('problems.notice'), toProblems());
     else void session.follow(event);
   }
+
+  const toProblems = () => ({
+    label: t('problems.show'),
+    run: () => void router.push({ name: 'problems' }),
+  });
 
   /** The clocks and the day may be different when the app comes back to the front. */
   function seen() {

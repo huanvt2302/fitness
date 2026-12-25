@@ -124,6 +124,8 @@ test('too many habits are explained and the name stays', async () => {
   await tap('New habit');
   await type('Name', 'Walk');
   await tap('Save');
-  expect(await page().findByText('At most 20 habits are possible.')).toBeInTheDocument();
+  expect(
+    await page().findByText('There would be more than 20 habits. Archive some first.'),
+  ).toBeInTheDocument();
   expect(page().getByLabelText('Name')).toHaveValue('Walk');
 });

@@ -1,0 +1,299 @@
+{
+  "activities": [
+    {
+      "id": "20000000-0000-4000-8000-000000000001",
+      "activityType": "GYM",
+      "title": "Lưng và tay",
+      "source": "GYM",
+      "startedAtMs": 1700000000000,
+      "endedAtMs": 1700003600000,
+      "utcOffsetMinutes": 420,
+      "activeMs": 3000000,
+      "distanceM": null,
+      "avgHeartRateBpm": null,
+      "notes": "Dòng 1\ndòng 2",
+      "supersededBy": null,
+      "overlapReviewed": false,
+      "occurrence": {
+        "scheduleId": "10000000-0000-4000-8000-000000000005",
+        "originalDate": "2026-12-09"
+      },
+      "createdAtMs": 1700000000010,
+      "updatedAtMs": 1700003600000,
+      "gym": [
+        {
+          "id": "20000000-0000-4000-8000-000000000011",
+          "exerciseId": "10000000-0000-4000-8000-000000000001",
+          "targetSets": 3,
+          "targetReps": 8,
+          "restSeconds": 60,
+          "sets": [
+            {
+              "id": "20000000-0000-4000-8000-000000000021",
+              "reps": 8,
+              "weightG": 82500,
+              "completedAtMs": 1700000300000
+            },
+            {
+              "id": "20000000-0000-4000-8000-000000000022",
+              "reps": 6,
+              "weightG": null,
+              "completedAtMs": 1700000600000
+            }
+          ]
+        },
+        {
+          "id": "20000000-0000-4000-8000-000000000012",
+          "exerciseId": "00000000-0000-4000-8000-000000000005",
+          "targetSets": null,
+          "targetReps": null,
+          "restSeconds": null,
+          "sets": []
+        }
+      ],
+      "run": null,
+      "origin": null
+    },
+    {
+      "id": "20000000-0000-4000-8000-000000000002",
+      "activityType": "RUNNING",
+      "title": null,
+      "source": "GPS",
+      "startedAtMs": 1700017200000,
+      "endedAtMs": 1700020800000,
+      "utcOffsetMinutes": -210,
+      "activeMs": 3500000,
+      "distanceM": 8123.456789012345,
+      "avgHeartRateBpm": null,
+      "notes": null,
+      "supersededBy": null,
+      "overlapReviewed": false,
+      "occurrence": null,
+      "createdAtMs": 1700000000020,
+      "updatedAtMs": 1700020800000,
+      "gym": [],
+      "run": {
+        "gapMs": 12000,
+        "noSignalMs": 31000,
+        "rejectedPoints": 7,
+        "routeDeletedAtMs": null,
+        "points": 4,
+        "splits": [
+          {
+            "distanceM": 1000.0,
+            "activeMs": 300000,
+            "paceSPerKm": 300,
+            "hasGap": false
+          },
+          {
+            "distanceM": 123.456,
+            "activeMs": 40000,
+            "paceSPerKm": null,
+            "hasGap": true
+          }
+        ]
+      },
+      "origin": null
+    },
+    {
+      "id": "20000000-0000-4000-8000-000000000003",
+      "activityType": "RUNNING",
+      "title": "Watch",
+      "source": "HEALTH_CONNECT",
+      "startedAtMs": 1700017260000,
+      "endedAtMs": 1700020700000,
+      "utcOffsetMinutes": -210,
+      "activeMs": 3440000,
+      "distanceM": 8000.5,
+      "avgHeartRateBpm": 151,
+      "notes": null,
+      "supersededBy": "20000000-0000-4000-8000-000000000002",
+      "overlapReviewed": true,
+      "occurrence": null,
+      "createdAtMs": 1700000000030,
+      "updatedAtMs": 1700020900000,
+      "gym": [],
+      "run": null,
+      "origin": {
+        "externalId": "hc-kept",
+        "sourcePackage": "test.watch",
+        "sourceName": "Đồng hồ",
+        "sourceDevice": "Model X",
+        "sourceDeviceKind": "WATCH",
+        "startMs": 1700017260000,
+        "endMs": 1700020700000,
+        "externalModifiedMs": 5,
+        "importedAtMs": 1700020900000,
+        "removedAtSourceMs": 1700030000000
+      }
+    },
+    {
+      "id": "20000000-0000-4000-8000-000000000004",
+      "activityType": "SWIMMING",
+      "title": null,
+      "source": "MANUAL",
+      "startedAtMs": 1700100000000,
+      "endedAtMs": 1700101800000,
+      "utcOffsetMinutes": 0,
+      "activeMs": 1800000,
+      "distanceM": 0.0,
+      "avgHeartRateBpm": null,
+      "notes": null,
+      "supersededBy": null,
+      "overlapReviewed": false,
+      "occurrence": null,
+      "createdAtMs": 1700000000040,
+      "updatedAtMs": 1700101800000,
+      "gym": [],
+      "run": null,
+      "origin": null
+    }
+  ],
+  "exercises": [
+    {
+      "id": "10000000-0000-4000-8000-000000000001",
+      "name": "Kéo tạ \"đặc biệt\", =1+1",
+      "muscleGroup": "BACK",
+      "archivedAtMs": null,
+      "createdAtMs": 1700000000001,
+      "updatedAtMs": 1700000000002
+    }
+  ],
+  "routines": [
+    {
+      "id": "10000000-0000-4000-8000-000000000002",
+      "name": "Ngày kéo",
+      "archivedAtMs": 1700000005000,
+      "createdAtMs": 1700000000001,
+      "updatedAtMs": 1700000000002,
+      "exercises": [
+        {
+          "id": "10000000-0000-4000-8000-000000000004",
+          "exerciseId": "00000000-0000-4000-8000-000000000007",
+          "targetSets": null,
+          "targetReps": 8,
+          "restSeconds": null
+        },
+        {
+          "id": "10000000-0000-4000-8000-000000000003",
+          "exerciseId": "10000000-0000-4000-8000-000000000001",
+          "targetSets": 3,
+          "targetReps": null,
+          "restSeconds": 90
+        }
+      ]
+    }
+  ],
+  "plans": [
+    {
+      "id": "10000000-0000-4000-8000-000000000005",
+      "title": "Tập lưng",
+      "activityType": "GYM",
+      "routineId": "10000000-0000-4000-8000-000000000002",
+      "isRestDay": false,
+      "startDate": "2026-12-01",
+      "endDate": null,
+      "localTime": "18:30",
+      "weekdayMask": 21,
+      "plannedMinutes": 60,
+      "reminderMinutesBefore": 30,
+      "createdAtMs": 1700000000001,
+      "updatedAtMs": 1700000000002,
+      "changes": [
+        {
+          "originalDate": "2026-12-02",
+          "newDate": null,
+          "newLocalTime": null
+        },
+        {
+          "originalDate": "2026-12-04",
+          "newDate": "2026-12-05",
+          "newLocalTime": "09:15"
+        }
+      ],
+      "done": [
+        {
+          "originalDate": "2026-12-07",
+          "doneAtMs": 1700000009000
+        }
+      ]
+    },
+    {
+      "id": "10000000-0000-4000-8000-000000000006",
+      "title": "",
+      "activityType": "OTHER",
+      "routineId": null,
+      "isRestDay": true,
+      "startDate": "2026-12-01",
+      "endDate": "2026-12-31",
+      "localTime": "07:00",
+      "weekdayMask": 64,
+      "plannedMinutes": null,
+      "reminderMinutesBefore": null,
+      "createdAtMs": 1700000000002,
+      "updatedAtMs": 1700000000002,
+      "changes": [],
+      "done": []
+    }
+  ],
+  "goals": [
+    {
+      "id": "30000000-0000-4000-8000-000000000001",
+      "kind": "WEEKLY_WORKOUTS",
+      "target": 3,
+      "paused": false,
+      "effectiveFrom": "2026-11-30",
+      "effectiveTo": "2026-12-13",
+      "createdAtMs": 1700000000001
+    },
+    {
+      "id": "30000000-0000-4000-8000-000000000002",
+      "kind": "WEEKLY_WORKOUTS",
+      "target": 4,
+      "paused": true,
+      "effectiveFrom": "2026-12-14",
+      "effectiveTo": null,
+      "createdAtMs": 1700000000002
+    }
+  ],
+  "habits": [
+    {
+      "id": "30000000-0000-4000-8000-000000000003",
+      "name": "Uống nước",
+      "daysPerWeek": 5,
+      "archivedAtMs": null,
+      "createdAtMs": 1700000000001,
+      "updatedAtMs": 1700000000002,
+      "days": [
+        "2026-12-01",
+        "2026-12-02"
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "localDate": "2026-12-01",
+      "steps": 12345,
+      "updatedAtMs": 1700000000001
+    }
+  ],
+  "reminders": {
+    "enabled": true,
+    "quietFrom": "22:00",
+    "quietUntil": "07:00"
+  },
+  "deletedImports": [
+    {
+      "externalId": "hc-deleted",
+      "sourcePackage": "test.watch",
+      "sourceName": null,
+      "sourceDevice": null,
+      "sourceDeviceKind": null,
+      "startMs": 1700200000000,
+      "endMs": 1700200600000,
+      "externalModifiedMs": 6,
+      "importedAtMs": 1700020900001,
+      "removedAtSourceMs": null
+    }
+  ]
+}

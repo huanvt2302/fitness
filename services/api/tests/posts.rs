@@ -746,6 +746,7 @@ fn operator(db: &PgPool) -> App {
         verifier: Arc::new(Verifier::refuse_all()),
         limits: Arc::default(),
         turns: Arc::default(),
+        contact: None,
     }
 }
 

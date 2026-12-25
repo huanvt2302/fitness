@@ -169,7 +169,7 @@ export async function open(state: SessionState, handlers: Handlers = {}) {
   let watcher: Watcher | undefined;
   let runWatcher: { onmessage: (run: ActiveRun | null) => void } | undefined;
   const all: Handlers = {
-    app_status: () => ({ appVersion: '9.8.7', schemaVersion: 6, session: state }),
+    app_status: () => ({ appVersion: '9.8.7', schemaVersion: 7, hasPolicy: true, session: state }),
     settings_update: (value) => value,
     profile_me: () => own(),
     feed_list: () => ({ ...empty, savedAtMs: null }),

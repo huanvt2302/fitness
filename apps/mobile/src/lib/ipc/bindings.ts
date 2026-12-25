@@ -13,7 +13,11 @@ export type AppStatus = { appVersion: string,
 /**
  * `null` while signed out, because no account's database is open.
  */
-schemaVersion: number | null, session: SessionState, };
+schemaVersion: number | null, session: SessionState, 
+/**
+ * The build knows the address of the privacy policy.
+ */
+hasPolicy: boolean, };
 export type ActivityType = "GYM" | "RUNNING" | "WALKING" | "CYCLING" | "SWIMMING" | "OTHER";
 export type DataSource = "MANUAL" | "TIMER" | "GYM" | "GPS" | "HEALTH_CONNECT";
 export type CreateActivityRequest = { activityType: ActivityType, title: string | null, startedAtMs: number, endedAtMs: number, utcOffsetMinutes: number, activeMs: number, distanceM: number | null, notes: string | null, 
@@ -269,12 +273,12 @@ export type ReportRequest = { targetKind: ReportTarget, targetId: string, reason
 export type Language = "SYSTEM" | "EN" | "VI";
 export type Theme = "SYSTEM" | "LIGHT" | "DARK";
 export type Settings = { language: Language, theme: Theme, };
-export type AppEvent = "SESSION_CHANGED" | "SESSION_ENDED" | "ACCOUNT_DELETING" | "DELETION_REFUSED" | "POSTS_CHANGED" | "PLAN_CHANGED";
+export type AppEvent = "SESSION_CHANGED" | "SESSION_ENDED" | "APP_STOPPED" | "ACCOUNT_DELETING" | "DELETION_REFUSED" | "POSTS_CHANGED" | "PLAN_CHANGED";
 export type EditScope = "ALL" | "GYM" | "WORDS" | "NOTES";
 export type MuscleGroup = "CHEST" | "BACK" | "LEGS" | "SHOULDERS" | "ARMS" | "CORE" | "FULL_BODY";
 export type OccurrenceStatus = "PLANNED" | "IN_PROGRESS" | "DONE" | "SKIPPED" | "REST" | "PAST";
 export type OccurrenceAction = "SKIP" | "MOVE" | "DONE" | "RESTORE";
-export type PhonePage = "NOTIFICATIONS" | "APP" | "LOCATION";
+export type PhonePage = "NOTIFICATIONS" | "APP" | "LOCATION" | "POLICY";
 export type PeriodKind = "WEEK" | "MONTH";
 export type ActivityRecordKind = "LONGEST_RUN" | "FASTEST_RUN" | "LONGEST_WORKOUT";
 export type GoalKind = "WEEKLY_WORKOUTS" | "WEEKLY_MINUTES" | "WEEKLY_RUN_DISTANCE";
@@ -332,6 +336,15 @@ export type Goal = { kind: GoalKind, target: number, paused: boolean, weeks: Arr
 export type HabitWeek = { weekStart: string, days: number, };
 export type Habit = { id: string, name: string, daysPerWeek: number, checkedDates: Array<string>, weeks: Array<HabitWeek>, };
 export type Goals = { today: string, goals: Array<Goal>, habits: Array<Habit>, };
+export type SocialPart = "INCLUDED" | "LEFT_OUT" | "OFFLINE" | "FAILED";
+export type ProblemSource = "PAGE" | "APP" | "ANDROID" | "SYSTEM";
+export type ExportPrepareRequest = { withSocial: boolean, };
+export type PageProblemRequest = { place: string, };
+export type DataCounts = { activities: number, routes: number, sets: number, routines: number, exercises: number, plans: number, goals: number, habits: number, stepDays: number, };
+export type DataOverview = { counts: DataCounts, imported: number, firstDate: string | null, databaseBytes: number, lastExportAtMs: number | null, };
+export type ExportReady = { counts: DataCounts, social: SocialPart, posts: number, bytes: number, openLeftOut: boolean, leftOut: number, };
+export type ImportPreview = { createdAtMs: number, appVersion: string, sameAccount: boolean, inFile: DataCounts, toAdd: DataCounts, };
+export type Problem = { atMs: number, appVersion: string, source: ProblemSource, place: string, };
 
 export type Commands = {
   app_status: { request: null; response: AppStatus };
@@ -394,6 +407,16 @@ export type Commands = {
   run_get: { request: RunRequest; response: RunDetail };
   run_route: { request: RunRouteRequest; response: RunRoute };
   run_delete_route: { request: RunRequest; response: RunDetail };
+  data_overview: { request: null; response: DataOverview };
+  data_export_prepare: { request: ExportPrepareRequest; response: ExportReady };
+  data_export_save: { request: null; response: boolean };
+  data_import_open: { request: null; response: ImportPreview | null };
+  data_import_apply: { request: null; response: DataCounts };
+  data_transfer_cancel: { request: null; response: null };
+  data_delete_local: { request: null; response: DataOverview };
+  problem_list: { request: null; response: Array<Problem> };
+  problem_clear: { request: null; response: null };
+  problem_report: { request: PageProblemRequest; response: null };
   auth_sign_in_google: { request: null; response: SessionState | null };
   auth_sign_out: { request: null; response: null };
   profile_create: { request: CreateProfileRequest; response: MyProfile };
@@ -435,3 +458,123 @@ export type Commands = {
   account_delete_content: { request: null; response: boolean };
   account_delete: { request: null; response: boolean };
 };
+
+/// Every field and reason that an error can name.
+export const FIELD_ERRORS = [
+  ['acceptsTerms', 'required'],
+  ['account', 'deleting'],
+  ['account', 'maybeDeleted'],
+  ['account', 'notDeleted'],
+  ['activeMs', 'outOfRange'],
+  ['activeMs', 'tooShort'],
+  ['activity', 'open'],
+  ['adultConfirmed', 'required'],
+  ['avgHeartRateBpm', 'outOfRange'],
+  ['bio', 'format'],
+  ['bio', 'tooLong'],
+  ['birthDate', 'format'],
+  ['birthDate', 'tooYoung'],
+  ['body', 'format'],
+  ['body', 'required'],
+  ['body', 'tooLong'],
+  ['byteSize', 'empty'],
+  ['caption', 'format'],
+  ['caption', 'tooLong'],
+  ['code', 'format'],
+  ['code', 'limit'],
+  ['content', 'maybeDeleted'],
+  ['contentType', 'unsupported'],
+  ['cursor', 'invalid'],
+  ['date', 'invalid'],
+  ['date', 'outOfRange'],
+  ['daysPerWeek', 'outOfRange'],
+  ['details', 'format'],
+  ['details', 'tooLong'],
+  ['displayName', 'format'],
+  ['displayName', 'required'],
+  ['displayName', 'tooLong'],
+  ['distanceM', 'invalid'],
+  ['distanceM', 'outOfRange'],
+  ['endDate', 'invalid'],
+  ['endDate', 'outOfRange'],
+  ['endedAt', 'beforeStart'],
+  ['endedAt', 'outOfRange'],
+  ['endedAt', 'tooLong'],
+  ['exercises', 'limit'],
+  ['exercises', 'required'],
+  ['file', 'damaged'],
+  ['file', 'newer'],
+  ['file', 'notAnImage'],
+  ['file', 'notOurs'],
+  ['file', 'notUploaded'],
+  ['file', 'tooLarge'],
+  ['fromDate', 'invalid'],
+  ['google', 'otherAccount'],
+  ['google', 'unavailable'],
+  ['gps', 'missing'],
+  ['habits', 'limit'],
+  ['healthConnect', 'noStore'],
+  ['healthConnect', 'notConnected'],
+  ['healthConnect', 'running'],
+  ['healthConnect', 'unavailable'],
+  ['localTime', 'invalid'],
+  ['location', 'approximate'],
+  ['location', 'blocked'],
+  ['location', 'denied'],
+  ['location', 'off'],
+  ['mediaId', 'notReady'],
+  ['mediaIds', 'count'],
+  ['mediaIds', 'notReady'],
+  ['name', 'required'],
+  ['name', 'tooLong'],
+  ['newDate', 'invalid'],
+  ['newDate', 'outOfRange'],
+  ['newTime', 'invalid'],
+  ['notes', 'tooLong'],
+  ['occurrence', 'done'],
+  ['occurrence', 'invalid'],
+  ['originalDate', 'invalid'],
+  ['otherId', 'notSame'],
+  ['plannedMinutes', 'outOfRange'],
+  ['plans', 'limit'],
+  ['policy', 'noBrowser'],
+  ['privacyRevision', 'outdated'],
+  ['query', 'format'],
+  ['query', 'tooShort'],
+  ['quietHours', 'invalid'],
+  ['reminderMinutesBefore', 'outOfRange'],
+  ['reps', 'outOfRange'],
+  ['request', 'invalid'],
+  ['restSeconds', 'outOfRange'],
+  ['run', 'tooLong'],
+  ['run', 'unfinished'],
+  ['schedule', 'limit'],
+  ['schedule', 'past'],
+  ['seconds', 'outOfRange'],
+  ['sets', 'limit'],
+  ['signIn', 'notConfigured'],
+  ['source', 'locked'],
+  ['startDate', 'invalid'],
+  ['startDate', 'outOfRange'],
+  ['startedAt', 'inFuture'],
+  ['target', 'outOfRange'],
+  ['targetReps', 'outOfRange'],
+  ['targetSets', 'outOfRange'],
+  ['termsVersion', 'unknown'],
+  ['title', 'required'],
+  ['title', 'tooLong'],
+  ['toDate', 'invalid'],
+  ['toDate', 'outOfRange'],
+  ['toDate', 'tooLong'],
+  ['transfer', 'busy'],
+  ['transfer', 'full'],
+  ['transfer', 'gone'],
+  ['transfer', 'noFiles'],
+  ['transfer', 'notSaved'],
+  ['username', 'format'],
+  ['username', 'taken'],
+  ['utcOffsetMinutes', 'outOfRange'],
+  ['weekdays', 'invalid'],
+  ['weightG', 'outOfRange'],
+  ['wordsRevision', 'outdated'],
+] as const;

@@ -1,8 +1,9 @@
 import { afterEach, expect, test } from 'vitest';
 
-import { messages, parts, pickLocale, plural, t, translateKey, useLanguage } from '.';
+import { isMessageKey, messages, parts, pickLocale, plural, t, translateKey, useLanguage } from '.';
 import { describe } from '../errors';
 import type { IpcError } from '../ipc';
+import { FIELD_ERRORS } from '../ipc/bindings';
 
 afterEach(() => useLanguage('EN'));
 
@@ -63,4 +64,20 @@ test('an unreadable picture has its own text in both languages', () => {
   expect(describe(error)).toMatch(/cannot be used as a picture/);
   useLanguage('VI');
   expect(describe(error)).toMatch(/Không dùng được tệp này/);
+});
+
+/** Pairs without a text of their own, by the reason why the text for the reason is enough. */
+const GENERAL = {
+  'The screen offers only valid values, so nobody can cause it by hand.':
+    'adultConfirmed.required byteSize.empty contentType.unsupported cursor.invalid date.invalid date.outOfRange endDate.invalid fromDate.invalid localTime.invalid mediaId.notReady mediaIds.count newDate.invalid newTime.invalid occurrence.invalid originalDate.invalid plannedMinutes.outOfRange reminderMinutesBefore.outOfRange request.invalid restSeconds.outOfRange startDate.invalid toDate.invalid toDate.outOfRange toDate.tooLong utcOffsetMinutes.outOfRange weekdays.invalid distanceM.invalid',
+  'It stands beside the one field that it is about.':
+    'activeMs.outOfRange avgHeartRateBpm.outOfRange bio.format body.format caption.format daysPerWeek.outOfRange details.format displayName.format displayName.required distanceM.outOfRange endedAt.beforeStart endedAt.outOfRange name.required name.tooLong notes.tooLong sets.limit target.outOfRange targetReps.outOfRange targetSets.outOfRange title.required title.tooLong',
+};
+
+test('every error that Rust can name has a text', () => {
+  const general = Object.values(GENERAL).flatMap((pairs) => pairs.split(' '));
+  const without = FIELD_ERRORS.map(([field, reason]) => `${field}.${reason}`).filter(
+    (pair) => !isMessageKey(`field.${pair}`),
+  );
+  expect(without.sort()).toEqual(general.sort());
 });

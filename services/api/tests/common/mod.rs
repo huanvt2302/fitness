@@ -22,6 +22,7 @@ use tokio::sync::Semaphore;
 use tower::ServiceExt;
 use uuid::Uuid;
 
+pub const CONTACT: &str = "invented.contact@example.test";
 pub const ISSUER: &str = "https://auth.test";
 pub const NOW_OFFSET_HOUR: i64 = 3600;
 
@@ -164,6 +165,7 @@ fn app_of(db: &PgPool, store: Option<Store>) -> Router {
         verifier: Arc::new(verifier),
         limits: Arc::default(),
         turns: Arc::default(),
+        contact: Some(CONTACT.into()),
     })
 }
 

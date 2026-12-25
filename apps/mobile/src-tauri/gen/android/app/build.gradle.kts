@@ -1,4 +1,7 @@
 import java.util.Properties
+import org.gradle.api.artifacts.component.ModuleComponentIdentifier
+import org.gradle.api.artifacts.result.ResolvedComponentResult
+import org.gradle.api.artifacts.result.ResolvedDependencyResult
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -77,9 +80,33 @@ dependencies {
     implementation("androidx.activity:activity-ktx:1.10.1")
     implementation("com.google.android.material:material:1.12.0")
     implementation("androidx.lifecycle:lifecycle-process:2.10.0")
+    constraints {
+        // Google sign-in brings 31.1, which has known vulnerabilities.
+        implementation("com.google.guava:guava:33.7.2-android")
+        // Tauri brings 2.15.3, which has known vulnerabilities. Jackson carries every message to a plugin.
+        for (part in listOf("jackson-databind", "jackson-core", "jackson-annotations")) {
+            implementation("com.fasterxml.jackson.core:$part:2.18.13")
+        }
+    }
     testImplementation("junit:junit:4.13.2")
     androidTestImplementation("androidx.test.ext:junit:1.3.0")
     androidTestImplementation("androidx.test:runner:1.7.0")
 }
 
 apply(from = file("tauri.build.gradle.kts"))
+
+/** For scripts/check-android-libraries.sh: every library in the release, also those that others bring. */
+tasks.register("listReleaseLibraries") {
+    val libraries = configurations.named("universalReleaseRuntimeClasspath").flatMap { it.incoming.resolutionResult.rootComponent }
+    doLast {
+        val open = ArrayDeque(listOf(libraries.get()))
+        val seen = mutableSetOf<ResolvedComponentResult>()
+        while (open.isNotEmpty()) {
+            val component = open.removeFirst()
+            if (!seen.add(component)) continue
+            open += component.dependencies.filterIsInstance<ResolvedDependencyResult>().map { it.selected }
+        }
+        seen.map { it.id }.filterIsInstance<ModuleComponentIdentifier>()
+            .map { "${it.group}:${it.module}:${it.version}" }.sorted().forEach { println("library $it") }
+    }
+}

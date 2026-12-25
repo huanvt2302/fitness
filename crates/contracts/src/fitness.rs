@@ -7,38 +7,13 @@ use uuid::Uuid;
 
 use crate::{ActivityDto, ActivityKind, RunState, SourceKind};
 
-macro_rules! names {
-    ($($name:ident { $($variant:ident),+ $(,)? })+) => { $(
-        #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
-        #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
-        pub enum $name { $($variant),+ }
-    )+ };
-}
-
-macro_rules! answers {
-    ($($name:ident { $($field:ident: $ty:ty),+ $(,)? })+) => { $(
-        #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
-        #[serde(rename_all = "camelCase")]
-        pub struct $name { $(pub $field: $ty),+ }
-    )+ };
-}
-
-/// Also used inside answers. Unknown fields are refused.
-macro_rules! requests {
-    ($($name:ident { $($field:ident: $ty:ty),+ $(,)? })+) => { $(
-        #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
-        #[serde(rename_all = "camelCase", deny_unknown_fields)]
-        pub struct $name { $(pub $field: $ty),+ }
-    )+ };
-}
-
 names! {
     // What may be changed: everything; all but type and distance; title and notes; notes.
     EditScope { All, Gym, Words, Notes }
     MuscleGroup { Chest, Back, Legs, Shoulders, Arms, Core, FullBody }
     OccurrenceStatus { Planned, InProgress, Done, Skipped, Rest, Past }
     OccurrenceAction { Skip, Move, Done, Restore }
-    PhonePage { Notifications, App, Location }
+    PhonePage { Notifications, App, Location, Policy }
     PeriodKind { Week, Month }
     ActivityRecordKind { LongestRun, FastestRun, LongestWorkout }
     GoalKind { WeeklyWorkouts, WeeklyMinutes, WeeklyRunDistance }

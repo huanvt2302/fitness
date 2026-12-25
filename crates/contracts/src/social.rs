@@ -249,6 +249,8 @@ choice!(
         SessionChanged,
         /// The session ended by itself, for example because it was closed on another phone.
         SessionEnded,
+        // The app stopped unexpectedly last time.
+        AppStopped,
         AccountDeleting,
         /// The server refused to delete the account. Nothing was deleted.
         DeletionRefused,

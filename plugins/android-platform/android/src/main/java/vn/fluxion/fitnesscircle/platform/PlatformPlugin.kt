@@ -36,6 +36,7 @@ import app.tauri.plugin.Invoke
 import app.tauri.plugin.JSObject
 import app.tauri.plugin.Plugin
 import app.tauri.plugin.PluginManager
+import java.io.File
 import java.io.IOException
 import java.security.GeneralSecurityException
 import java.util.concurrent.CancellationException
@@ -45,6 +46,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import org.json.JSONArray
 import org.json.JSONObject
 
 @TauriPlugin(
@@ -63,7 +65,8 @@ class PlatformPlugin(private val activity: Activity) : Plugin(activity) {
     private val secrets = SecretStore(context)
     private val pictures = Pictures(context)
     private val google by lazy { GoogleSignIn(CredentialManager.create(context)) }
-    private val openPicture = AtomicReference<PictureRequest?>()
+    private val transfer = Transfer(context)
+    private val openDialog = AtomicReference<Dialog?>()
     private var signIn: Job? = null
     private val bars = SystemBars()
 
@@ -71,6 +74,7 @@ class PlatformPlugin(private val activity: Activity) : Plugin(activity) {
     private var screen = activity as? ComponentActivity
 
     init {
+        Crashes.watch(context)
         // Left behind if Android ended the app while the camera was open.
         pictures.deleteOriginals()
     }
@@ -259,6 +263,15 @@ class PlatformPlugin(private val activity: Activity) : Plugin(activity) {
             "NOTIFICATIONS" -> Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
                 .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
             "LOCATION" -> Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)
+            // The address is part of the app. Without a browser, nothing else could show it.
+            "POLICY" -> {
+                val address = Uri.parse(invoke.getArgs().getString("url"))
+                context.startActivity(
+                    Intent(Intent.ACTION_VIEW, address).addCategory(Intent.CATEGORY_BROWSABLE)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                )
+                return@answer null
+            }
             else -> Intent(
                 Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null),
             )
@@ -307,18 +320,13 @@ class PlatformPlugin(private val activity: Activity) : Plugin(activity) {
 
     // Pictures
 
-    private class PictureRequest(val invoke: Invoke) {
-        /** The picker or camera has answered, and the picture is being prepared. */
-        var answered = false
-    }
-
     @Command
-    fun photoPick(invoke: Invoke) = openForPicture(invoke, "photoPickResult") {
+    fun photoPick(invoke: Invoke) = openDialog(invoke, "photoPickResult") {
         PickVisualMedia().createIntent(activity, PickVisualMediaRequest(PickVisualMedia.ImageOnly))
     }
 
     @Command
-    fun photoCapture(invoke: Invoke) = openForPicture(invoke, "photoCaptureResult") { pictures.cameraIntent() }
+    fun photoCapture(invoke: Invoke) = openDialog(invoke, "photoCaptureResult") { pictures.cameraIntent() }
 
     @ActivityCallback
     fun photoPickResult(invoke: Invoke, result: ActivityResult) = pictureResult(invoke) {
@@ -336,26 +344,37 @@ class PlatformPlugin(private val activity: Activity) : Plugin(activity) {
         null
     }
 
+    // One of Android's screens at a time, for pictures and files
+
+    private class Dialog(val invoke: Invoke) {
+        /** The picker, camera or place for a file has answered, and the answer is being worked on. */
+        var answered = false
+    }
+
     /** A second tap is refused, because Android would open a second picker over the first. */
-    private fun openForPicture(invoke: Invoke, callback: String, intent: () -> Intent) {
-        val request = PictureRequest(invoke)
-        if (!openPicture.compareAndSet(null, request)) return invoke.reject("BUSY", "BUSY")
+    private fun openDialog(invoke: Invoke, callback: String, intent: () -> Intent) {
+        val dialog = Dialog(invoke)
+        if (!openDialog.compareAndSet(null, dialog)) return invoke.reject("BUSY", "BUSY")
         try {
             startActivityForResult(invoke, intent(), callback)
         } catch (e: Exception) {
-            openPicture.set(null)
+            openDialog.set(null)
             reject(invoke, e)
         }
     }
 
-    private fun pictureResult(invoke: Invoke, work: suspend () -> Pictures.Photo?) {
-        val request = openPicture.get()?.takeIf { it.invoke === invoke } ?: return
-        request.answered = true
+    private fun pictureResult(invoke: Invoke, work: suspend () -> Pictures.Photo?) =
+        dialogResult(invoke) { work()?.let(::photo) }
+
+    /** The next dialog can open when `work` is done. */
+    private fun dialogResult(invoke: Invoke, work: suspend () -> Any?) {
+        val dialog = openDialog.get()?.takeIf { it.invoke === invoke } ?: return
+        dialog.answered = true
         answer(invoke) {
             try {
-                value(work()?.let(::photo))
+                value(work())
             } finally {
-                openPicture.compareAndSet(request, null)
+                openDialog.compareAndSet(dialog, null)
             }
         }
     }
@@ -368,24 +387,67 @@ class PlatformPlugin(private val activity: Activity) : Plugin(activity) {
     override fun onResume(activity: AppCompatActivity) {
         screen = activity
         bars.apply(activity)
-        checkOpenPicture(activity)
+        checkOpenDialog(activity)
     }
 
     /**
      * Android gives no answer when the activity that opened the picker was closed for good. Without this check
-     * no other picture could be chosen. An activity that is recreated under an open picker is "resumed" for a
+     * no other one could be opened. An activity that is recreated under an open picker is "resumed" for a
      * moment too, so the state is read again a little later.
      */
-    private fun checkOpenPicture(activity: AppCompatActivity) {
-        val request = openPicture.get() ?: return
+    private fun checkOpenDialog(activity: AppCompatActivity) {
+        val dialog = openDialog.get() ?: return
         Handler(Looper.getMainLooper()).postDelayed({
             val visible = activity.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
-            if (visible && !request.answered && openPicture.compareAndSet(request, null)) {
+            if (visible && !dialog.answered && openDialog.compareAndSet(dialog, null)) {
                 pictures.deleteOriginals()
-                resolve(request.invoke, value(null))
+                resolve(dialog.invoke, value(null))
             }
         }, ANSWER_WAIT_MS)
     }
+
+    // The person's own file
+
+    /** `false` when the person closes the dialog. */
+    @Command
+    fun transferSave(invoke: Invoke) = openDialog(invoke, "transferSaveResult") {
+        transfer.saveIntent(invoke.getArgs().getString("name"))
+    }
+
+    @ActivityCallback
+    fun transferSaveResult(invoke: Invoke, result: ActivityResult) = dialogResult(invoke) {
+        val target = chosen(result)
+        if (target != null) transfer.save(File(invoke.getArgs().getString("folder")), target)
+        target != null
+    }
+
+    /** Null when the person closes the dialog. */
+    @Command
+    fun transferOpen(invoke: Invoke) = openDialog(invoke, "transferOpenResult") { transfer.openIntent() }
+
+    @ActivityCallback
+    fun transferOpenResult(invoke: Invoke, result: ActivityResult) = dialogResult(invoke) {
+        val args = invoke.getArgs()
+        val skip = args.getJSONArray("skip")
+        val limits = Transfer.Limits(
+            (0 until skip.length()).map(skip::getString),
+            args.getInt("maxEntries"),
+            args.getLong("maxEntryBytes"),
+            args.getLong("maxTotalBytes"),
+        )
+        chosen(result)?.let { source ->
+            JSONArray(
+                transfer.open(source, File(args.getString("folder")), limits)
+                    .map { JSONObject().put("name", it.name).put("path", it.file.path).put("bytes", it.bytes) },
+            )
+        }
+    }
+
+    private fun chosen(result: ActivityResult): Uri? =
+        result.data?.data.takeIf { result.resultCode == Activity.RESULT_OK }
+
+    @Command
+    fun lastExit(invoke: Invoke) = answer(invoke) { value(Crashes.lastExit(context)) }
 
     // Google
 
