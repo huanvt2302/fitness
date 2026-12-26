@@ -279,6 +279,7 @@ mod tests {
             equipment,
             minutes: 45,
             weekdays: weekdays.to_vec(),
+            muscles: None,
         }
     }
 
@@ -301,16 +302,28 @@ mod tests {
     fn a_plan_is_corrected_or_refused() {
         let mine = profile(&[2, 5], CoachEquipment::Dumbbells);
         let first = day(&["goblet-squat", "goblet-squat", "deadlift", "invented", "push-up"]);
-        let plan = draft(vec![first, day(&["lunge"]), day(&["crunch"])]).tidy(&mine).unwrap();
+        let plan = draft(vec![first, day(&["lunge"]), day(&["crunch"])])
+            .tidy(&mine.weekdays, mine.equipment.into(), mine.minutes)
+            .unwrap();
         let keys =
             |n: usize| -> Vec<&str> { plan.days[n].exercises.iter().map(|e| e.exercise.as_str()).collect() };
         assert_eq!((plan.days.len(), plan.days[0].weekday, plan.days[1].weekday), (2, 2, 5));
         assert_eq!((keys(0), keys(1)), (vec!["goblet-squat", "push-up"], vec!["lunge"]));
         assert_eq!((plan.days[0].name.as_str(), plan.days[0].exercises[0].sets), ("Day 1", 6));
         // A second pass, as on the phone, changes nothing.
-        assert_eq!(plan.clone().tidy(&mine), Some(plan));
-        assert_eq!(draft(vec![day(&["lunge"])]).tidy(&mine), None);
-        assert_eq!(draft(vec![day(&["lunge"]), day(&["deadlift"])]).tidy(&mine), None);
+        assert_eq!(plan.clone().tidy(&mine.weekdays, mine.equipment.into(), mine.minutes), Some(plan));
+        assert_eq!(
+            draft(vec![day(&["lunge"])]).tidy(&mine.weekdays, mine.equipment.into(), mine.minutes),
+            None
+        );
+        assert_eq!(
+            draft(vec![day(&["lunge"]), day(&["deadlift"])]).tidy(
+                &mine.weekdays,
+                mine.equipment.into(),
+                mine.minutes
+            ),
+            None
+        );
     }
 
     #[test]

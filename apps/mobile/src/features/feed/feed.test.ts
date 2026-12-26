@@ -23,6 +23,7 @@ import {
   goBack,
   later,
   open,
+  openFeed,
   own,
   page,
   post,
@@ -53,14 +54,14 @@ const first = { wordsRevision: 1, privacyRevision: 1 };
 const mine = post('mine', { author: an, visibility: 'CLOSE_FRIENDS' });
 
 test('an empty feed says so and offers to find friends', async () => {
-  await open('SIGNED_IN');
+  await openFeed();
   expect(await page().findByText(/Nothing here yet/)).toBeInTheDocument();
   await tap('Find people');
   await title('Find people');
 });
 
 test('a post shows its picture with size and name, and its audience only to the author', async () => {
-  await open('SIGNED_IN', { feed_list: () => feed([post('p1'), mine]) });
+  await openFeed({ feed_list: () => feed([post('p1'), mine]) });
   const picture = await page().findByAltText('Picture by Binh Example');
   expect(picture).toHaveAttribute('src', 'http://media.localhost/post/p1/p1-media');
   expect(picture).toHaveAttribute('width', '800');
@@ -126,7 +127,7 @@ test('a picture with another address starts again, and one that is gone asks no 
 });
 
 test('further pages are added once, and an old position starts again', async () => {
-  const app = await open('SIGNED_IN', {
+  const app = await openFeed({
     feed_list: ({ cursor }) =>
       cursor === 'two'
         ? feed([post('p1'), post('p2')], 'old')
@@ -148,7 +149,7 @@ test('further pages are added once, and an old position starts again', async () 
 });
 
 test('a failed feed can be tried again', async () => {
-  const app = await open('SIGNED_IN', { feed_list: () => fail('INTERNAL') });
+  const app = await openFeed({ feed_list: () => fail('INTERNAL') });
   expect(await page().findByRole('alert')).toHaveTextContent('Something went wrong');
   app.replace({ feed_list: () => feed([post('p1')]) });
   await tap('Try again');
@@ -157,7 +158,7 @@ test('a failed feed can be tried again', async () => {
 });
 
 test('offline, the saved page is marked, and an open post keeps its text without comments', async () => {
-  await open('SIGNED_IN', {
+  await openFeed({
     feed_list: () => feed([post('p1')], null, 1_700_000_000_000),
     post_get: () => fail('OFFLINE'),
     comment_list: () => fail('OFFLINE'),
@@ -171,7 +172,7 @@ test('offline, the saved page is marked, and an open post keeps its text without
 
 test('quick taps on reactions send one request at a time and end with the last choice', async () => {
   const release: (() => void)[] = [];
-  const app = await open('SIGNED_IN', {
+  const app = await openFeed({
     feed_list: () => feed([post('p1')]),
     reaction_set: ({ kind }) =>
       new Promise((resolve) => release.push(() => resolve(post('p1', { myReaction: kind })))),
@@ -195,14 +196,14 @@ test('quick taps on reactions send one request at a time and end with the last c
 });
 
 test('a refused reaction goes back and says why', async () => {
-  await open('SIGNED_IN', { feed_list: () => feed([post('p1')]), reaction_set: () => fail('OFFLINE') });
+  await openFeed({ feed_list: () => feed([post('p1')]), reaction_set: () => fail('OFFLINE') });
   await tap('On fire, 0');
   expect(await page().findByRole('alert')).toHaveTextContent('You are offline');
   expect(await button('On fire, 0')).toHaveAttribute('aria-pressed', 'false');
 });
 
 test('a post that is gone leaves the feed', async () => {
-  await open('SIGNED_IN', {
+  await openFeed({
     feed_list: () => feed([post('p1'), post('p2')]),
     reaction_set: () => fail('NOT_FOUND'),
   });
@@ -213,7 +214,7 @@ test('a post that is gone leaves the feed', async () => {
 });
 
 test('a post is hidden and brought back', async () => {
-  const app = await open('SIGNED_IN', { feed_list: () => feed([post('p1')]) });
+  const app = await openFeed({ feed_list: () => feed([post('p1')]) });
   await tap(menu);
   expect((await dialog()).queryByRole('button', { name: 'Delete' })).toBeNull();
   await answer('Hide from my feed');
@@ -227,7 +228,7 @@ test('a post is hidden and brought back', async () => {
 });
 
 test('deleting a post asks first and says what cannot be recalled', async () => {
-  const app = await open('SIGNED_IN', { feed_list: () => feed([mine]) });
+  const app = await openFeed({ feed_list: () => feed([mine]) });
   await tap('Actions for the post by An Example');
   expect((await dialog()).queryByRole('button', { name: /Hide/ })).toBeNull();
   await answer('Delete');
@@ -239,7 +240,7 @@ test('deleting a post asks first and says what cannot be recalled', async () => 
 });
 
 test('an edited post is shown at once, and an error keeps the text', async () => {
-  const app = await open('SIGNED_IN', {
+  const app = await openFeed({
     feed_list: () => feed([mine]),
     post_update: () => fail('VALIDATION', ['caption', 'tooLong']),
   });
@@ -262,7 +263,7 @@ test('an edited post is shown at once, and an error keeps the text', async () =>
 });
 
 test('editing the words shows the current audience and leaves it as it is', async () => {
-  const app = await open('SIGNED_IN', {
+  const app = await openFeed({
     // An older copy: the audience was made smaller on another phone.
     feed_list: () => feed([post('mine', { author: an, visibility: 'FRIENDS' })]),
     post_get: () => post('mine', { author: an, visibility: 'ONLY_ME' }),
@@ -282,7 +283,7 @@ test('editing the words shows the current audience and leaves it as it is', asyn
 });
 
 test('changing the audience sends only the audience', async () => {
-  const app = await open('SIGNED_IN', {
+  const app = await openFeed({
     feed_list: () => feed([mine]),
     post_get: () => mine,
     post_update: () => ({ ...mine, visibility: 'ONLY_ME' }),
@@ -299,7 +300,7 @@ test('changing the audience sends only the audience', async () => {
 });
 
 test('a post is edited only when its current audience is known', async () => {
-  const app = await open('SIGNED_IN', { feed_list: () => feed([mine]), post_get: () => fail('OFFLINE') });
+  const app = await openFeed({ feed_list: () => feed([mine]), post_get: () => fail('OFFLINE') });
   await tap('Actions for the post by An Example');
   await answer('Edit');
   await title('Edit post');
@@ -312,7 +313,7 @@ test('a post is edited only when its current audience is known', async () => {
 
 test('an older answer that arrives late does not undo a change', async () => {
   const shared = post('mine', { author: an, visibility: 'FRIENDS' });
-  const app = await open('SIGNED_IN', {
+  const app = await openFeed({
     feed_list: () => feed([shared]),
     post_get: () => shared,
     post_update: () => ({ ...shared, visibility: 'ONLY_ME' }),
@@ -336,7 +337,7 @@ test('an older answer that arrives late does not undo a change', async () => {
 test('the answer to a change that crosses a newer one does not make the audience certain', async () => {
   const only = post('mine', { author: an, visibility: 'ONLY_ME' });
   let read: () => Post = () => fail('OFFLINE');
-  await open('SIGNED_IN', { post_get: () => read(), post_update: () => fail('OFFLINE') });
+  await openFeed({ post_get: () => read(), post_update: () => fail('OFFLINE') });
   const slow = later<Post>();
   const change = posts.change('mine', slow.answer);
   // A later choice for more people is lost, and the post cannot be read.
@@ -352,7 +353,7 @@ test('the answer to a change that crosses a newer one does not make the audience
 });
 
 test('a deleted post does not come back with an older answer, but with a newer one', async () => {
-  const app = await open('SIGNED_IN', { feed_list: () => feed([mine]) });
+  const app = await openFeed({ feed_list: () => feed([mine]) });
   await page().findByText('Caption mine');
   const old = later<Feed>();
   app.replace({ feed_list: () => old.answer });
@@ -375,7 +376,7 @@ test('when two changes of one post cross, the lists are read again', async () =>
   const shared = post('mine', { author: an, visibility: 'FRIENDS' });
   const reaction = later<Post>();
   let now = shared;
-  const app = await open('SIGNED_IN', {
+  const app = await openFeed({
     feed_list: () => feed([now]),
     post_get: () => now,
     reaction_set: () => reaction.answer,
@@ -405,7 +406,7 @@ const comment = (id: string, changes: Partial<Comment> = {}): Comment => ({
 });
 
 async function openPost(handlers: Parameters<typeof open>[1] = {}) {
-  const app = await open('SIGNED_IN', { feed_list: () => feed([post('p1')]), ...handlers });
+  const app = await openFeed({ feed_list: () => feed([post('p1')]), ...handlers });
   await tap('0 comments');
   await title('Post');
   return app;
@@ -458,7 +459,7 @@ test('a comment is deleted only where the server allows it, after a question', a
 });
 
 test('a report needs a reason and is confirmed', async () => {
-  const app = await open('SIGNED_IN', { feed_list: () => feed([post('p1')]) });
+  const app = await openFeed({ feed_list: () => feed([post('p1')]) });
   await tap(menu);
   await answer('Report');
   await title('Report');
@@ -477,7 +478,7 @@ test('a report needs a reason and is confirmed', async () => {
 
 test('a report that is answered after the person left the form closes nothing else', async () => {
   const sent = later<null>();
-  const app = await open('SIGNED_IN', {
+  const app = await openFeed({
     feed_list: () => feed([post('p1')]),
     report_create: () => sent.answer,
   });
@@ -499,7 +500,7 @@ test('a report that is answered after the person left the form closes nothing el
 
 test('an edit that is answered after the person left the form closes nothing else', async () => {
   const saved = later<Post>();
-  const app = await open('SIGNED_IN', {
+  const app = await openFeed({
     feed_list: () => feed([mine]),
     post_get: () => mine,
     post_update: () => saved.answer,
@@ -531,7 +532,7 @@ const pending: PendingPost = {
 };
 
 test('composing starts with the default audience, names it in words and publishes once', async () => {
-  const app = await open('SIGNED_IN', {
+  const app = await openFeed({
     profile_me: () => own({ defaultVisibility: 'FRIENDS' }),
     media_pick: () => draft,
     post_publish: () => pending,
@@ -559,7 +560,7 @@ test('composing starts with the default audience, names it in words and publishe
 
 test('a post that is accepted after the person left the form closes nothing else', async () => {
   const accepted = later<PendingPost>();
-  const app = await open('SIGNED_IN', {
+  const app = await openFeed({
     feed_list: () => feed([post('p1')]),
     media_pick: () => draft,
     post_publish: () => accepted.answer,
@@ -578,13 +579,13 @@ test('a post that is accepted after the person left the form closes nothing else
 });
 
 test('without a known default audience only the person sees a new post', async () => {
-  await open('SIGNED_IN', { profile_me: () => fail('OFFLINE') });
+  await openFeed({ profile_me: () => fail('OFFLINE') });
   await tap('Share a photo');
   expect(await page().findByText('Only you will see this post.')).toBeInTheDocument();
 });
 
 test('a closed picker changes nothing, an unreadable file is explained, and a left draft is deleted', async () => {
-  const app = await open('SIGNED_IN', {
+  const app = await openFeed({
     media_pick: () => null,
     media_capture: () => fail('VALIDATION', ['file', 'notAnImage']),
   });
@@ -606,7 +607,7 @@ test('a closed picker changes nothing, an unreadable file is explained, and a le
 
 test('a failed post shows the reason and can be sent again or deleted', async () => {
   const failed: PendingPost = { ...pending, state: 'FAILED', errorKey: 'error.capabilityUnavailable' };
-  const app = await open('SIGNED_IN', {
+  const app = await openFeed({
     post_pending: () => [failed],
     post_retry: () => fail('STORAGE'),
   });
@@ -626,14 +627,14 @@ test.each([
   ['field.file.tooLarge', /This file is too large/],
   ['field.file.notUploaded', /The picture did not arrive/],
 ])('a refused picture of a post is explained: %s', async (errorKey, text) => {
-  await open('SIGNED_IN', { post_pending: () => [{ ...pending, state: 'FAILED', errorKey }] });
+  await openFeed({ post_pending: () => [{ ...pending, state: 'FAILED', errorKey }] });
   expect(await page().findByText(text)).toBeInTheDocument();
 });
 
 test('a waiting post is read again when Rust says that it changed, and never by itself', async () => {
   vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
   try {
-    const app = await open('SIGNED_IN', { post_pending: () => [pending] });
+    const app = await openFeed({ post_pending: () => [pending] });
     await page().findByText('Waiting for a connection');
     const asked = app.asked('post_pending').length;
     vi.advanceTimersByTime(30_000);
@@ -656,7 +657,7 @@ test('a waiting post is read again when Rust says that it changed, and never by 
 
 test('a change during a check is not lost', async () => {
   const release: ((list: PendingPost[]) => void)[] = [];
-  const app = await open('SIGNED_IN', {
+  const app = await openFeed({
     post_pending: () => new Promise((resolve) => release.push(resolve)),
   });
   await waitFor(() => expect(release).toHaveLength(1));
@@ -670,7 +671,7 @@ test('a change during a check is not lost', async () => {
 
 test('an answer that is older than the last change does not stay', async () => {
   let sent: ((post: PendingPost) => void) | undefined;
-  const app = await open('SIGNED_IN', {
+  const app = await openFeed({
     media_pick: () => draft,
     post_publish: () => new Promise((resolve) => (sent = resolve)),
   });
@@ -687,7 +688,7 @@ test('an answer that is older than the last change does not stay', async () => {
 });
 
 test('only a missing camera is called a missing camera', async () => {
-  await open('SIGNED_IN', {
+  await openFeed({
     media_pick: () => fail('CAPABILITY_UNAVAILABLE'),
     media_capture: () => fail('CAPABILITY_UNAVAILABLE'),
   });
@@ -701,7 +702,7 @@ test('only a missing camera is called a missing camera', async () => {
 });
 
 test('when reading the feed again fails, trying again reads its first page', async () => {
-  const app = await open('SIGNED_IN', { feed_list: () => feed([post('p1')], 'two') });
+  const app = await openFeed({ feed_list: () => feed([post('p1')], 'two') });
   await page().findByText('Caption p1');
   app.replace({ feed_list: () => fail('INTERNAL') });
   await tap('Refresh');
@@ -713,7 +714,7 @@ test('when reading the feed again fails, trying again reads its first page', asy
 });
 
 async function editMine(handlers: Parameters<typeof open>[1]) {
-  const app = await open('SIGNED_IN', { feed_list: () => feed([mine]), post_get: () => mine, ...handlers });
+  const app = await openFeed({ feed_list: () => feed([mine]), post_get: () => mine, ...handlers });
   await tap('Actions for the post by An Example');
   await answer('Edit');
   await title('Edit post');
@@ -795,7 +796,7 @@ test('a post whose change was not confirmed does not show its old audience as ce
 });
 
 test('a reaction whose answer was lost is read again', async () => {
-  await open('SIGNED_IN', {
+  await openFeed({
     feed_list: () => feed([post('p1')]),
     reaction_set: () => fail('OFFLINE'),
     post_get: () => post('p1', { myReaction: 'FIRE' }),
@@ -806,7 +807,7 @@ test('a reaction whose answer was lost is read again', async () => {
 });
 
 test('a new action removes the message and the error of the one before', async () => {
-  const app = await open('SIGNED_IN', {
+  const app = await openFeed({
     feed_list: () => feed([mine]),
     post_delete: () => fail('RATE_LIMITED'),
     reaction_set: ({ kind }) => ({ ...mine, myReaction: kind }),
@@ -825,7 +826,7 @@ test('a new action removes the message and the error of the one before', async (
 });
 
 test('what a screen reads by itself leaves the message', async () => {
-  const app = await open('SIGNED_IN');
+  const app = await openFeed();
   await waitFor(() => expect(app.asked('post_pending')).toHaveLength(1));
   notice.show('Saved');
   await tap('Refresh');
@@ -849,7 +850,7 @@ test('a broken picture is hidden while it is tried again', async () => {
 });
 
 test('the picture of an unsent post is tried again', async () => {
-  await open('SIGNED_IN', { post_pending: () => [pending] });
+  await openFeed({ post_pending: () => [pending] });
   const first = await page().findByAltText('Photo in the unsent post');
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
   try {
@@ -862,7 +863,7 @@ test('the picture of an unsent post is tried again', async () => {
 });
 
 test('a default audience that is not confirmed is not used for a new post', async () => {
-  const app = await open('SIGNED_IN', {
+  const app = await openFeed({
     profile_me: () => own({ defaultVisibility: 'FRIENDS' }),
   });
   await tab('Profile');
@@ -885,7 +886,7 @@ test('a default audience that is not confirmed is not used for a new post', asyn
 /** One's own post on a server that other phones change too. */
 async function editShared(visibility: PostVisibility, handlers: Parameters<typeof open>[1] = {}) {
   const shared = new Shared(post('mine', { author: an, visibility }));
-  const app = await open('SIGNED_IN', {
+  const app = await openFeed({
     feed_list: () => feed([shared.now]),
     post_get: () => shared.now,
     post_update: shared.change,

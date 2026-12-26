@@ -483,7 +483,7 @@ export type CoachGoal = "FITNESS" | "MUSCLE" | "STRENGTH" | "LOSE_WEIGHT";
 export type CoachLevel = "BEGINNER" | "INTERMEDIATE" | "ADVANCED";
 export type CoachEquipment = "BODY_WEIGHT" | "DUMBBELLS" | "GYM";
 export type CoachLanguage = "EN" | "VI";
-export type CoachProfile = { heightCm: number, weightG: number, goal: CoachGoal, level: CoachLevel, equipment: CoachEquipment, minutes: number, weekdays: Array<number>, };
+export type CoachProfile = { heightCm: number, weightG: number, goal: CoachGoal, level: CoachLevel, equipment: CoachEquipment, minutes: number, weekdays: Array<number>, muscles?: Array<MuscleGroup>, };
 export type CoachSet = { reps: number, weightG: number | null, };
 export type CoachDone = { exercise: string, muscleGroup: MuscleGroup, targetSets: number | null, targetReps: number | null, restSeconds: number | null, sets: Array<CoachSet>, lastSets: Array<CoachSet>, };
 export type CoachReviewBody = { service: string, language: CoachLanguage, profile: CoachProfile | null, minutes: number, exercises: Array<CoachDone>, planned: number, done: number, };
@@ -494,7 +494,7 @@ export type CoachDraft = { summary: string, progression: string, days: Array<Coa
 export type CoachChange = { exercise: string, sets: number, reps: number, restSeconds: number, weightG: number | null, reason: string, };
 export type CoachReview = { summary: string, wentWell: Array<string>, toImprove: Array<string>, changes: Array<CoachChange>, };
 export type CoachAgreeRequest = { service: string, afterEachWorkout: boolean, };
-export type CoachAskPlanRequest = { profile: CoachProfile, language: CoachLanguage, };
+export type CoachAskPlanRequest = { language: CoachLanguage, };
 export type CoachSavePlanRequest = { draft: CoachDraft, startDate: string, localTime: string, weeks: number, };
 export type CoachWorkoutRequest = { sessionId: string, };
 export type CoachAskReviewRequest = { sessionId: string, language: CoachLanguage, };
@@ -505,6 +505,16 @@ export type CoachPlan = { summary: string, progression: string, startDate: strin
 export type CoachWorkout = { sessionId: string, title: string | null, date: string, isReviewed: boolean, };
 export type CoachView = { agreement: CoachAgreement | null, profile: CoachProfile | null, plan: CoachPlan | null, planned: number, done: number, workouts: Array<CoachWorkout>, };
 export type CoachWorkoutReview = { sent: CoachReviewBody, review: CoachReview | null, canUse: boolean, isUsed: boolean, };
+export type BmiClass = "UNDER" | "NORMAL" | "OVER" | "HIGH";
+export type ProgramKey = "GENTLE" | "START" | "BUILD" | "STRENGTH" | "CIRCUIT";
+export type DayKind = "FULL_A" | "FULL_B" | "UPPER" | "LOWER";
+export type PersonalStep = "GOALS" | "LEVEL" | "BODY" | "MUSCLES" | "ACTIVITIES" | "EQUIPMENT" | "SCHEDULE" | "REMINDER" | "HEALTH" | "RESULT";
+export type PersonalProfile = { age: number | null, heightCm: number | null, weightG: number | null, level: CoachLevel | null, goals: Array<CoachGoal>, muscles: Array<MuscleGroup>, activities: Array<ActivityType>, equipment: CoachEquipment | null, minutes: number | null, weekdays: Array<number>, workoutTime: string | null, reminderMinutes: number | null, };
+export type PersonalSaveRequest = { profile: PersonalProfile, step: PersonalStep, isFinished: boolean, };
+export type Bmi = { tenths: number, class: BmiClass, };
+export type PersonalView = { profile: PersonalProfile, step: PersonalStep | null, isFinished: boolean, bmi: Bmi | null, missing: Array<PersonalStep>, };
+export type ProgramDay = { weekday: number, kind: DayKind, exercises: Array<CoachTarget>, };
+export type Program = { key: ProgramKey, isSuggested: boolean, classes: Array<BmiClass>, days: Array<ProgramDay>, };
 export type AiUse = { requests: number, people: number, inputTokens: number, outputTokens: number, };
 export type AiSettings = { hasSecret: boolean, isOn: boolean, provider: AiProvider, address: string, model: string, keyEnd: string | null, isKeyReadable: boolean, dailyLimit: number, today: AiUse, month: AiUse, };
 export type AiSettingsRequest = { isOn: boolean, provider: AiProvider, address: string, model: string, apiKey: string | null, dailyLimit: number, };
@@ -643,6 +653,9 @@ export type Commands = {
   notification_seen: { request: NotificationsSeenRequest; response: null };
   recap_get: { request: RecapRequest; response: Recap };
   training_get: { request: null; response: Training };
+  personal_get: { request: null; response: PersonalView };
+  personal_save: { request: PersonalSaveRequest; response: PersonalView };
+  program_list: { request: null; response: Array<Program> };
   coach_get: { request: null; response: CoachView };
   coach_service: { request: null; response: AiStatus };
   coach_agree: { request: CoachAgreeRequest; response: CoachView };
@@ -675,6 +688,7 @@ export const FIELD_ERRORS = [
   ['activity', 'open'],
   ['address', 'format'],
   ['adultConfirmed', 'required'],
+  ['age', 'outOfRange'],
   ['ai', 'badAnswer'],
   ['ai', 'busy'],
   ['ai', 'dayLimit'],
@@ -705,6 +719,7 @@ export const FIELD_ERRORS = [
   ['caption', 'tooLong'],
   ['challenge', 'closed'],
   ['challenge', 'limit'],
+  ['choice', 'invalid'],
   ['coach', 'notAgreed'],
   ['code', 'format'],
   ['code', 'limit'],
@@ -768,6 +783,7 @@ export const FIELD_ERRORS = [
   ['minutes', 'outOfRange'],
   ['model', 'format'],
   ['model', 'required'],
+  ['muscles', 'invalid'],
   ['name', 'format'],
   ['name', 'required'],
   ['name', 'tooLong'],
@@ -787,9 +803,11 @@ export const FIELD_ERRORS = [
   ['plans', 'limit'],
   ['policy', 'noBrowser'],
   ['privacyRevision', 'outdated'],
+  ['profile', 'incomplete'],
   ['query', 'format'],
   ['query', 'tooShort'],
   ['quietHours', 'invalid'],
+  ['reminderMinutes', 'outOfRange'],
   ['reminderMinutesBefore', 'outOfRange'],
   ['reps', 'outOfRange'],
   ['request', 'invalid'],

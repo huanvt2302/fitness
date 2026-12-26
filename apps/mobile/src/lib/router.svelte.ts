@@ -1,13 +1,22 @@
 import { tick } from 'svelte';
 
-import type { Exercise, GroupRef, OccurrenceRef, PeopleFilter, PlannedWorkout, ReportTarget } from './ipc';
+import type {
+  Exercise,
+  GroupRef,
+  OccurrenceRef,
+  PeopleFilter,
+  PersonalStep,
+  PlannedWorkout,
+  ProgramKey,
+  ReportTarget,
+} from './ipc';
 
-export type TabName = 'feed' | 'friends' | 'activity' | 'profile';
+export type TabName = 'activity' | 'coach' | 'feed' | 'profile';
 /** One type for each name, so that a check of the name tells which other values there are. */
 type Named<Name, Values = unknown> = Name extends string ? { name: Name } & Values : never;
 
 export type Route =
-  | Named<TabName | 'search' | 'invite' | 'edit-profile' | 'settings' | 'appearance' | 'terms'>
+  | Named<TabName | 'friends' | 'search' | 'invite' | 'edit-profile' | 'settings' | 'appearance' | 'terms'>
   | Named<'post' | 'edit-post' | 'person', { id: string }>
   | { name: 'people'; filter: Exclude<PeopleFilter, 'FRIENDS' | 'RECEIVED'> }
   | { name: 'report'; kind: ReportTarget; id: string }
@@ -42,14 +51,20 @@ export type FitnessRoute =
         | 'goals'
         | 'recap'
         | 'training'
-        | 'coach'
-        | 'coach-new';
+        | 'coach-new'
+        | 'personal'
+        | 'programs';
     }
   | { name: 'run'; occurrence?: OccurrenceRef }
   | { name: 'runs' | 'run-battery' | 'health' | 'data' | 'data-export' | 'data-import' | 'problems' }
   /** `finished`: opened by the end of this workout. */
   | { name: 'activity-view'; id: string; finished?: boolean }
   | { name: 'exercise'; id: string }
+  /**
+   * One step of the personal values. With `queue` only these steps follow, `total` in all. Without it, all do.
+   */
+  | { name: 'personalize'; step: PersonalStep; queue?: PersonalStep[]; total?: number }
+  | { name: 'program'; key: ProgramKey }
   | { name: 'activity-edit'; id: string | null; planned?: PlannedWorkout }
   | { name: 'routine-edit'; id: string | null }
   | { name: 'exercises'; pick?: (exercise: Exercise) => void }
@@ -80,7 +95,7 @@ const entry = (route: Route, dialog?: Dialog): Entry => ({
 
 /** The browser history holds one step for each open screen or dialog, so Android's back gesture closes the last one. */
 class Router {
-  stack = $state.raw<Entry[]>([entry({ name: 'feed' })]);
+  stack = $state.raw<Entry[]>([entry({ name: 'activity' })]);
   #going: { done: Promise<void>; finish: () => void } | undefined;
 
   current = $derived(this.stack.at(-1) as Entry);
@@ -94,7 +109,7 @@ class Router {
 
   stop() {
     removeEventListener('popstate', this.#popped);
-    this.stack = [entry({ name: 'feed' })];
+    this.stack = [entry({ name: 'activity' })];
     this.#going?.finish();
     this.#going = undefined;
   }
@@ -131,11 +146,13 @@ class Router {
     await this.back(this.stack.length - 1);
   };
 
-  /** The feed is always the first step, so back leads there from every other tab. */
+  /** Training is always the first step, so back leads there from every other tab. */
   async tab(name: TabName) {
     await this.#going?.done;
-    if (name === 'feed') await this.home();
-    else if (this.stack.length === 1) await this.push({ name });
+    if (name === 'activity') return this.home();
+    // A tab can also be opened from a screen above another one.
+    if (this.stack.length > 2) await this.back(this.stack.length - 2);
+    if (this.stack.length === 1) await this.push({ name });
     else this.#replace({ name });
   }
 

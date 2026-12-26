@@ -13,6 +13,8 @@ import {
   goBack,
   later,
   open,
+  openFeed,
+  openFriends,
   page,
   person,
   post,
@@ -33,7 +35,7 @@ const row = /Binh Example @binh.example/;
 
 test('empty lists say so, and offline is not shown as "no friends"', async () => {
   const app = await open('SIGNED_IN');
-  await tab('Friends');
+  await openFriends();
   expect(await page().findByText('No new requests.')).toBeInTheDocument();
   expect(await page().findByText(/No friends yet/)).toBeInTheDocument();
   app.replace({ friends_list: () => fail('OFFLINE') });
@@ -57,7 +59,7 @@ test('a request is accepted once and the lists are read again', async () => {
       return { kind: 'FRIEND', isCloseFriend: false };
     },
   });
-  await tab('Friends');
+  await openFriends();
   const accept = await button('Accept');
   await Promise.all([fireEvent.click(accept), fireEvent.click(accept)]);
   expect(await screen.findByText('You and Binh Example are now friends.')).toBeInTheDocument();
@@ -75,7 +77,7 @@ test('a request that was cancelled meanwhile is reported and leaves the list', a
       return fail('NOT_FOUND');
     },
   });
-  await tab('Friends');
+  await openFriends();
   await tap('Accept');
   expect(await page().findByRole('alert')).toHaveTextContent('This item is not available.');
   await waitFor(() => expect(page().queryByRole('button', { name: 'Accept' })).toBeNull());
@@ -83,7 +85,7 @@ test('a request that was cancelled meanwhile is reported and leaves the list', a
 
 test('search shows the reason at the field, then the people', async () => {
   const app = await open('SIGNED_IN', { friends_search: () => fail('VALIDATION', ['query', 'tooShort']) });
-  await tab('Friends');
+  await openFriends();
   await tap('Find people');
   await type('Username', 'bi');
   expect(app.asked('friends_search')).toHaveLength(0);
@@ -104,7 +106,7 @@ async function openPerson(found: Person, handlers: Parameters<typeof open>[1] = 
     profile_get: () => details(found),
     ...handlers,
   });
-  await tab('Friends');
+  await openFriends();
   await tap(row);
   await title('Binh Example');
   return app;
@@ -183,7 +185,7 @@ test('a person who is not available gives one plain answer', async () => {
     friends_list: only('FRIENDS', person('FRIEND')),
     profile_get: () => fail('NOT_FOUND'),
   });
-  await tab('Friends');
+  await openFriends();
   await tap(row);
   expect(await page().findByRole('alert')).toHaveTextContent('This item is not available.');
   expect(page().queryByRole('button', { name: 'Block' })).toBeNull();
@@ -193,7 +195,7 @@ test('a code is shown with its rules, and too many codes are explained', async (
   const app = await open('SIGNED_IN', {
     invite_create: () => ({ code: 'ABCDEFGHJK', expiresAtMs: 1_700_000_000_000 }),
   });
-  await tab('Friends');
+  await openFriends();
   await tap('Friend codes');
   expect(await page().findByText(/A code works once/)).toBeInTheDocument();
   await tap('Create a code');
@@ -210,7 +212,7 @@ test('a code is shown with its rules, and too many codes are explained', async (
 
 test('a code that cannot be used is reported at the field; a good one opens the friend', async () => {
   const app = await open('SIGNED_IN', { invite_accept: () => fail('NOT_FOUND') });
-  await tab('Friends');
+  await openFriends();
   await tap('Friend codes');
   await type('Code', 'abcde-fghjk');
   await tap('Become friends');
@@ -229,7 +231,7 @@ test('a code that cannot be used is reported at the field; a good one opens the 
 test('a code that is answered after the person left opens nothing', async () => {
   const used = later<UserProfile>();
   const app = await open('SIGNED_IN', { invite_accept: () => used.answer });
-  await tab('Friends');
+  await openFriends();
   await tap('Friend codes');
   await type('Code', 'abcde-fghjk');
   await tap('Become friends');
@@ -249,7 +251,7 @@ test.each([
   ['Remove friend', 'friends_remove', 'NONE'],
 ] as const)('%s also closes the post that is open below', async (name, command, kind) => {
   let friends = true;
-  await open('SIGNED_IN', {
+  await openFeed({
     feed_list: () => ({ items: friends ? [post('p1')] : [], nextCursor: null, savedAtMs: null }),
     post_get: () => (friends ? post('p1') : fail('NOT_FOUND')),
     profile_get: () => details(person(friends ? 'FRIEND' : 'NONE')),
@@ -336,7 +338,7 @@ test('a new change removes the message about the one before', async () => {
     profile_get: () => friend,
     friends_set_blocked: () => ({ kind: 'BLOCKED', isCloseFriend: false }),
   });
-  await tab('Friends');
+  await openFriends();
   await tap(/Binh Example/);
   await title('Binh Example');
   notice.show('You and Binh Example are now friends.');
@@ -386,7 +388,7 @@ test('a list that could not be read again after a change says that it may be old
     friends_list: only('CLOSE_FRIENDS', person('FRIEND', true)),
     friends_set_close: () => fail('OFFLINE'),
   });
-  await tab('Friends');
+  await openFriends();
   await tap('Close friends');
   await button('Take off the list');
   app.replace({ friends_list: () => fail('OFFLINE') });
@@ -401,7 +403,7 @@ test('an older search that arrives late does not replace a newer one', async () 
     profile_get: () => details(person('NONE')),
     friends_request: () => ({ kind: 'REQUEST_SENT', isCloseFriend: false }),
   });
-  await tab('Friends');
+  await openFriends();
   await tap('Find people');
   await type('Username', 'binh');
   await tap('Search');

@@ -56,7 +56,7 @@
 
   const open = (item: SocialNotification) => {
     const route = target(item);
-    void (route.name === 'friends' ? router.tab('friends') : router.push(route));
+    void router.push(route);
   };
 
   $effect(() => {

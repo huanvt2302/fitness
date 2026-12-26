@@ -54,7 +54,7 @@ test('offline the journey stays, and says from when its photos are', async () =>
   expect(await page().findByText(/^Photos as of .*2026/)).toBeInTheDocument();
   expect(page().getByText(/3 workouts/)).toBeInTheDocument();
   goBack();
-  await title('Feed');
+  await title('Training');
   photosReadAtMs = null;
   await router.push({ name: 'journey' });
   expect(await page().findByText('Your photos appear here after a connection.')).toBeInTheDocument();
@@ -124,7 +124,7 @@ test('the bell counts in words, and opening the list marks what was shown as see
   expect(await button(/shared a photo in "Lake runners"/)).not.toHaveTextContent('New');
   await waitFor(() => expect(app.asked('notification_seen')).toEqual([{ untilMs: 1_800_000_000_000 }]));
   goBack();
-  await title('Feed');
+  await title('Training');
   expect(await button('Notifications')).toBeInTheDocument();
 });
 

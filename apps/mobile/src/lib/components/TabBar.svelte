@@ -3,7 +3,7 @@
   import { router, type TabName } from '../router.svelte';
   import Icon from './Icon.svelte';
 
-  const tabs: TabName[] = ['feed', 'friends', 'activity', 'profile'];
+  const tabs: TabName[] = ['activity', 'coach', 'feed', 'profile'];
 </script>
 
 <!-- It floats, but keeps its place in the page, so the end of a screen can be scrolled clear of it. -->

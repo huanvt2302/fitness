@@ -70,7 +70,7 @@ const finished = {
 };
 
 async function openStart() {
-  await tab('Activity');
+  await tab('Training');
   await tap('Start run');
   await title('Run');
 }
@@ -89,7 +89,7 @@ test('a run is started, and values that are not known are not shown as zero', as
 test('the time runs on between two answers, but not for ever', async () => {
   vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'performance'] });
   const app = await open('SIGNED_IN');
-  await tab('Activity');
+  await tab('Training');
   await tap('Start run');
   app.tellRun(active());
   await page().findByText('Recording');
@@ -167,7 +167,7 @@ test('a finished run opens in place of the recording', async () => {
   expect(await page().findByText('Kilometres')).toBeInTheDocument();
   expect(app.asked('run_finish')).toEqual([{ sessionId: 'a' }]);
   goBack();
-  await title('Activity');
+  await title('Training');
 });
 
 test('a run that was finished from the notification opens too, but not one from before', async () => {
@@ -209,6 +209,7 @@ test('an interrupted run can be continued, saved or discarded', async () => {
 
 test('the bar leads to the open run from the other tabs, and is not beside the run', async () => {
   const app = await open('SIGNED_IN');
+  await tab('Profile');
   app.tellRun(active({ distanceM: 2345 }));
   const bar = await screen.findByRole('button', { name: /Recording.*2\.3[45] km.*Continue/ });
   bar.click();
@@ -232,7 +233,7 @@ test('an open run can be saved after signing out', async () => {
 test('a planned run starts with its plan', async () => {
   const workout = planned({ activityType: 'RUNNING', title: 'Easy run' });
   const app = await open('SIGNED_IN', { plan_get: planOf(workout), run_start: () => active() });
-  await tab('Activity');
+  await tab('Training');
   await tap('Start Easy run');
   await title('Run');
   await tap('Start run');
@@ -274,7 +275,7 @@ async function openRecorded(handlers = {}) {
     activity_list: () => ({ items: [activity({ source: 'GPS' })], nextCursor: null }),
     ...handlers,
   });
-  await tab('Activity');
+  await tab('Training');
   await tap(/Jan/);
   await page().findByText('Kilometres');
   return app;
@@ -328,6 +329,7 @@ test('the battery help shows this phone first', async () => {
 
 test('the screens are in Vietnamese too', async () => {
   const app = await open('SIGNED_IN');
+  await tab('Profile');
   useLanguage('VI');
   app.tellRun(active({ distanceM: 2000 }));
   expect(await screen.findByRole('button', { name: /Đang ghi.*2,00 km/ })).toBeInTheDocument();

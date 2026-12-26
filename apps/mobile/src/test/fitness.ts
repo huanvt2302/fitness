@@ -1,6 +1,9 @@
 import { today } from '../lib/dates';
 import type {
   CoachReview,
+  PersonalProfile,
+  PersonalView,
+  Program,
   ActiveSession,
   Activity,
   ActivityDetail,
@@ -117,6 +120,48 @@ export const healthStatus = (changes: Partial<HealthStatus> = {}): HealthStatus 
   sources: [],
   ...changes,
 });
+
+export const personalProfile = (changes: Partial<PersonalProfile> = {}): PersonalProfile => ({
+  age: 36,
+  heightCm: 171,
+  weightG: 65_500,
+  level: 'BEGINNER',
+  goals: ['MUSCLE'],
+  muscles: ['CHEST'],
+  activities: ['GYM'],
+  equipment: 'GYM',
+  minutes: 45,
+  weekdays: [1, 4],
+  workoutTime: '18:00',
+  reminderMinutes: 30,
+  ...changes,
+});
+
+/** Everything is entered, so nothing opens by itself. */
+export const personalView = (changes: Partial<PersonalView> = {}): PersonalView => ({
+  profile: personalProfile(),
+  step: 'RESULT',
+  isFinished: true,
+  bmi: { tenths: 224, class: 'NORMAL' },
+  missing: [],
+  ...changes,
+});
+
+export const programs: Program[] = [
+  {
+    key: 'BUILD',
+    isSuggested: true,
+    classes: ['UNDER', 'NORMAL'],
+    days: [
+      {
+        weekday: 1,
+        kind: 'FULL_A',
+        exercises: [{ exercise: 'back-squat', sets: 3, reps: 10, restSeconds: 90 }],
+      },
+    ],
+  },
+  { key: 'GENTLE', isSuggested: false, classes: ['OVER', 'HIGH'], days: [] },
+];
 
 export const coachView = (changes: Partial<CoachView> = {}): CoachView => ({
   agreement: null,

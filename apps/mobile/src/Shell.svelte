@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
 
   import Activity from './features/activity/Activity.svelte';
+  import Coach from './features/coach/Coach.svelte';
   import NewProfile from './features/auth/NewProfile.svelte';
   import Terms from './features/auth/Terms.svelte';
   import Welcome from './features/auth/Welcome.svelte';
@@ -30,7 +31,7 @@
   import QuestionDialog from './lib/components/QuestionDialog.svelte';
   import TabBar from './lib/components/TabBar.svelte';
   import { health } from './lib/health.svelte';
-  import type { SessionState } from './lib/ipc';
+  import { call, type SessionState } from './lib/ipc';
   import { notice } from './lib/notice.svelte';
   import { router, type FitnessRoute, type GroupRoute, type Route } from './lib/router.svelte';
   import { run } from './lib/run.svelte';
@@ -40,9 +41,17 @@
   onMount(() => {
     run.watch();
     void health.automatic();
+    if (state === 'SIGNED_IN') void welcome();
   });
 
-  const TABS = ['feed', 'friends', 'activity', 'profile'];
+  /** The personal steps open once by themselves. Without an answer, the training screen offers them. */
+  async function welcome() {
+    const view = await call('personal_get').catch(() => undefined);
+    if (view?.step !== null || run.open || router.stack.length > 1) return;
+    await router.push({ name: 'personalize', step: 'GOALS' });
+  }
+
+  const TABS = ['activity', 'coach', 'feed', 'profile'];
   /** A run belongs to the open account, not to the session, so it can be finished after signing out. */
   const RUNNING = ['run', 'run-battery'];
   const GROUPS: Route['name'][] = [
@@ -69,12 +78,12 @@
   const floating = $derived(tabs || bar || notice.content !== undefined);
 </script>
 
-<div class="flex min-h-dvh flex-col" style:padding-top="env(safe-area-inset-top)">
+<div class="flex min-h-dvh flex-col overflow-x-clip" style:padding-top="env(safe-area-inset-top)">
   <!-- Screens below the open one stay as they are, so going back keeps the place and the typed text. -->
   {#each router.stack.filter((item) => !item.dialog) as { id, route } (id)}
     {const open = $derived(id === router.screen.id)}
     <div
-      class="flex flex-1 animate-screen flex-col"
+      class="flex flex-1 flex-col {route.name === 'personalize' ? 'animate-step' : 'animate-screen'}"
       hidden={!open}
       data-current={open || undefined}
       inert={!open || question !== undefined}
@@ -89,6 +98,7 @@
         {:else if route.name === 'feed'}<Feed />
         {:else if route.name === 'friends'}<Friends />
         {:else if route.name === 'activity'}<Activity />
+        {:else if route.name === 'coach'}<Coach />
         {:else if route.name === 'profile'}<Profile />
         {:else if route.name === 'compose'}<Compose group={route.group} />
         {:else if route.name === 'post'}<PostView id={route.id} />

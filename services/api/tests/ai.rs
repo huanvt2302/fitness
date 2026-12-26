@@ -223,6 +223,27 @@ async fn every_provider_gets_its_own_form_and_gives_a_corrected_plan(db: PgPool)
     assert_eq!(day, (4, 400, 200));
 }
 
+/// A phone of 0.8 does not send them, one of 0.9 only when the person chose some.
+#[sqlx::test(migrations = "./migrations")]
+async fn target_muscles_reach_the_ai_when_there_are_some(db: PgPool) {
+    let world = World::with(db, "ANTHROPIC").await;
+    world.service.says(200, as_anthropic(&a_plan()));
+    let mut body = plan_body("api.anthropic.com");
+    body["service"] = json!(PROVIDERS.iter().find(|one| one.0 == "ANTHROPIC").unwrap().1);
+    let send = async |body| ask(&world.app, world.me, "POST", "/ai/plan", Some(body)).await.0;
+    let data = || -> Value {
+        let content = world.service.last().body["messages"][0]["content"].clone();
+        serde_json::from_str(content.as_str().unwrap()).unwrap()
+    };
+    assert_eq!(send(body.clone()).await, 200);
+    assert_eq!(data().get("targetMuscles"), None);
+    body["profile"]["muscles"] = json!(["ARMS", "CORE"]);
+    assert_eq!(send(body.clone()).await, 200);
+    assert_eq!(data()["targetMuscles"], json!(["ARMS", "CORE"]));
+    body["profile"]["muscles"] = json!(vec!["ARMS"; 8]);
+    assert_eq!(send(body).await, 422);
+}
+
 #[sqlx::test(migrations = "./migrations")]
 async fn a_review_is_bounded_by_what_was_done(db: PgPool) {
     let world = World::with(db, "ANTHROPIC").await;

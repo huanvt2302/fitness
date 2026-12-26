@@ -11,9 +11,9 @@ const en = {
   'coach.agree.title': 'Before you start',
   'coach.agree.what': 'Your workouts are normally only on this phone. The AI coach has to send some of them:',
   'coach.agree.plan':
-    'For a plan: height, weight, goal, experience, equipment, minutes, days and the language.',
+    'For a plan: height, weight, goal, experience, equipment, minutes, days, target muscles and the language.',
   'coach.agree.review':
-    'For a review: these values, one gym workout with its sets, the sets before with the same exercises, and how many workouts you planned and did in 28 days.',
+    'For a review: these values without the target muscles, one gym workout with its sets, the sets before with the same exercises, and how many workouts you planned and did in 28 days.',
   'coach.agree.where':
     'It goes through the FitnessCircle server, which does not keep it, to {service}. Their rules decide how long they keep it.',
   'coach.agree.not':
@@ -72,10 +72,14 @@ const en = {
   'coach.proposal': 'Proposed plan',
   'coach.weeks': 'How long',
   'coach.weeks.value': '{count} weeks',
-  'coach.save.what': 'The workouts appear in your plan, with a reminder 30 minutes before.',
-  'coach.save.replaces': 'This replaces the plan that the AI coach made before. What you have done stays.',
+  'coach.save.what': 'The workouts appear in your plan, with this reminder: {reminder}.',
+  'coach.save.replaces':
+    'This replaces your plan from the AI coach or from the ready-made plans. What you have done stays.',
   'coach.save': 'Use this plan',
   'coach.change': 'Change my values',
+  'coach.values': 'Your values',
+  'coach.missing': 'The AI needs a few more values for a plan.',
+  'coach.fill': 'Enter the missing values',
   'coach.review.ask': 'Review this workout',
   'coach.review.again': 'Ask again',
   'coach.review.well': 'What went well',
@@ -108,9 +112,9 @@ const vi: Record<keyof typeof en, string> = {
   'coach.agree.title': 'Trước khi bắt đầu',
   'coach.agree.what': 'Bình thường dữ liệu tập chỉ nằm trên điện thoại này. AI coaching cần gửi đi một phần:',
   'coach.agree.plan':
-    'Để lập lịch: chiều cao, cân nặng, mục tiêu, kinh nghiệm, dụng cụ, số phút, các ngày tập và ngôn ngữ.',
+    'Để lập lịch: chiều cao, cân nặng, mục tiêu, kinh nghiệm, dụng cụ, số phút, các ngày tập, nhóm cơ muốn tập và ngôn ngữ.',
   'coach.agree.review':
-    'Để nhận xét: các thông tin trên, một buổi gym với các hiệp, các hiệp lần trước của cùng động tác, và số buổi đã lên lịch và đã tập trong 28 ngày.',
+    'Để nhận xét: các thông tin trên trừ nhóm cơ muốn tập, một buổi gym với các hiệp, các hiệp lần trước của cùng động tác, và số buổi đã lên lịch và đã tập trong 28 ngày.',
   'coach.agree.where':
     'Dữ liệu đi qua máy chủ FitnessCircle (không lưu lại) đến {service}. Họ giữ bao lâu là theo quy định của họ.',
   'coach.agree.not':
@@ -169,10 +173,14 @@ const vi: Record<keyof typeof en, string> = {
   'coach.proposal': 'Lịch tập đề xuất',
   'coach.weeks': 'Kéo dài',
   'coach.weeks.value': '{count} tuần',
-  'coach.save.what': 'Các buổi tập sẽ có trong lịch của bạn, nhắc trước 30 phút.',
-  'coach.save.replaces': 'Lịch này thay cho lịch AI lập trước đó. Những buổi đã tập vẫn còn.',
+  'coach.save.what': 'Các buổi tập sẽ có trong lịch của bạn, với lời nhắc: {reminder}.',
+  'coach.save.replaces':
+    'Lịch này thay cho lịch AI hoặc lịch có sẵn bạn đang dùng. Những buổi đã tập vẫn còn.',
   'coach.save': 'Dùng lịch này',
   'coach.change': 'Sửa thông tin của tôi',
+  'coach.values': 'Thông tin của bạn',
+  'coach.missing': 'AI cần thêm vài thông tin để lập lịch.',
+  'coach.fill': 'Nhập thông tin còn thiếu',
   'coach.review.ask': 'Nhận xét buổi tập này',
   'coach.review.again': 'Hỏi lại',
   'coach.review.well': 'Điều làm tốt',

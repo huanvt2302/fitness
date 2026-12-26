@@ -1,5 +1,5 @@
 const en = {
-  'activity.title': 'Activity',
+  'activity.title': 'Training',
   'activity.local':
     'Your activity is stored only on this phone. If you lose the phone, these records are lost too.',
   'activity.open': 'Open now',

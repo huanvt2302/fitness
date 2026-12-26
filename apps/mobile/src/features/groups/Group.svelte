@@ -15,6 +15,7 @@
   import { people } from '../../lib/people.svelte';
   import { posts } from '../../lib/posts.svelte';
   import { router, type Choice } from '../../lib/router.svelte';
+  import { followUnsent } from '../feed/follow.svelte';
   import PostList from '../feed/PostList.svelte';
   import { daysText, groupName, hasBegun, isOver, valueText } from './texts';
   import GroupScreen from './GroupScreen.svelte';
@@ -43,6 +44,7 @@
   /** One's own post can have been changed to "Only me". */
   const none = $derived(pager.loaded && !pager.cursor && !posts.visible(pager.items, false).length);
 
+  followUnsent();
   $effect(() => {
     void [posts.version, posts.published, people.version];
     untrack(() => void pager.reload());

@@ -46,7 +46,7 @@ async function openWorkout(workout: GymWorkout) {
       restEndsAtMs: seconds ? Date.now() + seconds * 1000 : null,
     }),
   });
-  await tab('Activity');
+  await tab('Training');
   await tap('Continue');
   await title('Gym');
   return app;
@@ -125,7 +125,7 @@ test('the sets of a saved workout can be corrected', async () => {
         { edit: 'GYM', gym: { ...gym(inWorkout(bench, { sets })), isOpen: false } },
       ),
   });
-  await tab('Activity');
+  await tab('Training');
   await tap(/^Morning run/);
   expect(await page().findByText('Set 1: 5 × 100 kg')).toBeInTheDocument();
   expect(page().queryByLabelText('Repetitions')).toBeNull();

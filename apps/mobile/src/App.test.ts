@@ -13,6 +13,8 @@ import {
   fail,
   goBack,
   open,
+  openFeed,
+  openFriends,
   page,
   post,
   tab,
@@ -37,8 +39,8 @@ test('a failed start can be tried again', async () => {
   expect(await screen.findByRole('button', { name: 'Continue with Google' })).toBeInTheDocument();
 });
 
-test('back leads from a post to the feed, and from every tab to the feed', async () => {
-  const app = await open('SIGNED_IN', {
+test('back leads from a post to the feed, and from every tab to training', async () => {
+  const app = await openFeed({
     feed_list: () => ({ items: [post('p1')], nextCursor: null, savedAtMs: null }),
   });
   await tap('0 comments');
@@ -50,16 +52,17 @@ test('back leads from a post to the feed, and from every tab to the feed', async
   await waitFor(() => expect(comments).toHaveFocus());
   expect(app.asked('feed_list')).toHaveLength(1);
 
-  await tab('Friends');
-  await title('Friends');
+  await openFriends();
+  goBack();
+  await title('Feed');
   await tab('Profile');
   await title('Profile');
   goBack();
-  await title('Feed');
+  await title('Training');
 });
 
 test('back closes a dialog and keeps the screen', async () => {
-  const app = await open('SIGNED_IN', {
+  const app = await openFeed({
     feed_list: () => ({ items: [post('p1', { visibility: 'ONLY_ME' })], nextCursor: null, savedAtMs: null }),
   });
   await tap('Actions for the post by Binh Example');
@@ -85,7 +88,7 @@ test('a session that ended by itself opens the welcome screen and says why', asy
       return fail('UNAUTHENTICATED');
     },
   });
-  await tab('Friends');
+  await openFriends();
   expect(await button('Continue with Google')).toBeInTheDocument();
   expect(await screen.findByText(/Your session has ended/)).toBeInTheDocument();
   expect(screen.queryByRole('navigation')).toBeNull();
@@ -105,6 +108,7 @@ test('an account that is being deleted signs the person out', async () => {
       return fail('CONFLICT', ['account', 'deleting']);
     },
   });
+  await tab('Feed');
   expect(await screen.findByText('This account is being deleted.')).toBeInTheDocument();
   expect(await button('Continue with Google')).toBeInTheDocument();
 });
@@ -137,7 +141,7 @@ test.each([
 test('the reason Rust gives wins over the guess from a failed command', async () => {
   const app = await openWatched('SIGNED_IN', { friends_list: () => fail('UNAUTHENTICATED') });
   app.change('SIGNED_OUT');
-  await tab('Friends');
+  await openFriends();
   app.tell('ACCOUNT_DELETING');
   expect(await screen.findByText('This account is being deleted.')).toBeInTheDocument();
   await new Promise((resolve) => setTimeout(resolve, 20));
@@ -174,7 +178,7 @@ test('a reason that Rust tells before the first screen is shown on it', async ()
 
 test('a refused deletion is explained and changes nothing else', async () => {
   const app = await openWatched('SIGNED_IN');
-  await tab('Friends');
+  await openFriends();
   await title('Friends');
   app.tell('DELETION_REFUSED');
   expect(await screen.findByText(/Your account was not deleted/)).toBeInTheDocument();

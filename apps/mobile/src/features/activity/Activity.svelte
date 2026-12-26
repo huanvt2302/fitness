@@ -18,6 +18,8 @@
   import { router, type Route } from '../../lib/router.svelte';
   import { run } from '../../lib/run.svelte';
   import { clock } from '../../lib/values';
+  import Bell from '../notifications/Bell.svelte';
+  import { progress } from '../personal/steps';
   import PlannedRow from '../plan/PlannedRow.svelte';
   import { goalText, weekShare } from '../progress/goals';
   import ActivityRow from './ActivityRow.svelte';
@@ -40,6 +42,7 @@
   const recent = new Source(() =>
     call('activity_list', { fromDate: '1970-01-01', toDate: '9999-12-31', cursor: null }),
   );
+  const personal = new Source(() => call('personal_get'));
   const isOpen = $derived(Boolean(open.value ?? run.open));
 
   const gym = () =>
@@ -47,6 +50,41 @@
       await startGym(null);
       await router.push({ name: 'session' });
     });
+
+  const forYou = $derived.by(() => {
+    const view = personal.value;
+    const programs = {
+      label: t('program.title'),
+      note: t('program.note'),
+      icon: 'list' as const,
+      route: { name: 'programs' as const },
+    };
+    if (!view || view.isFinished) return [programs];
+    const step = view.step ?? 'GOALS';
+    const steps = { label: t('personal.title'), note: progress(step), icon: 'target' as const };
+    return [{ ...steps, route: { name: 'personalize' as const, step } }, programs];
+  });
+  /** The favorite way to train is the large one. */
+  const ways = $derived.by(() => {
+    const all = [
+      { type: 'GYM', icon: 'STRONG', label: t('activity.gym'), onclick: gym },
+      {
+        type: 'RUNNING',
+        icon: 'activity',
+        label: t('run.start'),
+        onclick: () => router.push({ name: 'run' }),
+      },
+      {
+        type: 'OTHER',
+        icon: 'wait',
+        label: t('activity.timer'),
+        onclick: () => router.push({ name: 'timer-start' }),
+      },
+    ] as const;
+    const liked = personal.value?.profile.activities[0] ?? 'GYM';
+    const first = all.find(({ type }) => type === liked) ?? all[2];
+    return [first, ...all.filter((way) => way !== first)];
+  });
 
   const links: { label: string; icon: IconName; route: Route }[] = $derived([
     { label: t('plan.title'), icon: 'calendar', route: { name: 'plan' } },
@@ -62,6 +100,7 @@
 </script>
 
 <Screen title={t('activity.title')} back={false}>
+  {#snippet actions()}<Bell />{/snippet}
   <ErrorBox error={run.watching.error} retry={run.watch} busy={run.watching.busy} />
   <ErrorBox error={open.error} retry={open.reload} busy={open.busy} />
   {#if isOpen}<OpenNow run={run.open} open={open.value ?? null} />{/if}
@@ -82,6 +121,8 @@
       {/snippet}
     </Loaded>
   </Section>
+
+  <LinkRows rows={forYou} />
 
   <Section title={t('activity.today')}>
     <Loaded source={plan}>
@@ -110,19 +151,15 @@
       <p>{t('activity.finishFirst')}</p>
     {:else}
       <Bento>
-        <Tile main icon="STRONG" label={t('activity.gym')} busy={starting.busy} onclick={gym} />
-        <Tile icon="activity" label={t('run.start')} onclick={() => router.push({ name: 'run' })} />
-        <Tile icon="wait" label={t('activity.timer')} onclick={() => router.push({ name: 'timer-start' })} />
+        {#each ways as { type, icon, label, onclick }, i (type)}
+          <Tile main={i === 0} {icon} {label} busy={type === 'GYM' && starting.busy} {onclick} />
+        {/each}
       </Bento>
     {/if}
     <Button onclick={() => void router.push({ name: 'activity-edit', id: null })}>
       {t('activity.addPast')}
     </Button>
   </Section>
-
-  <LinkRows
-    rows={[{ label: t('coach.title'), note: t('coach.note'), icon: 'star', route: { name: 'coach' } }]}
-  />
 
   <Section title={t('activity.recent')}>
     <Loaded source={recent}>

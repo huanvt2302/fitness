@@ -753,6 +753,18 @@
           "markdownDescription": "Enables the overlap_resolve command without any pre-configured scope."
         },
         {
+          "description": "Enables the personal_get command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-personal-get",
+          "markdownDescription": "Enables the personal_get command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the personal_save command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-personal-save",
+          "markdownDescription": "Enables the personal_save command without any pre-configured scope."
+        },
+        {
           "description": "Enables the phone_page_open command without any pre-configured scope.",
           "type": "string",
           "const": "allow-phone-page-open",
@@ -865,6 +877,12 @@
           "type": "string",
           "const": "allow-profile-update",
           "markdownDescription": "Enables the profile_update command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the program_list command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-program-list",
+          "markdownDescription": "Enables the program_list command without any pre-configured scope."
         },
         {
           "description": "Enables the reaction_set command without any pre-configured scope.",
@@ -1665,6 +1683,18 @@
           "markdownDescription": "Denies the overlap_resolve command without any pre-configured scope."
         },
         {
+          "description": "Denies the personal_get command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-personal-get",
+          "markdownDescription": "Denies the personal_get command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the personal_save command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-personal-save",
+          "markdownDescription": "Denies the personal_save command without any pre-configured scope."
+        },
+        {
           "description": "Denies the phone_page_open command without any pre-configured scope.",
           "type": "string",
           "const": "deny-phone-page-open",
@@ -1777,6 +1807,12 @@
           "type": "string",
           "const": "deny-profile-update",
           "markdownDescription": "Denies the profile_update command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the program_list command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-program-list",
+          "markdownDescription": "Denies the program_list command without any pre-configured scope."
         },
         {
           "description": "Denies the reaction_set command without any pre-configured scope.",

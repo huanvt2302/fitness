@@ -5,7 +5,6 @@
   import ActivityView from './activity/ActivityView.svelte';
   import Session from './activity/Session.svelte';
   import TimerStart from './activity/TimerStart.svelte';
-  import Coach from './coach/Coach.svelte';
   import CoachNew from './coach/CoachNew.svelte';
   import DataScreen from './data/DataScreen.svelte';
   import ExportScreen from './data/ExportScreen.svelte';
@@ -16,6 +15,10 @@
   import RoutineEdit from './gym/RoutineEdit.svelte';
   import Routines from './gym/Routines.svelte';
   import HealthScreen from './health/HealthScreen.svelte';
+  import Personalize from './personal/Personalize.svelte';
+  import PersonalScreen from './personal/PersonalScreen.svelte';
+  import Programs from './personal/Programs.svelte';
+  import ProgramView from './personal/ProgramView.svelte';
   import Plan from './plan/Plan.svelte';
   import PlanEdit from './plan/PlanEdit.svelte';
   import PlanMove from './plan/PlanMove.svelte';
@@ -48,8 +51,15 @@
 {:else if route.name === 'goals'}<Goals />
 {:else if route.name === 'recap'}<Recap />
 {:else if route.name === 'training'}<Training />
-{:else if route.name === 'coach'}<Coach />
 {:else if route.name === 'coach-new'}<CoachNew />
+{:else if route.name === 'personal'}<PersonalScreen />
+{:else if route.name === 'personalize'}<Personalize
+    step={route.step}
+    queue={route.queue}
+    total={route.total}
+  />
+{:else if route.name === 'programs'}<Programs />
+{:else if route.name === 'program'}<ProgramView key={route.key} />
 {:else if route.name === 'run'}<RunScreen occurrence={route.occurrence} />
 {:else if route.name === 'runs'}<Runs />
 {:else if route.name === 'run-battery'}<BatteryHelp />

@@ -7,7 +7,7 @@ afterEach(closeApp);
 
 test('without records, every part of the tab says so', async () => {
   await open('SIGNED_IN');
-  await tab('Activity');
+  await tab('Training');
   expect(await page().findByText('Nothing planned today')).toBeInTheDocument();
   expect(await page().findByText('0 workouts')).toBeInTheDocument();
   expect(await page().findByText('No activities yet')).toBeInTheDocument();
@@ -16,7 +16,7 @@ test('without records, every part of the tab says so', async () => {
 
 test('one part that cannot be read leaves the others, and can be tried again', async () => {
   const app = await open('SIGNED_IN', { activity_list: () => fail('STORAGE') });
-  await tab('Activity');
+  await tab('Training');
   expect(await page().findByRole('alert')).toHaveTextContent(/could not save or read/);
   expect(page().getByText('Nothing planned today')).toBeInTheDocument();
   app.replace({ activity_list: () => ({ items: [activity()], nextCursor: null }) });
@@ -58,7 +58,7 @@ test('the week shows totals and goals', async () => {
       ],
     }),
   });
-  await tab('Activity');
+  await tab('Training');
   expect(await page().findByText('2 workouts')).toBeInTheDocument();
   expect(page().getByText('Time: 1:05:00')).toBeInTheDocument();
   expect(page().getByText('2 of 3 workouts')).toBeInTheDocument();

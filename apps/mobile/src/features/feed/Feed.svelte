@@ -76,6 +76,11 @@
 <Screen title={t('feed.title')} back={false}>
   {#snippet actions()}
     <Bell />
+    <IconButton
+      icon="friends"
+      label={t('friends.title')}
+      onclick={() => void router.push({ name: 'friends' })}
+    />
     <IconButton icon="refresh" label={t('app.refresh')} busy={pager.busy} onclick={refresh} />
   {/snippet}
   <Button kind="primary" icon="photo" onclick={() => router.push({ name: 'compose' })}>

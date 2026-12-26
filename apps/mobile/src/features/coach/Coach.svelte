@@ -48,7 +48,7 @@
   }
 </script>
 
-<Screen title={t('coach.title')}>
+<Screen title={t('coach.title')} back={false}>
   <ErrorBox error={action.error} />
   <ErrorBox error={service.error} retry={service.reload} busy={service.busy} />
   {#if service.value && !service.value.service}

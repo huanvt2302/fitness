@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
 
   import { Action } from '../../lib/action.svelte';
   import Button from '../../lib/components/Button.svelte';
@@ -10,23 +10,33 @@
   import { fieldText } from '../../lib/errors';
   import { fitness } from '../../lib/fitness.svelte';
   import { t } from '../../lib/i18n';
-  import { call, type CoachDraft } from '../../lib/ipc';
+  import { call, type CoachDraft, type PersonalProfile } from '../../lib/ipc';
   import { notice } from '../../lib/notice.svelte';
   import { router } from '../../lib/router.svelte';
   import { wrong } from '../../lib/values';
+  import { reminderText } from '../personal/steps';
   import { askForNotifications } from '../plan/reminders';
   import PlanDays from './PlanDays.svelte';
 
-  type Props = { draft: CoachDraft; hasPlan: boolean; change: () => void };
-  let { draft, hasPlan, change }: Props = $props();
+  type Props = {
+    draft: CoachDraft;
+    /** Gives the time and the reminder. */
+    profile: PersonalProfile;
+    hasPlan: boolean;
+    /** What to be careful about. An AI needs another text than a ready-made plan. */
+    careful?: string;
+    change?: () => void;
+  };
+  let { draft, profile, hasPlan, careful = t('coach.notMedical'), change }: Props = $props();
   const action = new Action();
   let heading: HTMLElement;
   let start = $state(today());
-  let time = $state('18:00');
+  let time = $state(untrack(() => profile.workoutTime) ?? '18:00');
   let weeks = $state<'4' | '8' | '12'>('4');
 
-  /** The form with the focus has gone. */
+  /** The form with the focus has gone. A ready-made plan has a screen of its own. */
   onMount(() => {
+    if (!change) return;
     window.scrollTo(0, 0);
     heading.focus({ preventScroll: true });
   });
@@ -51,7 +61,7 @@
   <h3 class="font-semibold">{t('coach.progression')}</h3>
   <p class="whitespace-pre-line">{draft.progression}</p>
 {/if}
-<p class="text-sm text-muted">{t('coach.notMedical')}</p>
+<p class="text-sm text-muted">{careful}</p>
 <Form {action} shown={['startDate', 'localTime']} onsubmit={save}>
   <Field
     label={t('plan.start.date')}
@@ -68,7 +78,8 @@
     }))}
     bind:value={weeks}
   />
-  <p>{t(hasPlan ? 'coach.save.replaces' : 'coach.save.what')}</p>
+  <p>{t('coach.save.what', { reminder: reminderText(profile.reminderMinutes) })}</p>
+  {#if hasPlan}<p>{t('coach.save.replaces')}</p>{/if}
   <Button kind="primary" type="submit" busy={action.busy}>{t('coach.save')}</Button>
 </Form>
-<Button onclick={() => !action.busy && change()}>{t('coach.change')}</Button>
+{#if change}<Button onclick={() => !action.busy && change()}>{t('coach.change')}</Button>{/if}

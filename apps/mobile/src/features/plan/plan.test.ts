@@ -52,7 +52,7 @@ test('a planned gym workout starts with its routine and its plan', async () => {
       return session({ title: 'Leg day' });
     },
   });
-  await tab('Activity');
+  await tab('Training');
   await tap('Start Leg day');
   await title('Leg day');
   expect(app.asked('gym_start')).toMatchObject([
@@ -62,7 +62,7 @@ test('a planned gym workout starts with its routine and its plan', async () => {
 
 test('a workout can be marked as done, and that can be undone', async () => {
   const app = await open('SIGNED_IN', { plan_get: planOf(planned()) });
-  await tab('Activity');
+  await tab('Training');
   await page().findByText('Planned');
   app.replace({ plan_get: planOf(planned({ status: 'DONE' })) });
   await tap('Mark Leg day as done');
@@ -75,7 +75,7 @@ test('a workout can be marked as done, and that can be undone', async () => {
 
 test('with a linked record there is only the way to it', async () => {
   await open('SIGNED_IN', { plan_get: planOf(planned({ status: 'DONE', sessionId: 'a1' })) });
-  await tab('Activity');
+  await tab('Training');
   expect(await page().findByRole('button', { name: 'Open the record' })).toBeInTheDocument();
   expect(page().queryByRole('button', { name: /Leg day/ })).toBeNull();
 });
@@ -85,7 +85,7 @@ test('a refused change is explained beside the workout', async () => {
     plan_get: planOf(planned()),
     occurrence_change: () => fail('CONFLICT', ['occurrence', 'done']),
   });
-  await tab('Activity');
+  await tab('Training');
   await tap('More about Leg day');
   await answer('Skip');
   expect(await page().findByText('This workout is already done or in progress.')).toBeInTheDocument();
@@ -93,13 +93,13 @@ test('a refused change is explained beside the workout', async () => {
 
 test('a workout is moved to another day', async () => {
   const app = await open('SIGNED_IN', { plan_get: planOf(planned()) });
-  await tab('Activity');
+  await tab('Training');
   await tap('More about Leg day');
   await answer('Move');
   await title('Move workout');
   await type('Time', '07:15');
   await tap('Move');
-  await title('Activity');
+  await title('Training');
   expect(app.asked('occurrence_change')).toMatchObject([
     { action: 'MOVE', newDate: addDays(today(), 1), newTime: '07:15' },
   ]);
@@ -172,7 +172,7 @@ test('a repeating plan that has begun changes from today', async () => {
     schedule_save: () => fail('VALIDATION', ['endDate', 'outOfRange']),
     schedule_end: () => null,
   });
-  await tab('Activity');
+  await tab('Training');
   await tap('More about Leg day');
   await answer('Change the plan');
   await title('Change plan');
@@ -184,7 +184,7 @@ test('a repeating plan that has begun changes from today', async () => {
   expect(page().getByLabelText('Last day')).toHaveValue('2026-01-06');
   await tap('End this plan');
   await answer('End this plan');
-  await title('Activity');
+  await title('Training');
   expect(app.asked('schedule_end')).toEqual([{ id: 'p1' }]);
 });
 

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-personal-save"
+description = "Enables the personal_save command without any pre-configured scope."
+commands.allow = ["personal_save"]
+
+[[permission]]
+identifier = "deny-personal-save"
+description = "Denies the personal_save command without any pre-configured scope."
+commands.deny = ["personal_save"]

@@ -51,7 +51,7 @@ test('repeated taps start one sign-in', async () => {
   for (let i = 0; i < 10; i++) await fireEvent.click(action);
   expect(action).toHaveAttribute('aria-disabled', 'true');
   finish('SIGNED_IN');
-  await title('Feed');
+  await title('Training');
   expect(app.asked('auth_sign_in_google')).toHaveLength(1);
 });
 
@@ -118,7 +118,7 @@ test('the terms can be read before they are accepted, and the form is kept', asy
   await title('Create your profile');
   expect(page().getByLabelText('Username')).toHaveValue('an.example');
   await tap('Create profile');
-  await title('Feed');
+  await title('Training');
 });
 
 test('a person without a profile can delete the account', async () => {

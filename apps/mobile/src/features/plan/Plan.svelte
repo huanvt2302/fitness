@@ -74,6 +74,7 @@
   >
     {t('plan.add')}
   </Button>
+  <Button icon="list" onclick={() => void router.push({ name: 'programs' })}>{t('program.title')}</Button>
   <Button onclick={() => void router.push({ name: 'plan-edit', id: null, date: start, rest: true })}>
     {t('plan.addRest')}
   </Button>

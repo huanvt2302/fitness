@@ -19,13 +19,14 @@ import {
   groupEvent,
   later,
   open,
+  openFriends,
   page,
   person,
   post,
-  tab,
   tap,
   title,
   type,
+  openFeed,
 } from '../../test/app';
 
 afterEach(closeApp);
@@ -71,7 +72,7 @@ test('an invitation says who will see what before joining, and then opens the gr
     group_answer: () => ((joined = true), null),
     group_get: () => online(),
   });
-  await tab('Friends');
+  await openFriends();
   await tap(/^Groups\s*1 invitation$/);
   await title('Groups');
   expect(await page().findByText('Owner: Binh Example')).toBeInTheDocument();
@@ -289,7 +290,7 @@ test('a number is shown first exactly as the group will see it, and sent only by
   // Another workout changes nothing for the group until the person shares again.
   value = 4;
   goBack();
-  await title('Feed');
+  await title('Training');
   await router.push({ name: 'challenge', groupId: 'g1', id: 'c1' });
   expect(await page().findByText(/The group sees 3 workouts now/)).toBeInTheDocument();
   expect(await button('Share the new number')).toBeInTheDocument();
@@ -321,7 +322,7 @@ test('before the first day and after the end no number can be shared, but one ca
   expect(await page().findByText(/^Sharing opens on/)).toBeInTheDocument();
   expect(page().queryByRole('button', { name: 'Share this number' })).toBeNull();
   goBack();
-  await title('Feed');
+  await title('Training');
   now = challenge({
     startDate: addDays(today(), -20),
     endDate: addDays(today(), -10),
@@ -365,7 +366,7 @@ test('a new challenge in kilometres is sent in metres, and wrong days have their
   expect(page().getByLabelText('Title')).toHaveValue('Far');
   refuse = false;
   await tap('New challenge');
-  await title('Feed');
+  await title('Training');
   expect(app.asked('challenge_create').at(-1)).toEqual({
     groupId: 'g1',
     title: 'Far',
@@ -466,14 +467,14 @@ const waiting: PendingPost = {
 };
 
 test('without a group, posting offers no group', async () => {
-  await open('SIGNED_IN');
+  await openFeed();
   await tap('Share a photo');
   await page().findByRole('radio', { name: 'Friends' });
   expect(page().queryByRole('radio', { name: 'One of my groups' })).toBeNull();
 });
 
 test('a post for a group needs the choice of the group', async () => {
-  const app = await open('SIGNED_IN', {
+  const app = await openFeed({
     group_list: () => lists({ groups: [card, { ...card, id: 'g2', name: 'Gym' }] }),
     media_pick: () => draft,
     post_publish: () => waiting,
@@ -520,7 +521,7 @@ test('a group post can only be for that group or for oneself', async () => {
   expect(page().getAllByRole('radio')).toHaveLength(2);
   await fireEvent.click(page().getByRole('radio', { name: 'Only me' }));
   await tap('Save');
-  await title('Feed');
+  await title('Training');
   expect(app.asked('post_update')[0]).toMatchObject({ visibility: 'ONLY_ME' });
 });
 

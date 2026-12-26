@@ -42,6 +42,11 @@
       ]}
     />
   </Section>
+  <LinkRows
+    rows={[
+      { label: t('personal.title'), note: t('personal.note'), icon: 'target', route: { name: 'personal' } },
+    ]}
+  />
   <Section title={t('settings.data')}>
     <LinkRows
       rows={[

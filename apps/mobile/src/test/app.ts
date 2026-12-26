@@ -28,7 +28,7 @@ import { notice } from '../lib/notice.svelte';
 import { posts } from '../lib/posts.svelte';
 import { groups } from '../lib/groups.svelte';
 import { notifications } from '../lib/notifications.svelte';
-import { coachView, healthStatus, workoutReview } from './fitness';
+import { coachView, healthStatus, personalView, programs, workoutReview } from './fitness';
 import { run } from '../lib/run.svelte';
 import { settings } from '../lib/settings.svelte';
 import { session } from '../lib/session.svelte';
@@ -244,6 +244,8 @@ export async function open(state: SessionState, handlers: Handlers = {}) {
     }),
     recap_get: () => ({ years: [], recap: null }),
     training_get: () => ({ muscles: [], gymWeeks: [], runWeeks: [], bestRuns: [] }),
+    personal_get: () => personalView(),
+    program_list: () => programs,
     coach_get: () => coachView(),
     coach_service: () => ({ service: 'Google', used: 0, limit: 10, isAdmin: false }),
     coach_review_get: () => workoutReview(),
@@ -318,9 +320,23 @@ export async function tap(name: string | RegExp) {
 }
 export const tab = async (name: string) =>
   void (await fireEvent.click(within(await screen.findByRole('navigation')).getByRole('button', { name })));
-/** Opens one of the links on the Activity tab. */
+/** The app begins with training. */
+export async function openFeed(handlers: Handlers = {}) {
+  const app = await open('SIGNED_IN', handlers);
+  await tab('Feed');
+  await title('Feed');
+  return app;
+}
+/** The friends open above the feed. */
+export async function openFriends() {
+  await tab('Feed');
+  await title('Feed');
+  await tap('Friends');
+  await title('Friends');
+}
+/** Opens one of the links on the training tab. */
 export async function openLink(name: string) {
-  await tab('Activity');
+  await tab('Training');
   await tap(name);
   await title(name);
 }

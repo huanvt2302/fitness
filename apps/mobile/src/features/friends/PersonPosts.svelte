@@ -6,6 +6,7 @@
   import { call, type Post } from '../../lib/ipc';
   import { Pager } from '../../lib/pager.svelte';
   import { posts } from '../../lib/posts.svelte';
+  import { followUnsent } from '../feed/follow.svelte';
   import PostList from '../feed/PostList.svelte';
 
   type Props = { userId: string; title?: MessageKey; empty?: MessageKey };
@@ -22,6 +23,7 @@
   );
   const none = $derived(pager.loaded && !pager.cursor && !posts.visible(pager.items, false).length);
 
+  followUnsent();
   $effect(() => {
     void [posts.version, posts.published];
     untrack(() => void pager.reload());

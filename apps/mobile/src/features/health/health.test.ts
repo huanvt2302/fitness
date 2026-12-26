@@ -215,7 +215,7 @@ test('an imported workout tells its origin, and the person decides what counts',
       return (origin = { imported, same: [{ activity: mine, merged: false, counted: true }] });
     },
   });
-  await tab('Activity');
+  await tab('Training');
   expect(await page().findByText('Not counted twice')).toBeInTheDocument();
   await tap(/Watch run/);
   await title('Watch run');

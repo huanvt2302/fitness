@@ -37,6 +37,7 @@
   <Button icon="list" onclick={() => void router.push({ name: 'routine-edit', id: null })}>
     {t('gym.routine.new')}
   </Button>
+  <Button icon="star" onclick={() => void router.push({ name: 'programs' })}>{t('program.title')}</Button>
   <ErrorBox error={action.error} />
   <Loaded {source}>
     {#snippet children({ routines, exercises })}

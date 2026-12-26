@@ -10,6 +10,7 @@ import { groups } from './groups';
 import { gym } from './gym';
 import { health } from './health';
 import { journey } from './journey';
+import { personal } from './personal';
 import { plan } from './plan';
 import { posts } from './posts';
 import { progress } from './progress';
@@ -35,6 +36,7 @@ export const parts = {
   journey,
   training,
   coach,
+  personal,
 };
 
 const en = {
@@ -55,6 +57,7 @@ const en = {
   ...journey.en,
   ...training.en,
   ...coach.en,
+  ...personal.en,
 };
 
 export type MessageKey = keyof typeof en;
@@ -77,6 +80,7 @@ const vi: Record<MessageKey, string> = {
   ...journey.vi,
   ...training.vi,
   ...coach.vi,
+  ...personal.vi,
 };
 
 export const messages = { en, vi };

@@ -47,7 +47,12 @@
     </div>
     <About bio={profile.bio} activities={profile.preferredActivities} />
     <Button onclick={() => router.push({ name: 'edit-profile' })}>{t('profile.edit')}</Button>
-    <LinkRows rows={[{ label: t('journey.title'), icon: 'photo', route: { name: 'journey' } }]} />
+    <LinkRows
+      rows={[
+        { label: t('friends.title'), icon: 'friends', route: { name: 'friends' } },
+        { label: t('journey.title'), icon: 'photo', route: { name: 'journey' } },
+      ]}
+    />
     <PersonPosts userId={profile.id} title="profile.posts" empty="profile.posts.empty" />
   {:else if loading.busy}
     <Loading />

@@ -23,7 +23,7 @@
   onMount(() => void groups.loadList().catch(() => undefined));
 </script>
 
-<Screen title={t('friends.title')} back={false}>
+<Screen title={t('friends.title')}>
   {#snippet actions()}
     <IconButton icon="refresh" label={t('app.refresh')} onclick={people.changed} />
   {/snippet}

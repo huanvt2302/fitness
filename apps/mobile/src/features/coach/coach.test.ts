@@ -1,4 +1,4 @@
-import { waitFor } from '@testing-library/svelte';
+import { fireEvent, waitFor } from '@testing-library/svelte';
 import { afterEach, expect, test } from 'vitest';
 
 import { today } from '../../lib/dates';
@@ -25,6 +25,8 @@ import {
   detail,
   gym,
   inWorkout,
+  personalProfile,
+  personalView,
   session,
   squat,
   workoutReview,
@@ -51,8 +53,7 @@ const finished = detail({ activityType: 'GYM', source: 'GYM' }, { gym: { ...done
 
 async function openCoach(handlers: Parameters<typeof open>[1]) {
   const app = await open('SIGNED_IN', { exercise_list: () => [squat], ...handlers });
-  await tab('Activity');
-  await tap(/^AI coach/);
+  await tab('AI coach');
   await title('AI coach');
   return app;
 }
@@ -96,41 +97,43 @@ test('without a connection or a service the saved plan can be read', async () =>
 });
 
 test('a plan is asked for with the entered values, shown, and saved only after a tap', async () => {
+  let view = personalView({
+    missing: ['GOALS', 'BODY'],
+    profile: personalProfile({ goals: [], heightCm: null }),
+  });
   const app = await openCoach({
     coach_get: () => coachView({ agreement: { service: 'Google', afterEachWorkout: false } }),
+    personal_get: () => view,
+    personal_save: ({ profile }) => (view = personalView({ profile })),
     coach_service: () => status,
     coach_ask_plan: () => draft,
     coach_save_plan: () => coachView(coached),
   });
   await tap('Make a plan with AI');
   await title('Make a plan with AI');
-  await tap('Ask for a plan');
-  expect(await page().findByText('This is needed.')).toBeInTheDocument();
-  await type('Weight in kg', '65,5');
+  expect(await page().findByText('The AI needs a few more values for a plan.')).toBeInTheDocument();
+  expect(page().queryByRole('button', { name: 'Ask for a plan' })).toBeNull();
+  // Only the steps with missing values open.
+  await tap('Enter the missing values');
+  await title('What do you want to reach?');
+  expect(page().getByText('Step 1 of 2')).toBeInTheDocument();
+  await fireEvent.click(await page().findByRole('checkbox', { name: 'Build muscle' }));
+  await tap('Continue');
+  await title('About your body');
   await type('Height in cm', '171');
-  await choose('Goal', 'MUSCLE');
+  await tap('Save');
+  await title('Make a plan with AI');
+  // The age is not in the list, because it is not sent.
+  expect(await page().findByText('171 cm, 65.5 kg')).toBeInTheDocument();
   await tap('Ask for a plan');
   expect(await page().findByText('Monday: Day A')).toBeInTheDocument();
   expect(page().getByText('3 × 8, rest 90 s')).toBeInTheDocument();
   await waitFor(() => expect(page().getByRole('heading', { name: 'Proposed plan' })).toHaveFocus());
-  expect(app.asked('coach_ask_plan')).toEqual([
-    {
-      profile: {
-        heightCm: 171,
-        weightG: 65_500,
-        goal: 'MUSCLE',
-        level: 'BEGINNER',
-        equipment: 'GYM',
-        minutes: 45,
-        weekdays: [1, 3, 5],
-      },
-      language: 'EN',
-    },
-  ]);
+  expect(app.asked('coach_ask_plan')).toEqual([{ language: 'EN' }]);
   expect(app.asked('coach_save_plan')).toEqual([]);
 
   await tap('Change my values');
-  expect(await page().findByLabelText('Height in cm')).toHaveValue('171');
+  expect(await page().findByText('171 cm, 65.5 kg')).toBeInTheDocument();
   await tap('Ask for a plan');
   await choose('How long', '8');
   await tap('Use this plan');
@@ -138,18 +141,17 @@ test('a plan is asked for with the entered values, shown, and saved only after a
   expect(app.asked('coach_save_plan')).toEqual([{ draft, startDate: today(), localTime: '18:00', weeks: 8 }]);
 });
 
-test('a refused request keeps what was typed', async () => {
+test('a refused request can be tried again', async () => {
   const app = await open('SIGNED_IN', {
     coach_get: () => coachView(coached),
-    coach_ask_plan: () => fail('VALIDATION', ['bodyWeightG', 'outOfRange']),
+    coach_ask_plan: () => fail('CAPABILITY_UNAVAILABLE', ['ai', 'busy']),
   });
   await router.push({ name: 'coach-new' });
   await tap('Ask for a plan');
-  expect(await page().findByText('Enter 30 to 300 kg.')).toBeInTheDocument();
-  app.replace({ coach_ask_plan: () => fail('CAPABILITY_UNAVAILABLE', ['ai', 'busy']) });
-  await tap('Ask for a plan');
   expect(await page().findByText('The AI is busy. Try again in a minute.')).toBeInTheDocument();
-  expect(page().getByLabelText('Weight in kg')).toHaveValue('65.5');
+  app.replace({ coach_ask_plan: () => draft });
+  await tap('Ask for a plan');
+  expect(await page().findByText('Monday: Day A')).toBeInTheDocument();
 });
 
 test('ending a plan and stopping are asked first', async () => {
@@ -241,5 +243,5 @@ test('an answer that arrives after leaving changes nothing', async () => {
   await router.back();
   slow.arrive(draft);
   await slow.answer;
-  expect(router.screen.route.name).toBe('feed');
+  expect(router.screen.route.name).toBe('activity');
 });

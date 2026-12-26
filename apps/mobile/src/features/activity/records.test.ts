@@ -33,7 +33,7 @@ async function openRecord(record: ActivityDetail) {
     activity_update: () => record,
     activity_delete: () => null,
   });
-  await tab('Activity');
+  await tab('Training');
   await tap(/^Morning run/);
   await title((record.activity.title ?? 'Running').trim());
   return app;
@@ -52,7 +52,7 @@ test('a timer starts, pauses, goes on and is saved with a corrected time', async
     },
     activity_get: () => detail({ activityType: 'WALKING', title: 'Around the lake' }),
   });
-  await tab('Activity');
+  await tab('Training');
   await tap('Timer');
   await page()
     .findByLabelText('Walking')
@@ -81,7 +81,7 @@ test('an uncertain time must be checked, and only a change of it is sent', async
     session_current: () => session({ activeMs: 5_400_000, state: 'PAUSED', timeUncertain: true }),
     session_finish: () => fail('VALIDATION', ['activeMs', 'tooShort']),
   });
-  await tab('Activity');
+  await tab('Training');
   await tap('Continue');
   expect(await page().findByText(/restarted or its clock changed/)).toBeInTheDocument();
   await tap('Finish');
@@ -104,7 +104,7 @@ test('discarding asks first', async () => {
       return null;
     },
   });
-  await tab('Activity');
+  await tab('Training');
   await tap('Continue');
   await tap('Discard');
   await dialog();
@@ -113,13 +113,13 @@ test('discarding asks first', async () => {
   expect(app.asked('session_discard')).toHaveLength(0);
   await tap('Discard');
   await answer('Discard');
-  await title('Activity');
+  await title('Training');
   expect(await button('Timer')).toBeInTheDocument();
 });
 
 test('while something is open, nothing else can be started', async () => {
   await open('SIGNED_IN', { session_current: () => session(), plan_get: planOf(planned()) });
-  await tab('Activity');
+  await tab('Training');
   expect(await page().findByText(/Finish or discard what is open/)).toBeInTheDocument();
   expect(page().queryByRole('button', { name: 'Timer' })).toBeNull();
   expect(page().queryByRole('button', { name: 'Start Leg day' })).toBeNull();
@@ -173,7 +173,7 @@ test('deleting asks first and leaves the screen', async () => {
   const app = await openRecord(detail());
   await tap('Delete activity');
   await answer('Delete activity');
-  await title('Activity');
+  await title('Training');
   expect(app.asked('activity_delete')).toEqual([{ id: 'a1' }]);
 });
 
@@ -187,7 +187,7 @@ test('a past activity needs a number, and is linked to its plan', async () => {
     plan_get: planOf(planned({ title: 'Easy run', activityType: 'RUNNING' })),
     activity_create: () => activity(),
   });
-  await tab('Activity');
+  await tab('Training');
   await tap('More about Easy run');
   await answer('Add a record');
   await title('Add a past activity');
@@ -199,7 +199,7 @@ test('a past activity needs a number, and is linked to its plan', async () => {
   expect(app.asked('activity_create')).toHaveLength(0);
   await type('Distance (km)', '4.2');
   await tap('Save');
-  await title('Activity');
+  await title('Training');
   const startedAtMs = Date.parse(`${today()}T18:00`);
   expect(app.asked('activity_create')).toMatchObject([
     {
@@ -216,7 +216,7 @@ test('a past activity needs a number, and is linked to its plan', async () => {
 test('only the newest answer is shown', async () => {
   const slow = later<ReturnType<typeof list>>();
   const app = await open('SIGNED_IN', { activity_list: () => slow.answer });
-  await tab('Activity');
+  await tab('Training');
   app.replace({ activity_list: list });
   app.tell('PLAN_CHANGED');
   expect(await page().findByRole('button', { name: /Morning run/ })).toBeInTheDocument();
