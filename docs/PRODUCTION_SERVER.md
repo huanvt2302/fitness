@@ -1,6 +1,6 @@
 # Production Server
 
-Status: Phase 1 runs here since 2026-12-25: API image `f1b1e6d0dd3b` with migrations 0001 to 0004, the sign-in service and photo storage. A database dump was saved before. With the owner's approval, three addresses are public through the existing Cloudflare Tunnel. Migration 0005 and everything marked "from Phase 5" or "from Phase 6" below is **not installed**.
+Status: Phase 1 runs here since 2026-12-25, and the API of Phases 2 to 7 since 2026-12-26: image `d5b1dc7` with migrations 0001 to 0005, the sign-in service and photo storage. A database dump was saved before each update. With the owner's approval, three addresses are public through the existing Cloudflare Tunnel. `CONTACT_EMAIL` is not set, so the pages for account deletion and privacy answer 404.
 
 Tried on this server: the checks under [Public addresses](#public-addresses), and one sign-in with a real Google account from a phone, up to the new-profile screen. Not tried: a photo upload over the internet, and two people on two phones. The sections on reports and restoring follow the code and local tests.
 
