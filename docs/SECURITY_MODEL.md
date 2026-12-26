@@ -1,6 +1,6 @@
 # Security Model
 
-Status: describes what is built. Phase 1 runs in production; the parts of Phases 2 to 7 exist only in the repository. The main points were compared with the code by hand on 2026-12-26, see [validation](../specs/validation-phases-2-to-7.md#security-model-read-against-the-code). No outside person has reviewed it.
+Status: describes what is built. The API of Phases 1 to 8 runs in production. The main points were compared with the code by hand on 2026-12-26, see [validation](../specs/validation-phases-2-to-7.md#security-model-read-against-the-code). No outside person has reviewed it.
 
 ## Private content authorization
 

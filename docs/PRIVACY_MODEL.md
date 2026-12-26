@@ -1,6 +1,6 @@
 # Privacy Model
 
-Status: describes what is built. AI coaching (Phase 8) is only in the repository. The model needs legal review before a public beta.
+Status: describes what is built. AI coaching (Phase 8) is on the server since 2026-12-26 and sends nothing until an administrator enters a key and a person agrees. The model needs legal review before a public beta.
 
 ## Where data lives
 
