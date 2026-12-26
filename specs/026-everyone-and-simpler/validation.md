@@ -14,4 +14,8 @@ Run on 2026-12-26 with version 0.11.0.
 
 Found on the way: the choice first appeared in the list of values for the AI, although it is never sent. It is left out now, and a test covers it.
 
-Not tried: a phone, TalkBack. Not reviewed: the pictures by a trainer.
+Not tried: using the app on a phone, TalkBack. Not reviewed: the pictures by a trainer.
+
+## Installed
+
+2026-12-26, at the owner's request: version 0.11.0 (11000) over 0.10.0 on the owner's phone at 15:58 (UTC+7). The server needed no update. The app was not opened or tested there by the developer.
