@@ -54,7 +54,7 @@
   }
 </script>
 
-<li class="flex flex-col gap-3 rounded-2xl border border-line bg-surface p-4">
+<li class="flex flex-col gap-3 card p-4">
   <div>
     <p class="font-semibold">{title}</p>
     <p class="text-muted">

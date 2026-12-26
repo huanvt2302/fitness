@@ -18,7 +18,7 @@
 </script>
 
 {#if error}
-  <div role="alert" tabindex="-1" class="flex flex-col gap-3 rounded-2xl bg-danger-soft p-4 text-danger-ink">
+  <div role="alert" tabindex="-1" class="flex flex-col gap-3 rounded-tile bg-danger-soft p-4 text-danger-ink">
     <p class="flex gap-2">
       <Icon name="alert" /><span class="min-w-0">{text ?? describe(error, shown)}</span>
     </p>

@@ -8,10 +8,10 @@
 </script>
 
 {#if run.open}
-  <div class="border-t border-line bg-accent-soft">
+  <div class="mx-auto w-[calc(100%-2rem)] max-w-md rounded-tile bg-accent-soft shadow-float">
     <button
       type="button"
-      class="mx-auto flex min-h-14 w-full max-w-lg flex-wrap items-center gap-x-4 px-4 py-2 text-left"
+      class="flex min-h-14 w-full press flex-wrap items-center gap-x-4 px-4 py-2 text-left"
       onclick={() => void router.push({ name: 'run' })}
     >
       <span class="flex-1 font-semibold">{stateText(run.open)}</span>

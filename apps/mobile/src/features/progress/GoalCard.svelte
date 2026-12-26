@@ -43,10 +43,10 @@
   }
 </script>
 
-<section aria-labelledby={id} class="flex flex-col gap-4 rounded-2xl border border-line bg-surface p-4">
+<section aria-labelledby={id} class="flex flex-col gap-4 card p-4">
   <h3 {id} class="font-bold">{t(`goals.${kind}`)}</h3>
   {#if goal}
-    <p class="text-xl font-bold">{goalText(goal)}</p>
+    <p class="text-2xl font-bold tracking-tight">{goalText(goal)}</p>
     {#if goal.weeks.at(-1)?.reached}<p>{t('goals.reached')}</p>{/if}
     {#if goal.weeks.at(-1)?.withoutDistance}
       <p class="text-sm text-muted">

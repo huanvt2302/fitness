@@ -28,7 +28,7 @@
 <Section title={day.date === today ? `${t('plan.today')}, ${name}` : name}>
   {#if day.restScheduleId}
     {const id = $derived(day.restScheduleId)}
-    <div class="flex flex-col gap-2 rounded-2xl border border-line bg-surface p-4">
+    <div class="flex flex-col gap-2 card p-4">
       <p class="font-semibold">{t('plan.rest')}</p>
       <ErrorBox error={action.error} />
       <div class="flex flex-wrap gap-2">

@@ -57,7 +57,7 @@
         {/each}
         {#if review.changes.length}
           <h3 class="font-semibold">{t('coach.review.next')}</h3>
-          <ul class="flex flex-col gap-3 rounded-2xl border border-line bg-surface p-4">
+          <ul class="flex flex-col gap-3 card p-4">
             {#each review.changes as change (change.exercise)}
               <li>
                 <p class="font-medium">{builtInName(change.exercise)}</p>

@@ -9,5 +9,9 @@ class NoObserver {
 Object.assign(window, {
   IntersectionObserver: NoObserver,
   scrollTo: () => {},
-  matchMedia: () => ({ matches: false, addEventListener: () => {} }),
+  // Without movement, because jsdom has no animations.
+  matchMedia: (query: string) => ({ matches: query.includes('reduced-motion'), addEventListener: () => {} }),
 });
+
+// The end of a transition without time still sets its last frame.
+Element.prototype.animate = () => ({ cancel: () => {} }) as Animation;

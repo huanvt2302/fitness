@@ -1,13 +1,12 @@
 <script lang="ts">
+  import Metric from '../../lib/components/Metric.svelte';
+
   /** Names, each with its value in words. The value goes below the name when both do not fit. */
   let { rows }: { rows: [name: string, value: string][] } = $props();
 </script>
 
-<dl class="flex flex-col gap-2 rounded-2xl border border-line bg-surface p-4">
-  {#each rows as [name, value], i (i)}
-    <div class="flex flex-wrap justify-between gap-x-4">
-      <dt>{name}</dt>
-      <dd class="font-medium tabular-nums">{value}</dd>
-    </div>
-  {/each}
+<dl
+  class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,9.5rem),1fr))] gap-3 [&>:last-child:nth-child(odd)]:col-span-full"
+>
+  {#each rows as [name, value], i (i)}<Metric label={name}>{value}</Metric>{/each}
 </dl>

@@ -73,7 +73,7 @@
     <ErrorBox error={creating.error} />
     <div role="status">
       {#if invite}
-        <div class="flex flex-col gap-2 rounded-2xl bg-accent-soft p-4 text-accent-ink">
+        <div class="flex flex-col gap-2 glow p-5 text-accent-ink">
           <p class="font-semibold">{t('invite.yours')}</p>
           <!-- TalkBack reads the code one character at a time. -->
           <p class="sr-only">{invite.code.split('').join(' ')}</p>

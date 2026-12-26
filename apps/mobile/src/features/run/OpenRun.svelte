@@ -66,10 +66,10 @@
 <p role="status" class="text-lg font-semibold">{stateText(open)}</p>
 {#if open.state === 'INTERRUPTED'}<p>{t('run.interrupted.why')}</p>{/if}
 <!-- Running numbers are not announced. -->
-<dl class="grid grid-cols-2 gap-x-4 gap-y-5 rounded-2xl border border-line bg-surface p-5">
+<dl class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,8rem),1fr))] gap-x-4 gap-y-6 glow p-5">
   <div>
-    <dt class="text-muted">{t('run.time')}</dt>
-    <dd class="text-4xl font-bold"><RunTime /></dd>
+    <dt class="text-sm text-muted">{t('run.time')}</dt>
+    <dd class="metric"><RunTime /></dd>
   </div>
   <Number label={t('run.distance')} value={shortKilometres(open.distanceM)} large />
   {#if recording}

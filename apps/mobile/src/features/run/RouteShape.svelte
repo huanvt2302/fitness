@@ -5,12 +5,7 @@
   let { shape }: { shape: RouteShape } = $props();
 </script>
 
-<svg
-  viewBox="0 0 1000 1000"
-  role="img"
-  aria-label={t('run.route.name')}
-  class="w-full rounded-2xl border border-line bg-surface text-accent-ink"
->
+<svg viewBox="0 0 1000 1000" role="img" aria-label={t('run.route.name')} class="w-full card text-accent-ink">
   {#each shape.lines as line, index (index)}
     <polyline
       points={line.map((point) => point.join(',')).join(' ')}

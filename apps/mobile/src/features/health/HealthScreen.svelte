@@ -116,7 +116,7 @@
         <Button kind="primary" {busy} onclick={() => action.run(read)}>{t('health.sync')}</Button>
         <p class="text-sm text-muted">{t('health.when')}</p>
         <Section title={t('health.types')}>
-          <dl class="grid grid-cols-[1fr_auto] gap-x-4 gap-y-2 rounded-2xl border border-line bg-surface p-4">
+          <dl class="grid grid-cols-[1fr_auto] gap-x-4 gap-y-2 card p-4">
             {#each TYPES as type (type)}
               <dt>{t(`health.${type}`)}</dt>
               <dd class="text-muted">{t(has(status, type) ? 'health.on' : 'health.off')}</dd>

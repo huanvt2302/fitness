@@ -32,7 +32,7 @@
     <ErrorBox error={action.error} />
     <ul class="flex flex-col gap-3">
       {#each posts.pending as post (post.postId)}
-        <li class="flex flex-col gap-3 rounded-2xl border border-control bg-surface p-3">
+        <li class="flex flex-col gap-3 card p-3">
           <div class="flex gap-3">
             <!-- The draft ID is the post ID (R27). -->
             <SmallPicture src={draftPicture(post.postId)} size={72} alt={t('pending.picture')} />

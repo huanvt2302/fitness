@@ -61,7 +61,7 @@
               ? t('challenge.now', { value: valueText(challenge.kind, shared.value) })
               : t('challenge.preview')}
           </p>
-          <div class="rounded-2xl border-2 border-control bg-surface">
+          <div class="glow">
             <NumberRow {challenge} {user} {value} sharedAtMs={Date.now()} />
           </div>
         {/if}

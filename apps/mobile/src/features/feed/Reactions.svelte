@@ -37,9 +37,9 @@
       aria-pressed={mine}
       aria-label="{t(`reaction.${kind}`)}, {count(kind)}"
       title={t(`reaction.${kind}`)}
-      class="flex min-h-12 min-w-14 shrink-0 grow items-center justify-center gap-1.5 rounded-full px-2 {mine
-        ? 'border-2 border-accent bg-accent-soft font-bold text-accent-ink'
-        : 'border border-control text-muted'}"
+      class="flex min-h-12 min-w-14 shrink-0 grow items-center justify-center gap-1.5 press rounded-full px-2 {mine
+        ? 'bg-accent-soft font-semibold text-accent-ink ring-2 ring-accent'
+        : 'bg-soft text-muted'}"
       onclick={() => void choose(kind)}
     >
       <Icon name={kind} size={22} filled={mine && kind !== 'STRONG'} />

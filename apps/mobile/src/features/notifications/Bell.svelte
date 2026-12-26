@@ -22,7 +22,7 @@
   {#if notifications.unread}
     <span
       aria-hidden="true"
-      class="pointer-events-none absolute top-0 right-0 min-w-5 rounded-full bg-accent px-1 text-center text-xs font-bold text-on-accent"
+      class="pointer-events-none absolute top-0 right-0 min-w-5 rounded-full bg-primary px-1 text-center text-xs font-bold text-on-primary"
     >
       {count}
     </span>

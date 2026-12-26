@@ -7,7 +7,7 @@
 
 <button
   type="button"
-  class="flex size-12 shrink-0 items-center justify-center rounded-full text-ink active:bg-accent-soft"
+  class="icon-button flex size-12 shrink-0 items-center justify-center rounded-full text-ink press active:bg-accent-soft"
   aria-label={label}
   aria-disabled={busy || undefined}
   onclick={() => !busy && onclick()}

@@ -60,7 +60,7 @@
 <Screen title={t('journey.title')}>
   <p class="flex gap-2 text-muted"><Icon name="lock" size={20} />{t('journey.private')}</p>
   {#if isOld}
-    <p role="status" class="rounded-2xl border border-control p-4">
+    <p role="status" class="rounded-tile bg-soft p-4">
       {readAtMs === null
         ? t('journey.photosMissing')
         : t('journey.photosAsOf', { time: formatTime(readAtMs) })}
@@ -74,12 +74,12 @@
         <p class="text-sm text-muted">{t('progress.noDistance', { count: month.withoutDistance })}</p>
       {/if}
       {#if month.milestones.length}
-        <ul class="overflow-hidden rounded-2xl border border-line bg-surface">
+        <ul class="overflow-hidden card">
           {#each month.milestones as item (item.kind + item.value)}
             <li class="border-b border-line last:border-b-0">
               <button
                 type="button"
-                class="flex min-h-14 w-full items-center gap-3 px-4 py-3 text-left active:bg-accent-soft"
+                class="flex min-h-14 w-full items-center gap-3 px-4 py-3 text-left transition-colors active:bg-accent-soft"
                 onclick={() => void router.push({ name: 'activity-view', id: item.sessionId })}
               >
                 <span class="text-accent-ink"><Icon name="star" /></span>
@@ -101,7 +101,7 @@
               <button
                 type="button"
                 aria-label={name}
-                class="flex aspect-square w-full items-center justify-center overflow-hidden rounded-xl bg-accent-soft text-accent-ink"
+                class="flex aspect-square w-full items-center justify-center overflow-hidden press rounded-control bg-accent-soft text-accent-ink"
                 onclick={() => void router.push({ name: 'post', id: photo.postId })}
               >
                 <Image

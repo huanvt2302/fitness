@@ -6,7 +6,7 @@
 </script>
 
 {#if bio || activities.length}
-  <dl class="flex flex-col gap-3 rounded-2xl border border-line bg-surface p-4">
+  <dl class="flex flex-col gap-3 card p-4">
     {#if bio}
       <div>
         <dt class="text-sm text-muted">{t('person.bio')}</dt>

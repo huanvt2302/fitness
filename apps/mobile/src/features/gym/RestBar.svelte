@@ -27,9 +27,9 @@
 
 {#if left > 0}
   <div
-    class="sticky top-2 z-10 flex flex-wrap items-center gap-3 rounded-2xl border-2 border-accent bg-accent-soft p-3"
+    class="sticky top-2 z-10 flex flex-wrap items-center gap-3 rounded-card bg-accent-soft p-4 shadow-float"
   >
-    <p class="flex-1 text-xl font-bold">
+    <p class="flex-1 text-2xl font-bold tracking-tight">
       {t('gym.rest')}
       <span role="timer" aria-live="off" class="tabular-nums">{clock(left * 1000)}</span>
     </p>

@@ -36,7 +36,7 @@
     <ErrorBox error={action.error} />
     {#if challenge}
       <div class="flex flex-col gap-1">
-        <h2 class="text-xl font-bold">{challenge.title}</h2>
+        <h2 class="text-2xl font-bold tracking-tight">{challenge.title}</h2>
         <p>{t(`challenge.${challenge.kind}`)}</p>
         <p>{t('challenge.target')}: {valueText(challenge.kind, challenge.target)}</p>
         <p>{daysText(challenge)}</p>
@@ -44,7 +44,7 @@
       </div>
       <Section title={t('challenge.people')}>
         {#if challenge.numbers.length}
-          <ul class="overflow-hidden rounded-2xl border border-line bg-surface">
+          <ul class="overflow-hidden card">
             {#each challenge.numbers as { user, value, sharedAtMs } (user.id)}
               <li class="border-b border-line last:border-b-0">
                 <NumberRow {challenge} {user} {value} {sharedAtMs} />

@@ -13,10 +13,10 @@
 </script>
 
 <div class="flex flex-col gap-1.5">
-  <label for={id} class="font-semibold">{label}</label>
+  <label for={id} class="font-medium">{label}</label>
   <select
     {id}
-    class="min-h-12 w-full min-w-0 rounded-2xl border bg-surface px-4 py-3 text-ink {error
+    class="min-h-12 w-full min-w-0 rounded-control border bg-surface px-4 py-3 text-ink {error
       ? 'border-2 border-danger'
       : 'border-control'}"
     bind:value

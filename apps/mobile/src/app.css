@@ -3,58 +3,141 @@
 /* The attribute is always `light` or `dark`; lib/settings resolves "as the phone". */
 @custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
 
-/* app.test.ts checks the contrast of these pairs. */
+/* contrast.test.ts checks the contrast of these pairs. */
 :root {
   color-scheme: light;
-  --ground: #f4f7f6;
+  --ground: #f2f4f5;
   --surface: #ffffff;
-  --line: #d2dcd9;
-  --control: #6a7975;
-  --ink: #14201d;
-  --muted: #4b5a56;
+  --soft: #e6e9eb;
+  --line: #e7eaec;
+  --control: #7d858a;
+  --ink: #16181a;
+  --muted: #545b60;
+  --primary: #1a1c1e;
+  --on-primary: #ffffff;
   --accent: #0f766e;
   --on-accent: #ffffff;
-  --accent-soft: #d8efeb;
-  --accent-ink: #0b5a53;
+  --accent-soft: #dcf5ec;
+  --accent-ink: #0a5a52;
+  --bar: #658f87;
+  --glow-from: #d2f6e7;
+  --glow-to: #c3ecec;
   --danger: #b3261e;
   --on-danger: #ffffff;
   --danger-soft: #fbe8e6;
   --danger-ink: #8c1d18;
+  /* A blur of 16 px or more left old picture parts on the screen in WebView 145 on the emulator. */
+  --shade-card: 0 1px 2px rgb(22 24 26 / 0.04), 0 2px 8px rgb(22 24 26 / 0.05);
+  --shade-float: 0 2px 6px rgb(22 24 26 / 0.06), 0 12px 32px rgb(22 24 26 / 0.14);
 }
 
 [data-theme='dark'] {
   color-scheme: dark;
-  --ground: #0e1413;
-  --surface: #18211f;
-  --line: #2d3a37;
-  --control: #8b9b96;
-  --ink: #e6edeb;
-  --muted: #a8b7b3;
-  --accent: #5ccfc0;
+  --ground: #0f1112;
+  --surface: #1b1e20;
+  --soft: #2c3134;
+  --line: #2c3134;
+  --control: #8a9398;
+  --ink: #eef0f1;
+  --muted: #a9b1b5;
+  --primary: #f0f2f3;
+  --on-primary: #16181a;
+  --accent: #62d6bf;
   --on-accent: #06302b;
-  --accent-soft: #143f39;
-  --accent-ink: #8be3d7;
+  --accent-soft: #17403a;
+  --accent-ink: #90e7d5;
+  --bar: #5f8f87;
+  --glow-from: #15463e;
+  --glow-to: #153a40;
   --danger: #ffb4ab;
   --on-danger: #561008;
   --danger-soft: #45201d;
   --danger-ink: #ffd2cc;
+  /* Nothing is darker than the ground, so cards differ by brightness. */
+  --shade-card: none;
+  --shade-float: 0 12px 32px rgb(0 0 0 / 0.6);
 }
 
 @theme inline {
+  --font-sans: Roboto, system-ui, sans-serif;
   --color-ground: var(--ground);
   --color-surface: var(--surface);
+  --color-soft: var(--soft);
   --color-line: var(--line);
   --color-control: var(--control);
   --color-ink: var(--ink);
   --color-muted: var(--muted);
+  --color-primary: var(--primary);
+  --color-on-primary: var(--on-primary);
   --color-accent: var(--accent);
   --color-on-accent: var(--on-accent);
   --color-accent-soft: var(--accent-soft);
   --color-accent-ink: var(--accent-ink);
+  --color-bar: var(--bar);
   --color-danger: var(--danger);
   --color-on-danger: var(--on-danger);
   --color-danger-soft: var(--danger-soft);
   --color-danger-ink: var(--danger-ink);
+  --radius-card: 1.5rem;
+  --radius-tile: 1.25rem;
+  --radius-control: 1rem;
+  --shadow-card: var(--shade-card);
+  --shadow-float: var(--shade-float);
+  --ease-soft: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --animate-screen: screen-in 220ms var(--ease-soft);
+  --animate-float: float-in 280ms var(--ease-soft);
+}
+
+@keyframes screen-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.5rem);
+  }
+}
+
+@keyframes float-in {
+  from {
+    opacity: 0;
+    transform: translateY(1rem) scale(0.98);
+  }
+}
+
+/* The surface of everything that lies on the ground. */
+@utility card {
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  box-shadow: var(--shade-card);
+  & & {
+    border-radius: var(--radius-tile);
+    background: var(--ground);
+    box-shadow: none;
+  }
+}
+
+/* The one highlighted card of a screen. */
+@utility glow {
+  border-radius: var(--radius-card);
+  background: linear-gradient(135deg, var(--glow-from), var(--glow-to));
+}
+
+/* Something that can be pressed gives way a little. */
+@utility press {
+  transition:
+    transform 120ms var(--ease-soft),
+    background-color 120ms,
+    opacity 120ms;
+  &:active {
+    transform: scale(0.97);
+  }
+}
+
+/* The numbers of a workout: large, with figures of equal width. */
+@utility metric {
+  font-size: 2.25rem;
+  line-height: 1.1;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
 }
 
 body {

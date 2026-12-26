@@ -46,7 +46,7 @@
     {#if event}
       {const over = $derived(hasBegun(event))}
       <div class="flex flex-col gap-1">
-        <h2 class="text-xl font-bold">{event.title}</h2>
+        <h2 class="text-2xl font-bold tracking-tight">{event.title}</h2>
         <p class="font-semibold">{when(event)}</p>
         {#if event.place}<p>{t('event.place')}: {event.place}</p>{/if}
         {#if event.note}<p class="whitespace-pre-line">{event.note}</p>{/if}

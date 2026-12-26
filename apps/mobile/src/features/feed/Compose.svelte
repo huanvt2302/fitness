@@ -83,7 +83,7 @@
   {#if draft.picture}
     {const { draftId, width, height } = $derived(draft.picture)}
     {#key draftId}
-      <div class="overflow-hidden rounded-3xl border border-line">
+      <div class="overflow-hidden card">
         <Picture src={draftPicture(draftId)} {width} {height} alt={t('compose.preview')} />
       </div>
     {/key}
@@ -117,7 +117,7 @@
           error={groupId ? undefined : fieldText(action.error, 'groupId')}
         />
       {/if}
-      <p role="status" class="flex gap-2 rounded-2xl bg-accent-soft p-4 font-semibold text-accent-ink">
+      <p role="status" class="flex gap-2 rounded-tile bg-accent-soft p-4 font-semibold text-accent-ink">
         <Icon name={visibility === 'ONLY_ME' ? 'lock' : 'friends'} />
         <span class="min-w-0">
           {visibility === 'SELECTED_GROUP' && !chosen

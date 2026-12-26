@@ -30,7 +30,7 @@
 </script>
 
 {#if shown.length}
-  <ul class="overflow-hidden rounded-2xl border border-line bg-surface" aria-busy={pager.busy}>
+  <ul class="overflow-hidden card" aria-busy={pager.busy}>
     {#each shown as person (person.user.id)}
       {#snippet own()}{@render actions?.(person)}{/snippet}
       <PersonRow {person} plain={filter === 'BLOCKED'} actions={actions && own} />

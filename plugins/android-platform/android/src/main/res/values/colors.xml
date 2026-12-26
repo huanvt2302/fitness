@@ -2,7 +2,7 @@
 <!-- The colors of the interface, in `app.css`. -->
 <resources>
     <color name="widget_surface">#ffffff</color>
-    <color name="widget_ink">#14201d</color>
+    <color name="widget_ink">#16181a</color>
     <color name="widget_accent">#0f766e</color>
-    <color name="widget_track">#d8efeb</color>
+    <color name="widget_track">#dcf5ec</color>
 </resources>

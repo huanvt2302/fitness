@@ -53,12 +53,12 @@
 <Screen title={t(`delete.${what}`)}>
   <Section title={t('delete.gone')}><p>{t(`delete.${what}.gone`)}</p></Section>
   {#if what === 'account'}
-    <p class="rounded-2xl border-2 border-danger p-4 font-semibold">{t('delete.account.phone')}</p>
+    <p class="rounded-tile bg-danger-soft p-4 text-danger-ink font-semibold">{t('delete.account.phone')}</p>
     {#if !known}
       <p class="font-semibold">{t('delete.groups.unknown')}</p>
     {:else if own.length}
       <Section title={t('delete.groups')}>
-        <ul class="overflow-hidden rounded-2xl border border-line bg-surface">
+        <ul class="overflow-hidden card">
           {#each own as group (group.id)}
             {const name = $derived(groupName(group.name))}
             <li class="flex flex-wrap items-center gap-2 border-b border-line p-3 last:border-b-0">

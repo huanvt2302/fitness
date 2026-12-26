@@ -42,7 +42,7 @@
       {#each source.value.same as item (item.activity.id)}
         {const other = $derived(item.activity)}
         {const name = $derived(`${nameOf(other)}, ${other.sourceApp ?? t(`source.${other.source}`)}`)}
-        <li class="flex flex-col gap-2 rounded-2xl border border-line bg-surface p-4">
+        <li class="flex flex-col gap-2 card p-4">
           <p class="font-medium">{name}</p>
           <p class="text-sm text-muted">
             {formatStart(other.startedAtMs, other.utcOffsetMinutes)} · {clock(other.activeMs)}

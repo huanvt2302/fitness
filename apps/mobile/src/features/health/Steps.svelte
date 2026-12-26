@@ -20,7 +20,7 @@
 <Section title={t('health.steps')}>
   <Loaded {source}>
     {#snippet children(days)}
-      <dl class="grid grid-cols-[1fr_auto] gap-x-4 gap-y-2 rounded-2xl border border-line bg-surface p-4">
+      <dl class="grid grid-cols-[1fr_auto] gap-x-4 gap-y-2 card p-4">
         {#each days as { day, steps } (day)}
           <dt>{formatDay(day, { weekday: 'long', day: 'numeric', month: 'numeric' })}</dt>
           <dd class={steps === null ? 'text-muted' : 'font-medium'}>

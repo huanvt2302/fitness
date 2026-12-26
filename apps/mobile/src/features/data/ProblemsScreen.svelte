@@ -41,7 +41,7 @@
       {#if problems.length}
         <ul bind:this={list} class="flex flex-col gap-3">
           {#each problems as problem, index (index)}
-            <li class="rounded-2xl border border-line bg-surface p-4">
+            <li class="card p-4">
               <p class="font-semibold">{formatTime(problem.atMs)}</p>
               <p class="text-muted">
                 {t(`problems.source.${problem.source}`)} · {t('app.version')}

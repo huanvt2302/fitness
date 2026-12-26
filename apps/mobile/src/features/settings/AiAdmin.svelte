@@ -31,7 +31,7 @@
     {#if settings.hasSecret}
       <AiForm {settings} saved={(now) => (settings = now)} />
     {:else}
-      <p role="status" class="rounded-2xl bg-danger-soft p-4 text-danger-ink">{t('ai.noSecret')}</p>
+      <p role="status" class="rounded-tile bg-danger-soft p-4 text-danger-ink">{t('ai.noSecret')}</p>
     {/if}
     <Section title={t('ai.use.today')}><Values rows={use(settings.today)} /></Section>
     <Section title={t('ai.use.month')}>

@@ -15,7 +15,7 @@
 </script>
 
 {#if page}
-  <div class="flex flex-col gap-3 rounded-2xl border border-control bg-surface p-4">
+  <div class="flex flex-col gap-3 card p-4">
     <p class="flex gap-2">
       <Icon name="bell" /><span class="min-w-0">
         {t(page === 'APP' ? 'reminders.restricted' : 'reminders.off')}

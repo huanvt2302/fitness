@@ -61,7 +61,7 @@
     <p>{t(`export.social.${ready.social}`, { posts: ready.posts })}</p>
     {#if ready.openLeftOut}<p>{t('export.openLeftOut')}</p>{/if}
     {#if ready.leftOut}<p>{t('export.leftOut', { count: ready.leftOut })}</p>{/if}
-    <p class="rounded-2xl border-2 border-danger p-4">{t('export.warning')}</p>
+    <p class="rounded-tile bg-danger-soft p-4 text-danger-ink">{t('export.warning')}</p>
     <Button kind="primary" busy={action.busy} onclick={save}>{t('export.choosePlace')}</Button>
     <Button busy={action.busy} onclick={cancel}>{t('app.cancel')}</Button>
   {:else if action.busy && !cancelled}
@@ -71,7 +71,7 @@
   {:else}
     <p>{t('export.what')}</p>
     <Checkbox label={t('export.withSocial')} bind:checked={withSocial} />
-    <p class="rounded-2xl border-2 border-danger p-4">{t('export.warning')}</p>
+    <p class="rounded-tile bg-danger-soft p-4 text-danger-ink">{t('export.warning')}</p>
     <Button kind="primary" busy={action.busy} onclick={prepare}>{t('export.prepare')}</Button>
   {/if}
 </Screen>

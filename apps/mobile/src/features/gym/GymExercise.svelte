@@ -63,8 +63,8 @@
   }
 </script>
 
-<section aria-labelledby={id} class="flex flex-col gap-3 rounded-2xl border border-line bg-surface p-4">
-  <h2 {id} class="text-lg font-bold">{name}</h2>
+<section aria-labelledby={id} class="flex flex-col gap-3 card p-4">
+  <h2 {id} class="text-lg font-semibold tracking-tight">{name}</h2>
   {#if exercise.targetSets && exercise.targetReps}
     <p class="text-sm text-muted">
       {t('gym.target', { sets: exercise.targetSets, reps: plural('gym.set.reps', exercise.targetReps) })}
@@ -82,7 +82,7 @@
             onclick={() => open(set)}
           >
             <span>{text}</span>
-            <span class="text-sm text-accent-ink underline underline-offset-4">{t('gym.set.change')}</span>
+            <span class="text-sm text-accent-ink">{t('gym.set.change')}</span>
           </button>
           {#if opened === set.id}
             <div class="flex flex-col gap-3 pb-4">

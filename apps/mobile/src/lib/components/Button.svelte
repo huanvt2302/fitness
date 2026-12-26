@@ -23,16 +23,16 @@
   }: Props = $props();
 
   const kinds = {
-    primary: 'bg-accent text-on-accent',
-    secondary: 'border border-control bg-surface text-ink',
+    primary: 'bg-primary text-on-primary',
+    secondary: 'bg-soft text-ink',
     danger: 'bg-danger text-on-danger',
-    quiet: 'text-accent-ink underline underline-offset-4',
+    quiet: 'text-accent-ink',
   };
 </script>
 
 <button
   {type}
-  class="flex min-h-12 min-w-12 items-center justify-center gap-2 rounded-2xl px-4 py-2 text-center font-semibold active:opacity-80 {kinds[
+  class="flex min-h-12 min-w-12 items-center justify-center gap-2 rounded-[1.75rem] px-5 py-2 text-center font-semibold press {kinds[
     kind
   ]}"
   aria-disabled={busy || undefined}

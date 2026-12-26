@@ -42,7 +42,7 @@
 {#snippet invitations(list: GroupInvite[], isDeclined: boolean)}
   <ul class="flex flex-col gap-3">
     {#each list as invite (invite.id)}
-      <li class="flex flex-col gap-3 rounded-2xl border border-control bg-surface p-4">
+      <li class="flex flex-col gap-3 card p-4">
         <div>
           <p class="text-lg font-bold">{groupName(invite.name)}</p>
           <p>{t('group.ownedBy', { name: invite.owner.displayName })}</p>

@@ -49,7 +49,7 @@
       {preview.appVersion}
     </p>
     {#if !preview.sameAccount}
-      <p class="rounded-2xl border-2 border-danger p-4 font-semibold">{t('import.otherAccount')}</p>
+      <p class="rounded-tile bg-danger-soft p-4 text-danger-ink font-semibold">{t('import.otherAccount')}</p>
     {/if}
     <Section title={t('import.inFile')}>
       {#if isEmpty(preview.inFile)}<p>{t('data.empty')}</p>{:else}<Counts counts={preview.inFile} />{/if}

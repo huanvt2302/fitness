@@ -37,11 +37,8 @@
   });
 </script>
 
-<article
-  aria-label="{name}, {formatTime(post.publishedAtMs)}"
-  class="overflow-hidden rounded-3xl border border-line bg-surface"
->
-  <div class="flex items-center gap-1 py-2 pr-1 pl-3">
+<article aria-label="{name}, {formatTime(post.publishedAtMs)}" class="overflow-hidden card">
+  <div class="flex items-center gap-1 py-2 pr-2 pl-4">
     <button
       type="button"
       class="flex min-h-12 min-w-0 flex-1 items-center gap-3 text-left"
@@ -49,7 +46,7 @@
     >
       <Avatar user={post.author} />
       <span class="min-w-0">
-        <span class="block font-bold">{name}</span>
+        <span class="block font-semibold">{name}</span>
         <span class="block text-sm text-muted">{formatTime(post.publishedAtMs)}</span>
       </span>
     </button>
@@ -61,13 +58,15 @@
     />
   </div>
   {#each post.media as media (media.mediaId)}
-    <Picture
-      src={postPicture(post.id, media.mediaId)}
-      width={media.width}
-      height={media.height}
-      alt={t('post.picture', { name })}
-      {offline}
-    />
+    <div class="mx-2 overflow-hidden rounded-tile">
+      <Picture
+        src={postPicture(post.id, media.mediaId)}
+        width={media.width}
+        height={media.height}
+        alt={t('post.picture', { name })}
+        {offline}
+      />
+    </div>
   {/each}
   <div class="flex flex-col gap-3 p-4">
     {#if post.caption}<p class="whitespace-pre-line">{post.caption}</p>{/if}

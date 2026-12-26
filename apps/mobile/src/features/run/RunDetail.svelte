@@ -41,7 +41,7 @@
     {#if detail.gapMs > 0}<p>{t('run.gap.lost', { time: clock(detail.gapMs) })}</p>{/if}
     {#if detail.splits.length}
       <Section title={t('run.splits')}>
-        <table class="w-full wrap-normal overflow-hidden rounded-2xl border border-line bg-surface text-left">
+        <table class="w-full wrap-normal overflow-hidden card text-left">
           <thead class="text-sm text-muted">
             <tr>
               <th scope="col" class="px-4 py-2 font-medium">km</th>

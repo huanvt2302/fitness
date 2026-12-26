@@ -7,7 +7,7 @@
 </script>
 
 <Screen title={t('terms.title')}>
-  <p class="rounded-2xl border border-control p-4 font-semibold">{t('terms.draft')}</p>
+  <p class="rounded-tile bg-soft p-4 font-semibold">{t('terms.draft')}</p>
   {#each parts as part (part)}
     <Section title={t(`terms.${part}.title`)}><p>{t(`terms.${part}.text`)}</p></Section>
   {/each}

@@ -46,8 +46,8 @@
   <ErrorBox error={action.error} />
   {#if open}
     {const session = $derived(open.session)}
-    <div class="flex flex-col items-center gap-1 rounded-2xl border border-line bg-surface p-4">
-      <p class="text-5xl font-bold"><Clock {...open} /></p>
+    <div class="flex flex-col items-center gap-1 glow px-4 py-8">
+      <p class="text-6xl font-bold tracking-tighter"><Clock {...open} /></p>
       <p role="status" class="text-muted">{session.state === 'PAUSED' ? t('session.paused') : ''}</p>
     </div>
     {#if session.timeUncertain}<p role="status">{t('session.uncertain')}</p>{/if}

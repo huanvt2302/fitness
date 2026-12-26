@@ -52,7 +52,7 @@
     {#snippet children(history)}
       <p class="text-muted">{t(`muscle.${history.exercise.muscleGroup}`)}</p>
       {#if history.points.length}
-        <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 rounded-2xl border border-line bg-surface p-4">
+        <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 card p-4">
           {#if history.heaviest}
             <dt class="text-muted">{t('gym.heaviest')}</dt>
             <dd>{recordText(history.heaviest)}</dd>

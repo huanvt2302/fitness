@@ -25,7 +25,7 @@
     {t('activity.addPast')}
   </Button>
   {#if pager.items.length}
-    <ul class="overflow-hidden rounded-2xl border border-line bg-surface">
+    <ul class="overflow-hidden card">
       {#each pager.items as activity (activity.id)}<ActivityRow {activity} />{/each}
     </ul>
   {:else if pager.loaded}

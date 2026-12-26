@@ -31,7 +31,7 @@
   const isBusy = getContext<(() => boolean) | undefined>('form-busy');
   const described = $derived([hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(' '));
   const box = $derived(
-    `w-full min-w-0 rounded-2xl border bg-surface px-4 py-3 text-ink ${error ? 'border-2 border-danger' : 'border-control'}`,
+    `w-full min-w-0 rounded-control border bg-surface px-4 py-3 text-ink ${error ? 'border-2 border-danger' : 'border-control'}`,
   );
   const shared = $derived({
     id,
@@ -43,7 +43,7 @@
 </script>
 
 <div class="flex flex-col gap-1.5">
-  <label for={id} class="font-semibold">{label}</label>
+  <label for={id} class="font-medium">{label}</label>
   {#if multiline}
     <textarea class="{box} min-h-28" rows="4" bind:value {...shared}></textarea>
   {:else}

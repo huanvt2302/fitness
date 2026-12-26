@@ -9,7 +9,7 @@
 
 <Section title={t('health.sources')}>
   {#if sources.length}
-    <ul class="overflow-hidden rounded-2xl border border-line bg-surface">
+    <ul class="overflow-hidden card">
       {#each sources as source, index (index)}
         <li class="border-b border-line px-4 py-3 last:border-b-0">
           <span class="block font-medium">{source.name}</span>

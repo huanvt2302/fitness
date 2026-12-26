@@ -33,7 +33,7 @@
   }
 </script>
 
-<section aria-labelledby={id} class="flex flex-col gap-3 rounded-2xl border border-line bg-surface p-4">
+<section aria-labelledby={id} class="flex flex-col gap-3 card p-4">
   <h3 {id} class="font-bold">{habit.name}</h3>
   <p>{t('habits.week', { count: habit.weeks.at(-1)?.days ?? 0, target: habit.daysPerWeek })}</p>
   <div class="grid grid-cols-[repeat(auto-fit,minmax(3rem,1fr))] gap-1">
@@ -44,9 +44,9 @@
         aria-pressed={done}
         aria-label={formatDay(day, { weekday: 'long', day: 'numeric', month: 'long' })}
         aria-disabled={action.busy || undefined}
-        class="flex min-h-14 flex-col items-center justify-center rounded-xl border {done
-          ? 'border-accent bg-accent text-on-accent'
-          : 'border-control'}"
+        class="flex min-h-14 flex-col items-center justify-center press rounded-control {done
+          ? 'bg-accent text-on-accent'
+          : 'bg-soft'}"
         onclick={() => check(day, !done)}
       >
         <span class="text-sm">{formatDay(day, { weekday: 'short' })}</span>

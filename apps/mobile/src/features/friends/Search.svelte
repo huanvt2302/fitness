@@ -60,7 +60,7 @@
   </div>
   {#if found?.length}
     <Section title="{t('search.results')} ({found.length})">
-      <ul class="overflow-hidden rounded-2xl border border-line bg-surface">
+      <ul class="overflow-hidden card">
         {#each found as person (person.user.id)}<PersonRow {person} />{/each}
       </ul>
     </Section>

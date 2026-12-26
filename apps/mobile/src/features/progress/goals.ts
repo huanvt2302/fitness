@@ -19,6 +19,12 @@ export function goalText({ kind, target, paused, weeks }: Goal): string {
   return paused ? `${text} · ${t('goals.paused')}` : text;
 }
 
+/** How much of the present week is done, 0 to 1. The ring shows the first goal that is not paused. */
+export function weekShare(goals: Goal[]): number | undefined {
+  const goal = goals.find(({ paused }) => !paused);
+  return goal && Math.min((goal.weeks.at(-1)?.value ?? 0) / goal.target, 1);
+}
+
 export function readTarget(kind: GoalKind, text: string): number {
   const read = kind === 'WEEKLY_RUN_DISTANCE' ? readThousands : readNumber;
   const target = read(text, 'target');

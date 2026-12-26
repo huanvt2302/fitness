@@ -6,9 +6,7 @@
   let { counts }: { counts: DataCounts } = $props();
 </script>
 
-<dl
-  class="wrap-normal grid grid-cols-[1fr_auto] gap-x-4 gap-y-2 rounded-2xl border border-line bg-surface p-4"
->
+<dl class="wrap-normal grid grid-cols-[1fr_auto] gap-x-4 gap-y-2 card p-4">
   {#each counted(counts) as [kind, count] (kind)}
     <dt>{t(`data.count.${kind}`)}</dt>
     <dd class="tabular-nums">{formatNumber(count)}</dd>

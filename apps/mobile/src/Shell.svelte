@@ -71,7 +71,7 @@
   {#each router.stack.filter((item) => !item.dialog) as { id, route } (id)}
     {const open = $derived(id === router.screen.id)}
     <div
-      class="flex flex-1 flex-col"
+      class="flex flex-1 animate-screen flex-col"
       hidden={!open}
       data-current={open || undefined}
       inert={!open || question !== undefined}
@@ -105,7 +105,14 @@
       </svelte:boundary>
     </div>
   {/each}
-  <div class="sticky bottom-0 z-10" inert={question !== undefined}>
+  <!-- The space beside the floating bars belongs to the screen below. -->
+  <div
+    class="pointer-events-none sticky bottom-0 z-10 flex flex-col gap-2 *:pointer-events-auto {tabs || bar
+      ? 'bg-linear-to-t from-ground from-35% to-transparent pt-3'
+      : ''}"
+    style:padding-bottom={tabs || bar ? 'calc(0.75rem + env(safe-area-inset-bottom))' : undefined}
+    inert={question !== undefined}
+  >
     <NoticeBar />
     {#if bar}<RunBar />{/if}
     {#if tabs}<TabBar />{/if}

@@ -50,7 +50,7 @@
     {:else}
       {#if check.asksPermission}<p>{t('run.why')}</p>{/if}
       {#each check.warnings as warning (warning)}
-        <div class="flex flex-col gap-3 rounded-2xl border border-line bg-surface p-4">
+        <div class="flex flex-col gap-3 card p-4">
           <p>{t(`run.warn.${warning}`)}</p>
           {#if warning !== 'SCREEN_OFF_STOPS_GPS'}
             <Button busy={action.busy} onclick={() => openPage('APP')}>{t('run.openApp')}</Button>

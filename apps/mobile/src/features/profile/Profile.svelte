@@ -34,14 +34,14 @@
   {#if me.profile}
     {const profile = $derived(me.profile)}
     {#if me.unsure}
-      <p role="status" class="rounded-2xl border border-control p-4">{t('app.unsure')}</p>
+      <p role="status" class="rounded-tile bg-soft p-4">{t('app.unsure')}</p>
     {:else}
       <SavedNote savedAtMs={me.savedAtMs} />
     {/if}
-    <div class="flex items-center gap-4">
+    <div class="flex flex-wrap items-center gap-4 card p-5">
       <Avatar user={profile} size={80} alt={t('profile.picture')} />
       <div class="min-w-0">
-        <p class="text-xl font-bold">{profile.displayName}</p>
+        <p class="text-2xl font-bold tracking-tight">{profile.displayName}</p>
         <p class="text-muted">@{profile.username}</p>
       </div>
     </div>

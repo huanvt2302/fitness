@@ -53,7 +53,7 @@
 
 <ErrorBox error={saving.error} />
 {#if unsure}
-  <div class="flex flex-col gap-3 rounded-2xl border border-control p-4">
+  <div class="flex flex-col gap-3 card p-4">
     <p role="status">{t('settings.unsure')}</p>
     <Button busy={loading || saving.busy} onclick={readAgain}>{t('app.retry')}</Button>
   </div>

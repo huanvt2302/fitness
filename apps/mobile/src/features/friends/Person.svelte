@@ -69,7 +69,7 @@
     busy={loading.busy}
   />
   {#if profile && kind}
-    <div class="flex items-center gap-4">
+    <div class="flex flex-wrap items-center gap-4 card p-5">
       <Avatar
         user={kind === 'BLOCKED' ? { ...profile.user, avatarVersion: null } : profile.user}
         size={80}

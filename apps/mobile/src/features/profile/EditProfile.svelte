@@ -25,7 +25,7 @@
 <Screen title={t('profile.edit')}>
   <ErrorBox error={loading.error} retry={load} busy={loading.busy} />
   {#if me.profile}
-    {#if me.unsure}<p role="status" class="rounded-2xl border border-control p-4">{t('app.unsure')}</p>{/if}
+    {#if me.unsure}<p role="status" class="rounded-tile bg-soft p-4">{t('app.unsure')}</p>{/if}
     <AvatarEditor profile={me.profile} {draft} action={picture} busy={details.busy} />
     <ProfileForm profile={me.profile} {draft} action={details} busy={picture.busy} />
   {:else if loading.busy}

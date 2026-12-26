@@ -22,12 +22,12 @@
 
 <Screen title={t('run.history')}>
   {#if pager.items.length}
-    <ul class="overflow-hidden rounded-2xl border border-line bg-surface">
+    <ul class="overflow-hidden card">
       {#each pager.items as run (run.sessionId)}
         <li class="border-b border-line last:border-b-0">
           <button
             type="button"
-            class="w-full px-4 py-3 text-left active:bg-accent-soft"
+            class="w-full px-4 py-3 text-left transition-colors active:bg-accent-soft"
             onclick={() => void router.push({ name: 'activity-view', id: run.sessionId })}
           >
             <span class="block font-semibold">{run.title ?? t('activity.RUNNING')}</span>

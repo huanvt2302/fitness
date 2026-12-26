@@ -48,7 +48,7 @@
 
 <ol class="flex flex-col gap-3">
   {#each days.map(read) as day (day.weekday)}
-    <li class="flex flex-col gap-2 rounded-2xl border border-line bg-surface p-4">
+    <li class="flex flex-col gap-2 card p-4">
       <h3 class="font-bold">{weekdayName(day.weekday)}: {day.name}</h3>
       {#if day.focus}<p class="text-muted">{day.focus}</p>{/if}
       <ul class="flex flex-col gap-2">

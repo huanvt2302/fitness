@@ -7,8 +7,8 @@
 </script>
 
 <div>
-  <dt class="text-muted">{label}</dt>
-  <dd class="tabular-nums {large ? 'text-4xl' : 'text-2xl'} font-bold">
+  <dt class="text-sm text-muted">{label}</dt>
+  <dd class="tabular-nums {large ? 'metric' : 'text-2xl font-bold tracking-tight'}">
     {#if value === null}
       <span aria-hidden="true">–</span><span class="sr-only">{t('activity.missing')}</span>
     {:else}{value}{/if}

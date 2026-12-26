@@ -9,10 +9,9 @@
   type Props = { title: string; bars: Bar[]; target?: { value: number; text: string } | undefined };
   let { title, bars, target }: Props = $props();
 
-  const HEIGHT = 120;
-  const STEP = 20;
+  const step = $derived(100 / bars.length);
   const top = $derived(Math.max(...bars.map((bar) => bar.value ?? 0), target?.value ?? 0) || 1);
-  const height = (value: number) => (value / top) * (HEIGHT - 6);
+  const height = (value: number) => (value / top) * 95;
   const last = $derived(bars.at(-1));
   const highest = $derived(
     bars.reduce<Bar | undefined>(
@@ -30,38 +29,26 @@
   );
 </script>
 
-<figure class="flex flex-col gap-2 rounded-2xl border border-line bg-surface p-4">
+<figure class="flex flex-col gap-3 card p-5">
   <figcaption class="font-semibold">{title}</figcaption>
-  <svg
-    role="img"
-    aria-label={label}
-    viewBox="0 0 {bars.length * STEP} {HEIGHT}"
-    preserveAspectRatio="none"
-    class="h-32 w-full"
-  >
+  <!-- Measured in parts of the whole, so that the round ends stay round at every width. -->
+  <svg role="img" aria-label={label} class="h-32 w-full">
     {#each bars as { value }, i (i)}
-      {const size = $derived(Math.max(height(value ?? 0), 1))}
+      {const size = $derived(Math.max(height(value ?? 0), 3))}
       {#if value !== null}
         <rect
-          x={i * STEP + 3}
-          y={HEIGHT - size}
-          width={STEP - 6}
-          height={size}
-          class={i === bars.length - 1 ? 'fill-accent' : 'fill-control'}
+          x="{(i + 0.18) * step}%"
+          y="{100 - size}%"
+          width="{0.64 * step}%"
+          height="{size}%"
+          rx="5"
+          class={i === bars.length - 1 ? 'fill-accent' : 'fill-bar'}
         />
       {/if}
     {/each}
     {#if target}
-      <line
-        x1="0"
-        x2={bars.length * STEP}
-        y1={HEIGHT - height(target.value)}
-        y2={HEIGHT - height(target.value)}
-        class="stroke-ink"
-        stroke-width="2"
-        stroke-dasharray="6 4"
-        vector-effect="non-scaling-stroke"
-      />
+      {const y = $derived(`${100 - height(target.value)}%`)}
+      <line x1="0" x2="100%" y1={y} y2={y} class="stroke-ink" stroke-width="2" stroke-dasharray="6 4" />
     {/if}
   </svg>
   <p class="flex justify-between text-sm text-muted" aria-hidden="true">
@@ -69,7 +56,7 @@
   </p>
   {#if target}<p class="text-sm">- - - {t('chart.target', { value: target.text })}</p>{/if}
   <details>
-    <summary class="flex min-h-12 items-center font-semibold text-accent-ink underline underline-offset-4">
+    <summary class="flex min-h-12 items-center font-semibold text-accent-ink">
       {t('chart.table')}
     </summary>
     <table class="w-full text-left">

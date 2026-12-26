@@ -43,7 +43,7 @@
   {#snippet children(group, online)}
     {const manages = $derived(group.isOwner && online)}
     <ErrorBox error={action.error} />
-    <ul class="overflow-hidden rounded-2xl border border-line bg-surface">
+    <ul class="overflow-hidden card">
       {#each group.members as person (person.user.id)}
         {const { user } = $derived(person)}
         <PersonRow
@@ -61,7 +61,7 @@
     </ul>
     {#if group.invited.length}
       <Section title={t('group.invited')}>
-        <ul class="overflow-hidden rounded-2xl border border-line bg-surface">
+        <ul class="overflow-hidden card">
           {#each group.invited as person (person.user.id)}
             {#snippet takeBack()}
               <Button busy={action.busy} onclick={() => change('group_remove', person.user)}>

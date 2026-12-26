@@ -19,7 +19,7 @@
   aria-disabled={busy || on === undefined || undefined}
   aria-labelledby="{id}-label"
   aria-describedby="{id}-hint"
-  class="flex min-h-12 w-full items-center gap-4 rounded-2xl border border-control bg-surface px-4 py-3 text-left"
+  class="flex min-h-12 w-full items-center gap-4 card px-4 py-3 text-left"
   onclick={() => !busy && on !== undefined && onchange(!on)}
 >
   <span class="min-w-0 flex-1">
@@ -33,6 +33,6 @@
         ? 'justify-center border-dashed border-control'
         : 'justify-start border-control'} {busy ? 'animate-pulse' : ''}"
   >
-    <span class="size-5 rounded-full {on ? 'bg-on-accent' : 'bg-control'}"></span>
+    <span class="size-5 rounded-full transition-transform {on ? 'bg-on-accent' : 'bg-control'}"></span>
   </span>
 </button>

@@ -1,21 +1,25 @@
 <script lang="ts">
   import { Action } from '../../lib/action.svelte';
+  import Bento from '../../lib/components/Bento.svelte';
   import Button from '../../lib/components/Button.svelte';
   import Empty from '../../lib/components/Empty.svelte';
   import ErrorBox from '../../lib/components/ErrorBox.svelte';
+  import Icon, { type IconName } from '../../lib/components/Icon.svelte';
   import LinkRows from '../../lib/components/LinkRows.svelte';
   import Loaded from '../../lib/components/Loaded.svelte';
+  import Ring from '../../lib/components/Ring.svelte';
   import Screen from '../../lib/components/Screen.svelte';
   import Section from '../../lib/components/Section.svelte';
+  import Tile from '../../lib/components/Tile.svelte';
   import { today } from '../../lib/dates';
   import { Source } from '../../lib/fitness.svelte';
   import { plural, t } from '../../lib/i18n';
   import { call } from '../../lib/ipc';
-  import { router } from '../../lib/router.svelte';
+  import { router, type Route } from '../../lib/router.svelte';
   import { run } from '../../lib/run.svelte';
   import { clock } from '../../lib/values';
   import PlannedRow from '../plan/PlannedRow.svelte';
-  import { goalText } from '../progress/goals';
+  import { goalText, weekShare } from '../progress/goals';
   import ActivityRow from './ActivityRow.svelte';
   import { openSession, startGym } from './open';
   import OpenNow from './OpenNow.svelte';
@@ -43,6 +47,18 @@
       await startGym(null);
       await router.push({ name: 'session' });
     });
+
+  const links: { label: string; icon: IconName; route: Route }[] = $derived([
+    { label: t('plan.title'), icon: 'calendar', route: { name: 'plan' } },
+    { label: t('gym.routines'), icon: 'list', route: { name: 'routines' } },
+    { label: t('gym.exercises'), icon: 'STRONG', route: { name: 'exercises' } },
+    { label: t('progress.title'), icon: 'chart', route: { name: 'progress' } },
+    { label: t('journey.title'), icon: 'photo', route: { name: 'journey' } },
+    { label: t('goals.title'), icon: 'target', route: { name: 'goals' } },
+    { label: t('reminders.title'), icon: 'bell', route: { name: 'reminders' } },
+    { label: t('run.history'), icon: 'activity', route: { name: 'runs' } },
+    { label: t('health.title'), icon: 'HEART', route: { name: 'health' } },
+  ]);
 </script>
 
 <Screen title={t('activity.title')} back={false}>
@@ -50,10 +66,27 @@
   <ErrorBox error={open.error} retry={open.reload} busy={open.busy} />
   {#if isOpen}<OpenNow run={run.open} open={open.value ?? null} />{/if}
 
+  <Section title={t('activity.thisWeek')}>
+    <Loaded source={week}>
+      {#snippet children({ total, goals })}
+        {const share = $derived(weekShare(goals))}
+        <!-- The numbers wrap below the ring when the text is very large. -->
+        <div class="flex flex-wrap-reverse items-center justify-between gap-4 glow p-5">
+          <div class="min-w-0 flex-1 basis-40">
+            <p class="metric">{plural('count.workouts', total?.workouts ?? 0)}</p>
+            <p class="mt-1 text-muted">{t('activity.week.time')}: {clock(total?.activeMs ?? 0)}</p>
+            {#each goals as goal (goal.kind)}<p class="mt-1 font-medium">{goalText(goal)}</p>{/each}
+          </div>
+          {#if share !== undefined}<Ring {share}><Icon name="target" size={28} /></Ring>{/if}
+        </div>
+      {/snippet}
+    </Loaded>
+  </Section>
+
   <Section title={t('activity.today')}>
     <Loaded source={plan}>
       {#snippet children(day)}
-        {#if day.restScheduleId}<p class="font-medium">{t('plan.rest')}</p>{/if}
+        {#if day.restScheduleId}<p class="card p-4 font-medium">{t('plan.rest')}</p>{/if}
         {#if day.workouts.length}
           <ul class="flex flex-col gap-3">
             {#each day.workouts as workout (workout.occurrence.scheduleId + workout.occurrence.originalDate)}
@@ -76,11 +109,11 @@
     {#if isOpen}
       <p>{t('activity.finishFirst')}</p>
     {:else}
-      <Button kind="primary" icon="STRONG" busy={starting.busy} onclick={gym}>{t('activity.gym')}</Button>
-      <Button icon="activity" onclick={() => void router.push({ name: 'run' })}>{t('run.start')}</Button>
-      <Button icon="wait" onclick={() => void router.push({ name: 'timer-start' })}>
-        {t('activity.timer')}
-      </Button>
+      <Bento>
+        <Tile main icon="STRONG" label={t('activity.gym')} busy={starting.busy} onclick={gym} />
+        <Tile icon="activity" label={t('run.start')} onclick={() => router.push({ name: 'run' })} />
+        <Tile icon="wait" label={t('activity.timer')} onclick={() => router.push({ name: 'timer-start' })} />
+      </Bento>
     {/if}
     <Button onclick={() => void router.push({ name: 'activity-edit', id: null })}>
       {t('activity.addPast')}
@@ -91,23 +124,11 @@
     rows={[{ label: t('coach.title'), note: t('coach.note'), icon: 'star', route: { name: 'coach' } }]}
   />
 
-  <Section title={t('activity.thisWeek')}>
-    <Loaded source={week}>
-      {#snippet children({ total, goals })}
-        <div class="rounded-2xl border border-line bg-surface p-4">
-          <p class="text-xl font-bold">{plural('count.workouts', total?.workouts ?? 0)}</p>
-          <p class="text-muted">{t('activity.week.time')}: {clock(total?.activeMs ?? 0)}</p>
-          {#each goals as goal (goal.kind)}<p class="mt-1">{goalText(goal)}</p>{/each}
-        </div>
-      {/snippet}
-    </Loaded>
-  </Section>
-
   <Section title={t('activity.recent')}>
     <Loaded source={recent}>
       {#snippet children({ items })}
         {#if items.length}
-          <ul class="overflow-hidden rounded-2xl border border-line bg-surface">
+          <ul class="overflow-hidden card">
             {#each items.slice(0, 5) as activity (activity.id)}<ActivityRow {activity} />{/each}
           </ul>
           <Button kind="quiet" onclick={() => void router.push({ name: 'activities' })}>
@@ -121,19 +142,11 @@
   </Section>
 
   <Section title={t('activity.links')}>
-    <LinkRows
-      rows={[
-        { label: t('plan.title'), icon: 'calendar', route: { name: 'plan' } },
-        { label: t('gym.routines'), icon: 'list', route: { name: 'routines' } },
-        { label: t('gym.exercises'), icon: 'STRONG', route: { name: 'exercises' } },
-        { label: t('progress.title'), icon: 'chart', route: { name: 'progress' } },
-        { label: t('journey.title'), icon: 'photo', route: { name: 'journey' } },
-        { label: t('goals.title'), icon: 'target', route: { name: 'goals' } },
-        { label: t('reminders.title'), icon: 'bell', route: { name: 'reminders' } },
-        { label: t('run.history'), icon: 'activity', route: { name: 'runs' } },
-        { label: t('health.title'), icon: 'HEART', route: { name: 'health' } },
-      ]}
-    />
+    <Bento>
+      {#each links as { label, icon, route } (label)}
+        <Tile {label} {icon} onclick={() => router.push(route)} />
+      {/each}
+    </Bento>
   </Section>
   <p class="text-sm text-muted">{t('activity.local')}</p>
 </Screen>

@@ -12,7 +12,7 @@
   class="flex flex-col"
   aria-describedby={[hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(' ') || undefined}
 >
-  <legend class="mb-1.5 font-semibold">{label}</legend>
+  <legend class="mb-1.5 font-medium">{label}</legend>
   {#each [1, 2, 3, 4, 5, 6, 7] as day (day)}
     <label class="flex min-h-12 items-center gap-3">
       <input

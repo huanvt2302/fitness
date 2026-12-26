@@ -71,12 +71,12 @@
   {/snippet}
   <p class="text-muted">{t('notifications.none')}</p>
   {#if pager.items.length}
-    <ul class="overflow-hidden rounded-2xl border border-line bg-surface" aria-busy={pager.busy}>
+    <ul class="overflow-hidden card" aria-busy={pager.busy}>
       {#each pager.items as item (item.id)}
         <li class="border-b border-line last:border-b-0">
           <button
             type="button"
-            class="flex min-h-14 w-full items-center gap-3 px-4 py-3 text-left active:bg-accent-soft"
+            class="flex min-h-14 w-full items-center gap-3 px-4 py-3 text-left transition-colors active:bg-accent-soft"
             onclick={() => open(item)}
           >
             <Avatar user={item.actor} />

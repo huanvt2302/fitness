@@ -4,7 +4,8 @@
   import { Action } from '../../lib/action.svelte';
   import Button from '../../lib/components/Button.svelte';
   import ErrorBox from '../../lib/components/ErrorBox.svelte';
-  import Icon, { type IconName } from '../../lib/components/Icon.svelte';
+  import { type IconName } from '../../lib/components/Icon.svelte';
+  import IconTile from '../../lib/components/IconTile.svelte';
   import Logo from '../../lib/components/Logo.svelte';
   import { hasField } from '../../lib/errors';
   import { t, type MessageKey } from '../../lib/i18n';
@@ -40,16 +41,16 @@
 
 <main class="mx-auto flex w-full max-w-lg flex-1 flex-col justify-center gap-8 px-5 py-8">
   <div class="flex flex-col gap-3">
-    <Logo />
-    <h1 bind:this={heading} tabindex="-1" class="text-3xl font-bold tracking-tight outline-none">
+    <span class="flex size-28 items-center justify-center glow"><Logo /></span>
+    <h1 bind:this={heading} tabindex="-1" class="text-4xl font-bold tracking-tight outline-none">
       Fitness<wbr />Circle
     </h1>
     <p class="text-lg text-muted">{t('auth.tagline')}</p>
   </div>
-  <ul class="flex flex-col gap-4">
+  <ul class="flex flex-col gap-4 card p-5">
     {#each points as point (point.text)}
-      <li class="flex gap-3">
-        <span class="text-accent-ink"><Icon name={point.icon} /></span>
+      <li class="flex items-center gap-3">
+        <IconTile name={point.icon} />
         <span class="min-w-0">{t(point.text)}</span>
       </li>
     {/each}

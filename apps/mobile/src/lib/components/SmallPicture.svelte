@@ -11,7 +11,7 @@
 <span
   class="relative flex shrink-0 items-center justify-center overflow-hidden bg-accent-soft text-accent-ink {round
     ? 'rounded-full'
-    : 'rounded-xl'}"
+    : 'rounded-control'}"
   style:width="{size}px"
   style:height="{size}px"
 >

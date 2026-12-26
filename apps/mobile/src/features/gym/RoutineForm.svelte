@@ -106,7 +106,7 @@
   <ol class="flex flex-col gap-3">
     {#each rows as row, i (row.key)}
       {const label = $derived(exerciseName(row.exercise))}
-      <li class="flex flex-col gap-3 rounded-2xl border border-line bg-surface p-4">
+      <li class="flex flex-col gap-3 card p-4">
         <h2 class="font-bold">{i + 1}. {label}</h2>
         <div class="grid grid-cols-[repeat(auto-fit,minmax(8rem,1fr))] items-end gap-3">
           {#each TARGETS as target (target)}

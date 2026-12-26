@@ -1,7 +1,7 @@
 /* Shown only when the app does not start, for example because Android System WebView is too old.
    Uses only CSS that very old versions understand. */
 html {
-  background: #f4f7f6;
+  background: #f2f4f5;
 }
 
 .startup-help {
@@ -15,11 +15,11 @@ html {
 
 @media (prefers-color-scheme: dark) {
   html {
-    background: #0e1413;
+    background: #0f1112;
   }
 
   .startup-help {
-    color: #e6edeb;
+    color: #eef0f1;
   }
 }
 

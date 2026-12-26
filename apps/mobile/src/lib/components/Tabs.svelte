@@ -4,13 +4,13 @@
   let { label, options, value = $bindable() }: Props = $props();
 </script>
 
-<div role="group" aria-label={label} class="flex gap-1 rounded-2xl border border-control bg-surface p-1">
+<div role="group" aria-label={label} class="flex gap-1 rounded-[1.75rem] bg-soft p-1">
   {#each options as option (option.value)}
     <button
       type="button"
       aria-pressed={option.value === value}
-      class="min-h-12 min-w-0 flex-1 rounded-xl px-3 {option.value === value
-        ? 'bg-accent font-bold text-on-accent'
+      class="min-h-12 min-w-0 flex-1 rounded-3xl px-3 transition-colors {option.value === value
+        ? 'bg-primary font-semibold text-on-primary shadow-card'
         : 'font-medium'}"
       onclick={() => (value = option.value)}
     >

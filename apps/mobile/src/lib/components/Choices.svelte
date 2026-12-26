@@ -18,12 +18,12 @@
   class="flex min-w-0 flex-col gap-2"
   aria-describedby={[hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(' ') || undefined}
 >
-  <legend class="mb-1.5 font-semibold">{label}</legend>
+  <legend class="mb-1.5 font-medium">{label}</legend>
   <FieldNote {id} {hint} {error} />
-  <div class="flex flex-col overflow-hidden rounded-2xl border border-control bg-surface">
+  <div class="flex flex-col overflow-hidden card">
     {#each options as option (option.value)}
       <label
-        class="flex min-h-12 items-start gap-3 border-b border-line px-4 py-3 last:border-b-0 has-checked:bg-accent-soft"
+        class="flex min-h-12 items-start gap-3 border-b border-line px-4 py-3 transition-colors last:border-b-0 has-checked:bg-accent-soft"
       >
         <input
           type="radio"

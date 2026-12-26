@@ -70,7 +70,7 @@
     </div>
     {#each groups as { muscle, exercises } (muscle)}
       <Section title={t(`muscle.${muscle}`)}>
-        <ul class="overflow-hidden rounded-2xl border border-line bg-surface">
+        <ul class="overflow-hidden card">
           {#each exercises as exercise (exercise.id)}
             <li class="border-b border-line last:border-b-0">
               <button

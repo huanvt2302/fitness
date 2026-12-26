@@ -161,9 +161,9 @@
       {#if visibility}
         <p role="status" class="font-semibold">{t(`compose.audience.${visibility}`, inGroup)}</p>
       {:else if !post.visibility}
-        <p role="status" class="rounded-2xl border border-control p-4">{t('post.edit.unsure')}</p>
+        <p role="status" class="rounded-tile bg-soft p-4">{t('post.edit.unsure')}</p>
       {/if}
-      {#if otherText}<p role="alert" class="rounded-2xl bg-danger-soft p-4 text-danger-ink">
+      {#if otherText}<p role="alert" class="rounded-tile bg-danger-soft p-4 text-danger-ink">
           {otherText}
         </p>{/if}
       <Button kind="primary" type="submit" busy={action.busy}>{t('app.save')}</Button>

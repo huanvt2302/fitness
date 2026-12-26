@@ -17,7 +17,7 @@
   <div role="status">
     {#if content}
       <div
-        class="mb-3 flex flex-wrap items-center gap-x-2 rounded-2xl border border-control bg-surface py-1 pl-4 shadow-lg"
+        class="mb-3 flex flex-wrap items-center gap-x-2 rounded-tile bg-surface py-1 pr-1 pl-5 shadow-float animate-float"
       >
         <p class="min-w-0 flex-1 basis-40 py-2">{content.text}</p>
         {#if content.next}<Button kind="quiet" onclick={next}>{content.next.label}</Button>{/if}

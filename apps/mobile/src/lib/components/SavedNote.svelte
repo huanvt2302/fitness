@@ -6,7 +6,7 @@
 </script>
 
 {#if savedAtMs !== null}
-  <p role="status" class="flex gap-2 rounded-2xl border border-control p-4">
+  <p role="status" class="flex gap-2 rounded-tile bg-soft p-4">
     <Icon name="wait" /><span class="min-w-0">{t('app.offlineCopy', { time: formatTime(savedAtMs) })}</span>
   </p>
 {/if}

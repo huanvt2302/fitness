@@ -6,7 +6,7 @@
 </script>
 
 {#if lines.length}
-  <div role="status" class="flex flex-col gap-1 rounded-2xl border border-control p-4">
+  <div role="status" class="flex flex-col gap-1 rounded-tile bg-soft p-4">
     <p class="font-semibold">{t('edit.savedNow')}</p>
     {#each lines as line (line)}<p class="whitespace-pre-line">{line}</p>{/each}
   </div>

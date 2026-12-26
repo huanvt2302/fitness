@@ -27,7 +27,7 @@
       <p class="text-sm text-muted">{t('run.battery.note')}</p>
       <ErrorBox error={action.error} />
       <Button kind="primary" busy={action.busy} onclick={open}>{t('run.openApp')}</Button>
-      <details class="rounded-2xl border border-line bg-surface p-4">
+      <details class="card p-4">
         <summary class="flex min-h-12 items-center font-medium">{t('run.battery.other')}</summary>
         <dl class="flex flex-col gap-3">
           {#each NAMES.filter(([other]) => other !== maker) as [other, name] (other)}

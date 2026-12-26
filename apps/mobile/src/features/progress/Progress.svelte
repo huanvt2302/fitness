@@ -45,7 +45,7 @@
   <li class="border-b border-line last:border-b-0">
     <button
       type="button"
-      class="flex min-h-14 w-full items-center gap-3 px-4 py-3 text-left active:bg-accent-soft"
+      class="flex min-h-14 w-full items-center gap-3 px-4 py-3 text-left transition-colors active:bg-accent-soft"
       onclick={() => void router.push(route)}
     >
       <span class="min-w-0 flex-1">
@@ -71,6 +71,12 @@
       {#if bestWeeksInARow === 0}
         <Empty text={t('progress.empty')} />
       {:else}
+        <Section title={t('progress.row')}>
+          <p class="flex items-center gap-3 glow p-5 text-xl font-semibold tracking-tight">
+            <Icon name="FIRE" size={28} />
+            {t('progress.row.value', { now: weeksInARow, best: bestWeeksInARow })}
+          </p>
+        </Section>
         <BarChart
           title={t('progress.workouts')}
           bars={bars(periods, asked, ({ workouts }) => ({
@@ -86,24 +92,19 @@
         {#if unknown}
           <p class="text-sm text-muted">{t('progress.noDistance', { count: unknown })}</p>
         {/if}
-        <Section title={t('progress.row')}>
-          <p>{t('progress.row.value', { now: weeksInARow, best: bestWeeksInARow })}</p>
-        </Section>
         {#if types.length}
           <Section title={t('progress.types')}>
-            <dl
-              class="grid grid-cols-[1fr_auto] gap-x-4 gap-y-2 rounded-2xl border border-line bg-surface p-4"
-            >
+            <dl class="grid grid-cols-[1fr_auto] gap-x-4 gap-y-2 card p-4">
               {#each types as type (type.activityType)}
                 <dt>{t(`activity.${type.activityType}`)}</dt>
-                <dd class="tabular-nums">{clock(type.activeMs)}</dd>
+                <dd class="font-semibold tabular-nums">{clock(type.activeMs)}</dd>
               {/each}
             </dl>
           </Section>
         {/if}
         {#if records.length}
           <Section title={t('progress.records')}>
-            <ul class="overflow-hidden rounded-2xl border border-line bg-surface">
+            <ul class="overflow-hidden card">
               {#each records as record (record.kind)}
                 {@render row(
                   t(`record.${record.kind}`),
@@ -116,7 +117,7 @@
         {/if}
         {#if strength.length}
           <Section title={t('progress.strength')}>
-            <ul class="overflow-hidden rounded-2xl border border-line bg-surface">
+            <ul class="overflow-hidden card">
               {#each strength as { exercise, heaviest, mostReps } (exercise.id)}
                 {const best = $derived(heaviest ?? mostReps)}
                 {@render row(exerciseName(exercise), best ? setText(best) : '', {

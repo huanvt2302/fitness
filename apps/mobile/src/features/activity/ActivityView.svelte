@@ -3,6 +3,7 @@
   import Button from '../../lib/components/Button.svelte';
   import ErrorBox from '../../lib/components/ErrorBox.svelte';
   import Loaded from '../../lib/components/Loaded.svelte';
+  import Metric from '../../lib/components/Metric.svelte';
   import Screen from '../../lib/components/Screen.svelte';
   import { fitness, Source } from '../../lib/fitness.svelte';
   import { formatStart, t } from '../../lib/i18n';
@@ -40,25 +41,25 @@
     {#snippet children(detail)}
       {const activity = $derived(detail.activity)}
       {#if activity.supersededBy}<p role="status">{t('activity.hidden')}</p>{/if}
-      <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 rounded-2xl border border-line bg-surface p-4">
+      <dl
+        class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,8rem),1fr))] gap-3 [&>:last-child:nth-child(odd)]:col-span-full"
+      >
+        <Metric label={t('activity.length')}>{clock(activity.activeMs)}</Metric>
+        {#if activity.activityType !== 'GYM'}
+          <Metric label={t('run.distance')}>{kilometres(activity.distanceM)}</Metric>
+        {/if}
+        {#if detail.paceSPerKm !== null}
+          <Metric label={t('activity.pace')}>{pace(detail.paceSPerKm)}</Metric>
+        {/if}
+        {#if activity.avgHeartRateBpm !== null}
+          <Metric label={t('activity.heartRate')}>{activity.avgHeartRateBpm}</Metric>
+        {/if}
+      </dl>
+      <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 card p-4">
         <dt class="text-muted">{t('activity.type')}</dt>
         <dd>{t(`activity.${activity.activityType}`)}</dd>
         <dt class="text-muted">{t('activity.began')}</dt>
         <dd>{formatStart(activity.startedAtMs, activity.utcOffsetMinutes)}</dd>
-        <dt class="text-muted">{t('activity.length')}</dt>
-        <dd>{clock(activity.activeMs)}</dd>
-        {#if activity.activityType !== 'GYM'}
-          <dt class="text-muted">{t('run.distance')}</dt>
-          <dd>{kilometres(activity.distanceM)}</dd>
-        {/if}
-        {#if detail.paceSPerKm !== null}
-          <dt class="text-muted">{t('activity.pace')}</dt>
-          <dd>{pace(detail.paceSPerKm)}</dd>
-        {/if}
-        {#if activity.avgHeartRateBpm !== null}
-          <dt class="text-muted">{t('activity.heartRate')}</dt>
-          <dd>{activity.avgHeartRateBpm}</dd>
-        {/if}
         <dt class="text-muted">{t('activity.source')}</dt>
         <dd>{t(`source.${activity.source}`)}</dd>
         {#if activity.notes}

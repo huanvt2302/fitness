@@ -42,8 +42,8 @@
     {#snippet children({ routines, exercises })}
       <ul class="flex flex-col gap-3">
         {#each routines as routine (routine.id)}
-          <li class="flex flex-col gap-3 rounded-2xl border border-line bg-surface p-4">
-            <h2 class="text-lg font-bold">{routine.name}</h2>
+          <li class="flex flex-col gap-3 card p-4">
+            <h2 class="text-lg font-semibold tracking-tight">{routine.name}</h2>
             <p class="text-muted">{names(routine, exercises)}</p>
             <Button kind="primary" busy={action.busy} onclick={() => start(routine)}>
               {t('gym.routine.start', { name: routine.name })}

@@ -14,9 +14,9 @@
 </script>
 
 <Section title={t('activity.open')}>
-  <div class="flex flex-col gap-3 rounded-2xl border-2 border-accent bg-surface p-4">
+  <div class="flex flex-col gap-3 glow p-5">
     <p class="font-semibold">{open ? nameOf(open.session) : t('run.title')}</p>
-    <p class="text-3xl font-bold">
+    <p class="metric">
       {#if open}<Clock {...open} />{:else if run}<RunTime />{/if}
     </p>
     {#if run}
