@@ -27,3 +27,7 @@ All 21 animals and all 40 exercises were looked at by the developer, for limbs, 
 ## Not tried
 
 - A physical phone, TalkBack, and a real change from one animal to the next over weeks. The rules for that are tested in `domain` with invented weeks.
+
+## Installed
+
+2026-12-26, at the owner's request: API `fda18b9` on the server at 12:47 (UTC+7), healthy, no migration needed. Version 0.10.0 (10000) over the old one on the owner's phone at 12:49. The app was not opened or tested there by the developer.
