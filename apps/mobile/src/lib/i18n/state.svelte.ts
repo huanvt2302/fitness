@@ -1,6 +1,7 @@
 import type { Language } from '../ipc';
 import { activity } from './activity';
 import { auth } from './auth';
+import { coach } from './coach';
 import { common } from './common';
 import { data } from './data';
 import { fields } from './fields';
@@ -33,6 +34,7 @@ export const parts = {
   groups,
   journey,
   training,
+  coach,
 };
 
 const en = {
@@ -52,6 +54,7 @@ const en = {
   ...groups.en,
   ...journey.en,
   ...training.en,
+  ...coach.en,
 };
 
 export type MessageKey = keyof typeof en;
@@ -73,6 +76,7 @@ const vi: Record<MessageKey, string> = {
   ...groups.vi,
   ...journey.vi,
   ...training.vi,
+  ...coach.vi,
 };
 
 export const messages = { en, vi };
@@ -89,6 +93,9 @@ export function useLanguage(language: Language) {
   locale = language === 'SYSTEM' ? pickLocale(navigator.languages) : language === 'VI' ? 'vi' : 'en';
   document.documentElement.lang = locale;
 }
+
+/** The language on the screen, for texts that the AI coach writes. */
+export const currentLanguage = (): 'EN' | 'VI' => (locale === 'vi' ? 'VI' : 'EN');
 
 type Values = Record<string, string | number>;
 
@@ -131,6 +138,9 @@ export function formatTime(ms: number): string {
 export function formatDay(day: string, options: Intl.DateTimeFormatOptions): string {
   return new Intl.DateTimeFormat(locale, { ...options, timeZone: 'UTC' }).format(Date.parse(day));
 }
+
+/** 1 is Monday, which 1 January 2024 was. */
+export const weekdayName = (day: number): string => formatDay(`2024-01-0${day}`, { weekday: 'long' });
 
 /** The date and time as the clock showed them where the activity was. */
 export function formatStart(ms: number, utcOffsetMinutes: number): string {

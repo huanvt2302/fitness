@@ -87,6 +87,10 @@
     </Button>
   </Section>
 
+  <LinkRows
+    rows={[{ label: t('coach.title'), note: t('coach.note'), icon: 'star', route: { name: 'coach' } }]}
+  />
+
   <Section title={t('activity.thisWeek')}>
     <Loaded source={week}>
       {#snippet children({ total, goals })}

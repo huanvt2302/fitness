@@ -298,8 +298,18 @@ pub async fn schedule_save(
     now: &Now,
     request: ScheduleSaveRequest,
 ) -> Result<ScheduleAnswer, CoreError> {
-    let (known, mut wanted) = (request.id, check(request)?);
     let mut tx = storage.writer().begin().await?;
+    let answer = save_schedule(&mut tx, now, request).await?;
+    tx.commit().await?;
+    Ok(answer)
+}
+
+pub(crate) async fn save_schedule(
+    tx: &mut SqliteConnection,
+    now: &Now,
+    request: ScheduleSaveRequest,
+) -> Result<ScheduleAnswer, CoreError> {
+    let (known, mut wanted) = (request.id, check(request)?);
     if let Some(routine) = wanted.routine_id {
         let found: Option<bool> =
             sqlx::query_scalar("SELECT true FROM gym_routines WHERE id = ?1 AND archived_at_ms IS NULL")
@@ -308,7 +318,7 @@ pub async fn schedule_save(
                 .await?;
         found.ok_or(CoreError::NotFound)?;
     }
-    let board = Board::load(&mut tx, now).await?;
+    let board = Board::load(tx, now).await?;
     let id = match known {
         None => {
             if wanted.schedule.start_date < board.today {
@@ -318,13 +328,11 @@ pub async fn schedule_save(
             if open as i64 >= MAX_PLANS {
                 return invalid("schedule", "limit");
             }
-            insert(&mut tx, &wanted, now).await?
+            insert(tx, &wanted, now).await?
         }
-        Some(id) => change(&mut tx, board.plan(id)?, &mut wanted, board.today, now).await?,
+        Some(id) => change(tx, board.plan(id)?, &mut wanted, board.today, now).await?,
     };
-    let answer = Board::load(&mut tx, now).await?.plan(id)?.answer();
-    tx.commit().await?;
-    Ok(answer)
+    Ok(Board::load(tx, now).await?.plan(id)?.answer())
 }
 
 /// Neither its days nor a moved workout reach today.
@@ -473,7 +481,27 @@ async fn end(tx: &mut SqliteConnection, old: &Planned, today: Date, now: &Now) -
 pub async fn schedule_end(storage: &Storage, now: &Now, request: ScheduleRequest) -> Result<(), CoreError> {
     let mut tx = storage.writer().begin().await?;
     let board = Board::load(&mut tx, now).await?;
-    let (plan, today) = (board.plan(request.id)?, board.today);
+    finish(&mut tx, now, board.plan(request.id)?, board.today).await?;
+    tx.commit().await?;
+    Ok(())
+}
+
+/// Ends every plan that still uses this routine.
+pub(crate) async fn end_of_routine(
+    tx: &mut SqliteConnection,
+    now: &Now,
+    routine: Uuid,
+) -> Result<(), CoreError> {
+    let board = Board::load(tx, now).await?;
+    let is_open =
+        |plan: &&Planned| plan.routine_id == Some(routine) && !has_ended(&plan.schedule, board.today);
+    for plan in board.plans.iter().filter(is_open) {
+        finish(tx, now, plan, board.today).await?;
+    }
+    Ok(())
+}
+
+async fn finish(tx: &mut SqliteConnection, now: &Now, plan: &Planned, today: Date) -> Result<(), CoreError> {
     let days = &plan.schedule;
     let has_past = days.start_date < today
         && days.start_date.series(1.day()).take_while(|day| *day < today).take(7).any(|day| days.plans(day));
@@ -483,16 +511,15 @@ pub async fn schedule_end(storage: &Storage, now: &Now, request: ScheduleRequest
             .execute(&mut *tx)
             .await?;
     } else {
-        end(&mut tx, plan, today, now).await?;
+        end(tx, plan, today, now).await?;
         // An earlier workout that waits on a later day ends too.
         for at in days.exceptions.iter().filter(|e| e.original_date < today && !days.is_kept(e.original_date))
         {
             if matches!(at.action, ExceptionAction::Move { date, .. } if date >= today) {
-                set_exception(&mut tx, plan.id, at.original_date, &ExceptionAction::Skip).await?;
+                set_exception(tx, plan.id, at.original_date, &ExceptionAction::Skip).await?;
             }
         }
     }
-    tx.commit().await?;
     Ok(())
 }
 

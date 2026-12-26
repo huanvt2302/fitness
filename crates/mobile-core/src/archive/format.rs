@@ -1,14 +1,16 @@
 //! The content of the saved file. Later versions may only add fields, with `#[serde(default)]`.
 
-use fitness_contracts::{ActivityKind, DataCounts, GoalKind, MuscleGroup, OccurrenceRef, SourceKind};
+use fitness_contracts::{
+    ActivityKind, CoachProfile, CoachReview, DataCounts, GoalKind, MuscleGroup, OccurrenceRef, SourceKind,
+};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 macro_rules! rows {
-    ($($name:ident { $($field:ident: $ty:ty),+ $(,)? })+) => { $(
+    ($($name:ident { $($(#[$note:meta])* $field:ident: $ty:ty),+ $(,)? })+) => { $(
         #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
         #[serde(rename_all = "camelCase", deny_unknown_fields)]
-        pub struct $name { $(pub $field: $ty),+ }
+        pub struct $name { $($(#[$note])* pub $field: $ty),+ }
     )+ };
 }
 
@@ -35,6 +37,9 @@ rows! {
         reminders: Option<RemindersRow>,
         // Imported workouts that the person deleted. Without them, the next import would bring them back.
         deleted_imports: Vec<OriginRow>,
+        // Since 0.8. Missing when the coach was never used, so that an older app can read the file.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        coach: Option<CoachRow>,
     }
     ActivityRow {
         id: Uuid,
@@ -154,6 +159,26 @@ rows! {
         days: Vec<String>,
     }
     StepsRow { local_date: String, steps: i64, updated_at_ms: i64 }
+    CoachRow { profile: Option<CoachProfile>, plan: Option<CoachPlanRow>, workouts: Vec<CoachWorkoutRow> }
+    CoachPlanRow {
+        summary: String,
+        progression: String,
+        start_date: String,
+        end_date: String,
+        local_time: String,
+        created_at_ms: i64,
+        days: Vec<CoachDayRow>,
+    }
+    CoachDayRow { routine_id: Uuid, weekday: u8, focus: String, weights: Vec<CoachWeightRow> }
+    // For the next workout of that day.
+    CoachWeightRow { exercise_id: Uuid, weight_g: i64 }
+    CoachWorkoutRow {
+        session_id: Uuid,
+        routine_id: Option<Uuid>,
+        review: Option<CoachReview>,
+        reviewed_at_ms: Option<i64>,
+        applied_at_ms: Option<i64>,
+    }
     RemindersRow { enabled: bool, quiet_from: Option<String>, quiet_until: Option<String> }
 }
 

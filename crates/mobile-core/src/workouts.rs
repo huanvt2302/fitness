@@ -16,7 +16,7 @@ use uuid::Uuid;
 use crate::{
     CoreError, Now, Storage,
     activities::detail,
-    gym,
+    coach, gym,
     overlap::resolve,
     plans,
     storage::complete_activity,
@@ -259,6 +259,7 @@ pub async fn gym_start(
     let id = begin(&mut tx, now, new).await?;
     if let Some(routine) = request.routine_id {
         gym::copy_routine(&mut tx, routine, id).await?;
+        coach::workout_started(&mut tx, id, routine).await?;
     }
     let open = expect(&mut tx, now, id).await?;
     let session = view(&mut tx, now, open).await?;
@@ -333,6 +334,7 @@ pub async fn session_finish(
         .execute(&mut *tx)
         .await?;
     gym::drop_empty(&mut tx, id).await?;
+    coach::workout_finished(&mut tx, id).await?;
     resolve(&mut tx, activity.id).await?;
     let detail = detail(&mut tx, now, id).await?;
     tx.commit().await?;

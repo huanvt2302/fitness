@@ -5,6 +5,7 @@ pub mod activities;
 mod api;
 mod archive;
 pub mod clock;
+pub mod coach;
 mod copies;
 pub mod core;
 mod data;

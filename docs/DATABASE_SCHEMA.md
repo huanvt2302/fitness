@@ -245,6 +245,7 @@ Notes:
 - Kinds of job: `DELETE_OBJECT` deletes one stored file, and with `onlyIfUnused` only when no row names it; `ERASE_POST` removes a deleted post's files, comments, reactions and caption; `ERASE_CONTENT` does so for all deleted posts of a person; `ERASE_ACCOUNT` erases a person; `ERASE_COMMENT` does nothing itself and exists only for the deletion log. When `DELETION_LOG` is set, the `ERASE_` kinds run only after the log has them. Without it they run and are not marked as logged. An upload is deleted once more 10 minutes after its picture was finished, removed or cleared, because the upload link may still have been valid. Rows past their retention time, listed below, are cleared by the same loop without a job of their own.
 - There is no table with a copy of a post's audience. All audiences are evaluated from current relationships and memberships, so removing a friend or leaving a group takes effect at once. A stored copy would become outdated.
 - Migration `0005_groups.sql` (Phase 6) adds `groups`, `group_members`, `challenges`, `challenge_numbers`, `group_events`, `event_answers`, `notifications`, `posts.group_id` and `profiles.notifications_seen_at`. `can_view_in_group` decides who sees a group post, a challenge or an event, and `can_view_notification` checks each notification when it is read. The rules G1 to G11, N1 to N6, E1 to E4 and V1 to V4 are in the [design](../specs/phase-6-design.md#rules).
+- Migration `0006_ai.sql` (Phase 8) adds `admins`, `ai_settings` and `ai_usage`.
 - A refused change of a post or profile still counts for an audience in it that is narrower than the stored one or equal to it: it is saved and raises `privacy_revision` (C18).
 - Removing a friend also deletes both `close_friends` rows. Blocking deletes the friendship and both rows. Only a declined request whose sender blocks the other person keeps its row, marked with `withdrawn_at`. Each happens in one transaction.
 - The feed uses the pair (`published_at`, `id`) as its cursor, so new posts do not shift later pages.
@@ -274,6 +275,8 @@ Privacy classes: **P** personal, **S** sensitive, **O** operational.
 | challenge_numbers | The person | Taken back, leaving, account deletion | S | With the challenge. The only fitness value on the server |
 | event_answers | The person | Taken back, leaving, account deletion | P | With the event |
 | notifications | Recipient | Account deletion of either person | P | 90 days. Holds IDs and a kind, no text |
+| admins, ai_usage | Server only | Account deletion | P | `ai_usage`: 60 days. A day with numbers of requests and tokens, no content |
+| ai_settings | Administrators, without the key | | Secret | One row. The key is encrypted with `AI_SECRET`, which is not in the database |
 | jobs | Operator | On success | O | Until it succeeds. Every job erases something personal, so none is given up. At most one day between tries |
 
 Retention periods are proposals. Database backups keep deleted data until the backup expires, 14 days as [PRODUCTION_SERVER.md](PRODUCTION_SERVER.md) states now. The privacy policy must name the period. When `DELETION_LOG` is set, accepted deletions are also written to that file, as ID, kind and time, and `fitness-api reapply-deletions` applies them again after a restore. What a restore still loses is listed in [PRODUCTION_SERVER.md](PRODUCTION_SERVER.md#restore-a-backup).
@@ -291,6 +294,7 @@ Foreign keys are on. The tables, by the migration that made or last changed them
 | Activities of every kind | `activity_sessions`. At most one can be open (`one_open_activity`). `superseded_by` links a double, and `occurrence_date` names the day of the plan | 0001, 0004 |
 | Timer and gym | `open_timers`, `exercises`, `gym_routines`, `gym_routine_exercises`, `workout_exercises`, `workout_sets` | 0004 |
 | Plan and reminders | `workout_schedules`, `schedule_exceptions`, `occurrences_done`, `scheduled_notifications`, `reminder_settings` | 0001, 0004 |
+| AI coach | `coach_consent`, `coach_profile`, `coach_plan`, `coach_days`, `coach_weights`, `coach_workouts` | 0009 |
 | Goals and habits | `fitness_goals`: a changed goal closes the old row and adds a new one. `habits`, `habit_days` | 0004 |
 | Health Connect | `health_connection`, `imported_health_records` (without the values themselves), `daily_steps` | 0005, 0007 |
 | Runs | `running_sessions`, `route_points`, `run_splits`. Splits stay when a route is deleted | 0001, 0006 |

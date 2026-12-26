@@ -1,6 +1,6 @@
 # Privacy Model
 
-Status: describes what is built. The production server and the installed app are still those of Phase 1. The model needs legal review before a public beta.
+Status: describes what is built. AI coaching (Phase 8) is only in the repository. The model needs legal review before a public beta.
 
 ## Where data lives
 
@@ -9,8 +9,9 @@ Status: describes what is built. The production server and the installed app are
 | Heart rate, imported health records | Sensitive | Yes | Never | No |
 | Steps per day | Sensitive | Yes | Never | No |
 | Route points | Sensitive | Yes | Never | No |
-| Workouts, sets, notes, goals, habits, plans | Personal | Yes | Never, apart from the next row | No |
+| Workouts, sets, notes, goals, habits, plans | Personal | Yes | Never, apart from the next two rows | No |
 | Number shared in a challenge | Sensitive | Counted from one's own records, without imported ones | One whole number, after the person has seen and confirmed it. Deleted when taken back and 30 days after the challenge | Members of the group |
+| Height, weight, goal, one gym workout at a time, for the AI coach | Sensitive | Yes | Passed on to the AI service after an agreement. Not stored and not logged. Only the number of requests and tokens for each person and day, for 60 days | With the AI service that the screen names. See [AI coach](#ai-coach) |
 | Groups, challenges, events and answers | Personal | Copy for reading without a connection | Yes | Members of the group |
 | Notifications inside the app | Personal | No | Who, what kind and when, without text. 90 days | No |
 | Problems of the app | Operational | At most 20, for 30 days, without messages, names or values | Never | Only if the person copies the text |
@@ -21,7 +22,7 @@ Status: describes what is built. The production server and the installed app are
 | Birth date | Personal | Checked at sign-up, not kept | Never. Only a confirmation of adulthood | No |
 | Reports | Sensitive | Not kept | Yes | Only with the operator |
 
-"Never" is enforced by design: the API has no field for these values and refuses requests with unknown fields, and the client crate has no type for sending them. The number in a challenge is the only exception. A test sends a heart rate and is refused, and the access matrix searches every answer for such field names.
+"Never" is enforced by design: the API has no field for these values and refuses requests with unknown fields, and the client crate has no type for sending them. There are two exceptions: the number in a challenge, and the two requests of the AI coach. A test sends a heart rate and is refused, and the access matrix searches every answer for such field names.
 
 ## Signing in with Google
 
@@ -48,7 +49,20 @@ Status: describes what is built. The production server and the installed app are
 - Exercise routes from other apps are not read in the MVP.
 - Background and older-than-30-days access are not requested in the MVP.
 - Disconnecting stops imports and asks whether to keep or delete records already imported.
-- Health data is not used for advertising, profiling, analytics or AI.
+- Health data is not used for advertising, profiling, analytics or AI. The coach never receives an imported record.
+
+## AI coach
+
+Built at the owner's request of 2026-12-26 ([design](../specs/phase-8-design.md)). It is the only function that sends measured fitness values of a person to another company, so these rules hold:
+
+1. Nothing is sent before the person has agreed, for one named service. After a change of the service the phone asks again, and the server refuses requests that name the old one.
+2. For a plan: height, weight, goal, experience, equipment, minutes, days and the language. For a review: these values, one gym workout with its sets, the sets of the time before, and how many gym workouts were planned and done in 28 days. The page of the workout shows every value.
+3. Never sent: name, account, email, age, notes, titles, names of own exercises, runs, routes, heart rate, steps and records from Health Connect. The service sees the address of the server, not of the phone.
+4. A review is asked for with a tap, or after each gym workout if the person chose that separately.
+5. The FitnessCircle server passes values and answers on and keeps neither. What the service does with them follows its own terms. Google uses content sent without a paid plan to improve its products, and people may read it, so the administration advises a paid plan.
+6. "Stop sending" works at once. Plan and reviews stay on the phone, are part of a saved file, and go with "Delete all fitness records".
+
+Height and weight are health data in many countries. A lawyer must check this transfer before anyone but the owner uses it.
 
 ## Location
 
@@ -72,6 +86,7 @@ Reminders on the lock screen show a neutral text. There are no push messages. Ne
 | Default audience | Starts as "only me" and changes only the starting value of new posts. While the current value is not known, for example after a lost answer or while a change is being saved, a new post starts with "only me" |
 | Edit a post or profile | Fewer people: always saved, also from a screen that is out of date. More people: saved only if nobody chose anything since the person looked, so an older request that arrives late cannot widen anything again. New words never replace newer words, and never stand in the way of a choice for fewer people |
 | Sign out | Ends the session and deletes unsent posts, drafts and social copies on this phone. Fitness records stay |
+| Stop sending to the AI coach | Nothing more is sent. What the AI service has received cannot be recalled |
 | Disconnect Health Connect | Stops reading, and keeps or deletes what was imported |
 | Delete the route of a run | Time, distance and kilometres stay |
 | Delete all fitness records | Everything recorded on this phone. Health Connect is disconnected, otherwise it would bring 30 days back. Account, posts and settings stay |

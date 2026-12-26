@@ -12,8 +12,8 @@ workspace = true
 aws-lc-rs = { version = "1.20.0", default-features = false, features = ["aws-lc-sys"] }
 base64 = "0.23.1"
 axum = "0.8.9"
-fitness-domain = { version = "0.7.0", path = "../../crates/domain" }
-fitness-contracts = { version = "0.7.0", path = "../../crates/contracts" }
+fitness-domain = { version = "0.8.0", path = "../../crates/domain" }
+fitness-contracts = { version = "0.8.0", path = "../../crates/contracts" }
 getrandom = "0.4.4"
 image = { version = "0.25.10", default-features = false, features = ["jpeg"] }
 jiff = "1.1.1"

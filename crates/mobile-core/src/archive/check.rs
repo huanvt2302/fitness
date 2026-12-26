@@ -10,8 +10,8 @@ use fitness_contracts::{ActivityKind, SourceKind};
 use uuid::Uuid;
 
 use super::format::{
-    ActivityRow, Archive, ExerciseRow, GoalRow, HabitRow, OriginRow, PlanRow, RemindersRow, RoutineRow,
-    RunRow, StepsRow, WorkoutRow,
+    ActivityRow, Archive, CoachRow, ExerciseRow, GoalRow, HabitRow, OriginRow, PlanRow, RemindersRow,
+    RoutineRow, RunRow, StepsRow, WorkoutRow,
 };
 use crate::text;
 
@@ -36,6 +36,7 @@ pub enum List {
     Steps,
     Reminders,
     DeletedImports,
+    Coach,
 }
 
 /// What an export does about a fault. When restoring, any fault makes the file useless.
@@ -206,6 +207,46 @@ fn reminders(row: &RemindersRow) -> bool {
     }
 }
 
+fn coach(row: &CoachRow) -> bool {
+    let texts = |list: &[String]| list.len() <= 10 && all(list, |text| is_text(text, 0..=1000));
+    row.profile.as_ref().is_none_or(|profile| profile.check().is_ok())
+        && row.plan.as_ref().is_none_or(|plan| {
+            is_text(&plan.summary, 0..=1000)
+                && is_text(&plan.progression, 0..=1000)
+                && is_date(&plan.start_date)
+                && is_date(&plan.end_date)
+                && is_clock(&plan.local_time)
+                && is_time(plan.created_at_ms)
+                && plan.days.len() <= 7
+                && all(&plan.days, |day| {
+                    let exercises: HashSet<Uuid> = day.weights.iter().map(|w| w.exercise_id).collect();
+                    (1..=7).contains(&day.weekday)
+                        && is_text(&day.focus, 0..=200)
+                        && exercises.len() == day.weights.len()
+                        && all(&day.weights, |weight| (1..=1_000_000).contains(&weight.weight_g))
+                })
+                && plan.days.iter().map(|day| day.routine_id).collect::<HashSet<_>>().len() == plan.days.len()
+        })
+        && all(&row.workouts, |workout| {
+            workout.review.is_some() == workout.reviewed_at_ms.is_some()
+                && workout.reviewed_at_ms.is_none_or(is_time)
+                && workout.applied_at_ms.is_none_or(is_time)
+                && workout.review.as_ref().is_none_or(|review| {
+                    is_text(&review.summary, 1..=1000)
+                        && texts(&review.went_well)
+                        && texts(&review.to_improve)
+                        && review.changes.len() <= 100
+                        && all(&review.changes, |change| {
+                            fitness_domain::coach::is_built_in(&change.exercise)
+                                && targets(Some(change.sets), Some(change.reps), Some(change.rest_seconds))
+                                && within(change.weight_g, 1..=1_000_000)
+                                && is_text(&change.reason, 0..=300)
+                        })
+                })
+        })
+        && row.workouts.iter().map(|w| w.session_id).collect::<HashSet<_>>().len() == row.workouts.len()
+}
+
 struct Check<'a> {
     faults: Vec<Fault>,
     ids: HashSet<Uuid>,
@@ -263,6 +304,9 @@ pub fn check(archive: &Archive, points: &Points, built_in: &HashSet<Uuid>) -> Ve
     if archive.reminders.as_ref().is_some_and(|row| !reminders(row)) {
         check.add(List::Reminders, 0, Repair::LeaveOut);
     }
+    if archive.coach.as_ref().is_some_and(|row| !coach(row)) {
+        check.add(List::Coach, 0, Repair::LeaveOut);
+    }
     check.once(List::Steps, archive.steps.iter().map(|row| row.local_date.as_str()).enumerate());
     let kinds: Vec<String> = archive.goals.iter().map(|goal| format!("{:?}", goal.kind)).collect();
     let current = archive.goals.iter().zip(&kinds).enumerate().filter(|(_, (g, _))| g.effective_to.is_none());
@@ -281,6 +325,9 @@ pub fn check(archive: &Archive, points: &Points, built_in: &HashSet<Uuid>) -> Ve
         check.add(List::DeletedImports, index, Repair::LeaveOut);
     }
     links(archive, &mut check);
+    if super::coach::linked(archive, built_in) != archive.coach {
+        check.add(List::Coach, 0, Repair::Unlink);
+    }
     check.faults
 }
 
@@ -343,6 +390,9 @@ pub fn repair(archive: &mut Archive, points: &Points, built_in: &HashSet<Uuid>) 
                     left_out += 1;
                 }
                 Repair::LeaveOut => {}
+                Repair::Unlink if fault.list == List::Coach => {
+                    archive.coach = super::coach::linked(archive, built_in);
+                }
                 Repair::Unlink => unlink(archive, fault),
                 Repair::LeaveOutExercise(place) => match fault.list {
                     List::Routines => drop(archive.routines[fault.index].exercises.remove(place)),
@@ -364,6 +414,7 @@ fn leave_out(archive: &mut Archive, list: List, index: usize) {
         List::Steps => drop(archive.steps.remove(index)),
         List::Reminders => archive.reminders = None,
         List::DeletedImports => drop(archive.deleted_imports.remove(index)),
+        List::Coach => archive.coach = None,
     }
 }
 

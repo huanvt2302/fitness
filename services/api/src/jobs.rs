@@ -160,7 +160,7 @@ impl Worker {
     async fn run_next(&self, skipped: &mut Vec<&'static str>) -> Result<bool, JobError> {
         let mut tx = self.db.begin().await?;
         let row: Option<(i64, String, String, i16, i64)> = sqlx::query_as(
-            "SELECT id, kind, payload::text, attempts, extract(epoch FROM now() - created_at)::bigint
+            "SELECT id, kind, payload::text, attempts, floor(extract(epoch FROM now() - created_at))::bigint
              FROM jobs
              WHERE run_after <= now() AND ($2 OR kind = 'DELETE_OBJECT' OR payload ? 'logged')
                AND kind <> ALL($1)

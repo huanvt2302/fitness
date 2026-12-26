@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-coach-agree"
+description = "Enables the coach_agree command without any pre-configured scope."
+commands.allow = ["coach_agree"]
+
+[[permission]]
+identifier = "deny-coach-agree"
+description = "Denies the coach_agree command without any pre-configured scope."
+commands.deny = ["coach_agree"]

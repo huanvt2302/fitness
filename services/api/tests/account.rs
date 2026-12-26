@@ -486,7 +486,8 @@ async fn an_account_disappears_at_once_and_is_erased_in_order(db: PgPool) {
     let waits = "SELECT count(*) FROM jobs WHERE kind = 'ERASE_ACCOUNT' AND attempts = 0
         AND run_after BETWEEN created_at + interval '1 hour' AND created_at + interval '1 hour 30 seconds'";
     assert_eq!(count(&db, waits).await, 1);
-    run(&db, "UPDATE jobs SET run_after = now()").await;
+    // The hour is never cut short, not even by part of a second.
+    run(&db, "UPDATE jobs SET run_after = now(), created_at = now() - interval '0.6 seconds'").await;
     worker.tick().await;
     assert!(service.asked().is_empty());
     assert_eq!(count(&db, waits).await, 1);

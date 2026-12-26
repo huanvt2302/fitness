@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-coach-withdraw"
+description = "Enables the coach_withdraw command without any pre-configured scope."
+commands.allow = ["coach_withdraw"]
+
+[[permission]]
+identifier = "deny-coach-withdraw"
+description = "Denies the coach_withdraw command without any pre-configured scope."
+commands.deny = ["coach_withdraw"]

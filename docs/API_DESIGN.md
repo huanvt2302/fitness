@@ -129,6 +129,8 @@ A group that the person is not in is 404 on every route. The complete rules are 
 | `DELETE /challenges/{id}`, `PUT`, `DELETE /events/{id}` | Who made it. The group owner can delete it too |
 | `PUT`, `DELETE /challenges/{id}/number`, `PUT`, `DELETE /events/{id}/answer` | Members who can see it, for themselves |
 | `GET /notifications`, `GET /notifications/unread`, `PUT /notifications/seen` | Recipient |
+| `GET /ai`, `POST /ai/plan`, `POST /ai/review` | Self. Passed on to the AI service, not stored |
+| `GET`, `PUT /admin/ai`, `POST /admin/ai/models`, `POST /admin/ai/test` | Administrators. Everyone else gets 404 |
 
 `POST /posts` accepts `SELECTED_GROUP` with a `groupId`. In answers, `visibility` is `null` for such a post, and `group` names the group.
 

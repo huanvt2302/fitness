@@ -125,6 +125,10 @@ pub async fn restore(
     }
     goals_and_days(tx, archive, &mut added).await?;
 
+    if let Some(row) = &archive.coach {
+        super::coach::restore(tx, row, now.wall_ms).await?;
+    }
+
     let board = plans::Board::load(tx, now).await?;
     let open = board.plans.iter().filter(|plan| !plans::has_ended(&plan.schedule, board.today)).count();
     if added.plans > 0 && open > MAX_PLANS {

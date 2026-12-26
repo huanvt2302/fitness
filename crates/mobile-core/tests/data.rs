@@ -53,7 +53,7 @@ async fn deleting_leaves_only_what_is_not_fitness() {
         ]
     );
     assert_eq!(kept[2].1, 40, "the built-in exercises");
-    assert_eq!(tables.len(), 29, "a new table needs a decision: {tables:?}");
+    assert_eq!(tables.len(), 35, "a new table needs a decision: {tables:?}");
     let connection: (bool, Option<String>, Option<i64>) =
         sqlx::query_as("SELECT connected, changes_token, last_success_ms FROM health_connection")
             .fetch_one(storage.reader())

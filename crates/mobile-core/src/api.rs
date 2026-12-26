@@ -16,6 +16,8 @@ use crate::CoreError;
 
 const CONNECT_LIMIT: Duration = Duration::from_secs(10);
 const REQUEST_LIMIT: Duration = Duration::from_secs(30);
+/// The server gives an AI service 75 seconds.
+const PATIENT_LIMIT: Duration = Duration::from_secs(90);
 /// A picture of 1 MB needs longer than a request on a weak connection. Equals the life of an upload link.
 const FILE_LIMIT: Duration = Duration::from_secs(5 * 60);
 const MAX_ANSWER: usize = 4 * 1024 * 1024;
@@ -36,11 +38,12 @@ pub struct Call {
     path: String,
     query: Vec<(&'static str, String)>,
     body: Option<Value>,
+    limit: Duration,
 }
 
 impl Call {
     pub fn new(method: Method, path: impl Into<String>) -> Self {
-        Self { method, path: path.into(), query: Vec::new(), body: None }
+        Self { method, path: path.into(), query: Vec::new(), body: None, limit: REQUEST_LIMIT }
     }
     pub fn get(path: impl Into<String>) -> Self {
         Self::new(Method::GET, path)
@@ -50,6 +53,10 @@ impl Call {
     }
     pub fn delete(path: impl Into<String>) -> Self {
         Self::new(Method::DELETE, path)
+    }
+    /// For an answer that takes long to make.
+    pub fn patient(self) -> Self {
+        Self { limit: PATIENT_LIMIT, ..self }
     }
     /// `PUT` to turn something on and `DELETE` to turn it off.
     pub fn switch(path: impl Into<String>, on: bool) -> Self {
@@ -110,7 +117,8 @@ impl Http {
         if !call.query.is_empty() {
             url.query_pairs_mut().extend_pairs(&call.query);
         }
-        let mut request = self.client.request(call.method.clone(), url).bearer_auth(token);
+        let mut request =
+            self.client.request(call.method.clone(), url).bearer_auth(token).timeout(call.limit);
         if let Some(body) = &call.body {
             request = request.json(body);
         }

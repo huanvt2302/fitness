@@ -260,6 +260,7 @@ pub async fn collect(connection: &mut SqliteConnection) -> Result<Collected, Cor
             .simple("SELECT local_date, steps, updated_at_ms FROM daily_steps ORDER BY local_date")
             .await?,
         reminders: None,
+        coach: None,
         deleted_imports: reader
             .simple(
                 "SELECT external_id, source_package, source_name, source_device, source_device_kind, start_ms,
@@ -272,6 +273,7 @@ pub async fn collect(connection: &mut SqliteConnection) -> Result<Collected, Cor
         reader.simple("SELECT enabled AS 'enabled?', quiet_from, quiet_until FROM reminder_settings").await?;
     archive.reminders = reminders.into_iter().next();
     let damaged = reader.damaged;
+    archive.coach = super::coach::collect(connection).await?;
     let names: Vec<(String, String)> =
         sqlx::query_as("SELECT id, name FROM exercises").fetch_all(connection).await?;
     let exercise_names =

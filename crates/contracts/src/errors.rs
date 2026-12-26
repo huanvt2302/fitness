@@ -171,6 +171,7 @@ pub const FIELD_ERRORS: &[(&str, &str)] = &[
     ("weightG", "outOfRange"),
     ("widget", "unavailable"),
     ("wordsRevision", "outdated"),
+    ("workout", "empty"),
     ("workout", "open"),
 ];
 

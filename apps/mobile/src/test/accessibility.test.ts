@@ -6,7 +6,23 @@ import { messages, useLanguage, type Locale } from '../lib/i18n';
 import type { GoalWeek } from '../lib/ipc';
 import { router, type Route } from '../lib/router.svelte';
 import { an, binh, challenge, closeApp, goBack, group, groupEvent, open, person, post, profile } from './app';
-import { activity, bench, detail, gym, healthStatus, inWorkout, own, planned, session } from './fitness';
+import {
+  activity,
+  aiSettings,
+  bench,
+  coached,
+  coachReview,
+  coachView,
+  coachWorkouts,
+  detail,
+  gym,
+  healthStatus,
+  inWorkout,
+  own,
+  planned,
+  session,
+  workoutReview,
+} from './fitness';
 
 afterEach(closeApp);
 
@@ -116,6 +132,10 @@ const handlers = {
     },
     same: [{ activity: activity({ id: 'a3' }), merged: true, counted: false }],
   }),
+  coach_service: () => ({ service: 'Google', used: 2, limit: 10, isAdmin: true }),
+  coach_get: () => coachView({ ...coached, workouts: coachWorkouts }),
+  coach_review_get: () => workoutReview({ review: coachReview, canUse: true }),
+  ai_settings_get: () => aiSettings(),
   session_current: () => session({ source: 'GYM', activityType: 'GYM', gym: workout }),
   exercise_list: () => [bench, own],
   exercise_history: () => ({
@@ -261,6 +281,9 @@ const routes: { [Name in Route['name']]: Extract<Route, { name: Name }> | Route 
   goals: { name: 'goals' },
   recap: { name: 'recap' },
   training: { name: 'training' },
+  coach: { name: 'coach' },
+  'coach-new': { name: 'coach-new' },
+  'ai-admin': { name: 'ai-admin' },
   run: { name: 'run' },
   runs: { name: 'runs' },
   'run-battery': { name: 'run-battery' },

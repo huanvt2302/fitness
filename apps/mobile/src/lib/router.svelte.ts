@@ -41,11 +41,16 @@ export type FitnessRoute =
         | 'progress'
         | 'goals'
         | 'recap'
-        | 'training';
+        | 'training'
+        | 'coach'
+        | 'coach-new'
+        | 'ai-admin';
     }
   | { name: 'run'; occurrence?: OccurrenceRef }
   | { name: 'runs' | 'run-battery' | 'health' | 'data' | 'data-export' | 'data-import' | 'problems' }
-  | { name: 'activity-view' | 'exercise'; id: string }
+  /** `finished`: opened by the end of this workout. */
+  | { name: 'activity-view'; id: string; finished?: boolean }
+  | { name: 'exercise'; id: string }
   | { name: 'activity-edit'; id: string | null; planned?: PlannedWorkout }
   | { name: 'routine-edit'; id: string | null }
   | { name: 'exercises'; pick?: (exercise: Exercise) => void }

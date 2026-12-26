@@ -2,6 +2,7 @@
 //! private folder; Android packs and unpacks them.
 
 mod check;
+mod coach;
 mod collect;
 mod format;
 mod gpx;

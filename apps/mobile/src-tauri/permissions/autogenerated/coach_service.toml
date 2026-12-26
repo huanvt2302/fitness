@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-coach-service"
+description = "Enables the coach_service command without any pre-configured scope."
+commands.allow = ["coach_service"]
+
+[[permission]]
+identifier = "deny-coach-service"
+description = "Denies the coach_service command without any pre-configured scope."
+commands.deny = ["coach_service"]

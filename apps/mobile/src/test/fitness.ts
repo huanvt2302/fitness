@@ -1,8 +1,12 @@
 import { today } from '../lib/dates';
 import type {
+  AiSettings,
+  CoachReview,
   ActiveSession,
   Activity,
   ActivityDetail,
+  CoachView,
+  CoachWorkoutReview,
   Exercise,
   GymWorkout,
   HealthStatus,
@@ -112,5 +116,82 @@ export const healthStatus = (changes: Partial<HealthStatus> = {}): HealthStatus 
   importedSessions: 0,
   importedStepDays: 0,
   sources: [],
+  ...changes,
+});
+
+export const coachView = (changes: Partial<CoachView> = {}): CoachView => ({
+  agreement: null,
+  profile: null,
+  plan: null,
+  planned: 0,
+  done: 0,
+  workouts: [],
+  ...changes,
+});
+
+export const workoutReview = (changes: Partial<CoachWorkoutReview> = {}): CoachWorkoutReview => ({
+  sent: { service: 'Google', language: 'EN', profile: null, minutes: 40, exercises: [], planned: 4, done: 3 },
+  review: null,
+  canUse: false,
+  isUsed: false,
+  ...changes,
+});
+
+export const coached: Partial<CoachView> = {
+  agreement: { service: 'Google', afterEachWorkout: false },
+  profile: {
+    heightCm: 171,
+    weightG: 65_500,
+    goal: 'MUSCLE',
+    level: 'BEGINNER',
+    equipment: 'GYM',
+    minutes: 45,
+    weekdays: [1, 4],
+  },
+  plan: {
+    summary: 'Start light.',
+    progression: 'Add a little each week.',
+    startDate: '2026-12-07',
+    endDate: '2027-01-03',
+    localTime: '18:00',
+    days: [
+      {
+        weekday: 1,
+        focus: 'Whole body',
+        routine: {
+          id: 'r9',
+          name: 'Day A',
+          exercises: [{ exerciseId: 'squat', targetSets: 3, targetReps: 8, restSeconds: 90 }],
+        },
+        weights: [{ exerciseId: 'squat', weightG: 62_500 }],
+      },
+    ],
+  },
+  planned: 4,
+  done: 3,
+};
+export const coachWorkouts = [{ sessionId: 'a1', title: 'Day A', date: '2026-12-21', isReviewed: true }];
+
+export const coachReview: CoachReview = {
+  summary: 'A good workout.',
+  wentWell: ['All sets done'],
+  toImprove: ['Rest a little longer'],
+  changes: [
+    { exercise: 'back-squat', sets: 4, reps: 8, restSeconds: 120, weightG: 62_500, reason: 'It went well' },
+  ],
+};
+
+const use = { requests: 3, people: 1, inputTokens: 4000, outputTokens: 900 };
+export const aiSettings = (changes: Partial<AiSettings> = {}): AiSettings => ({
+  hasSecret: true,
+  isOn: true,
+  provider: 'GOOGLE',
+  address: '',
+  model: 'model-a',
+  keyEnd: '7890',
+  isKeyReadable: true,
+  dailyLimit: 10,
+  today: use,
+  month: use,
   ...changes,
 });

@@ -1,6 +1,6 @@
 # Roadmap
 
-Status: all phases are built. On 2026-12-25 the owner approved Phases 0 and 1, and then asked for all remaining phases. Phase 1 runs on the production server; Phases 2 to 7 exist only in the repository. No phase has met its exit condition completely, because each needs real phones or people. [What was tested](../specs/validation-phases-2-to-7.md) says what is missing.
+Status: all phases are built. On 2026-12-25 the owner approved Phases 0 and 1, and then asked for all remaining phases, and on 2026-12-26 for AI coaching (Phase 8). The production server runs Phases 1 to 7; Phase 8 exists only in the repository. No phase has met its exit condition completely, because each needs real phones or people. [What was tested](../specs/validation-phases-2-to-7.md) says what is missing.
 
 ## Phases
 
@@ -14,6 +14,7 @@ Status: all phases are built. On 2026-12-25 the owner approved Phases 0 and 1, a
 | 5. Quality and beta | Rest of F15, security, battery, accessibility, Play readiness | [Definition of done](TEST_STRATEGY.md#definition-of-done) met for every P0 feature |
 | 6. Social engagement | F16 to F20 | Chosen from beta feedback |
 | 7. Expansion | F21 | Individual decisions |
+| 8. AI coaching | F22 | The owner has made a plan and had workouts reviewed with a real AI service |
 
 | Phase | Built | Missing for the exit condition |
 |---|---|---|
@@ -25,6 +26,7 @@ Status: all phases are built. On 2026-12-25 the owner approved Phases 0 and 1, a
 | 5 | Yes | TalkBack, Android 9 to 13, legal texts, a release key, the Google Play account. The activity summary of F04 is not built |
 | 6 | Yes, before any beta feedback, because the owner asked for it | A group of real people |
 | 7 | Two ideas | The owner's view of the decisions |
+| 8 | Yes, in the repository | A real AI service, which needs the owner's own key. A phone. A lawyer's view of the transfer |
 
 Phase 2 starts with F08 because F09, F13 and F14 read the activity records it defines.
 
@@ -101,6 +103,7 @@ Likelihood and impact are judgments, not measurements.
 | R19 | The interface fails on phones with an old WebView | Medium | Medium | Update message since Phase 0; test an Android 9 phone |
 | R15 | A phone is lost with all fitness history | Medium | High | A person can save a file and restore it since Phase 5. Whoever never saves one still loses everything; the screen says so |
 | R16 | 15 P0 features are a large MVP for a small team | High | High | Each phase is usable alone; a social-only or fitness-only beta remains possible |
+| R20 | The AI gives bad advice, costs too much, or its service keeps health data | Medium | High | Fixed limits for every number, no change without a tap, a daily limit for each person, an agreement for each service, a switch that turns it off for everyone |
 
 ## Open decisions
 
@@ -124,3 +127,4 @@ These need the product owner. Work proceeds on the recommendation where it can b
 | D14 | May the widget show the newest photo of a friend | No. The home screen can be seen by others | Any time |
 | D15 | May a number shared in a challenge include workouts from a watch | No. It would send data from Health Connect to the server, which needs a check of Google's policy and legal review | Any time |
 | D16 | Notifications while the app is closed | Needs a Firebase project of the owner. Without it, news appears only inside the app | Any time |
+| D17 | Which AI service the coach uses, and who may use it | Google or Anthropic with a paid plan and a spending limit there. Only the owner until a lawyer has seen the transfer of height, weight and workouts | Before testers join |

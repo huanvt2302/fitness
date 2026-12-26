@@ -131,8 +131,9 @@ pub fn exercises_that_fit(targets: &[(u32, u32)], minutes: u32) -> usize {
 pub fn limit_weight(proposed_g: Option<i64>, heaviest_g: Option<i64>) -> Option<i64> {
     let (proposed, heaviest) = (proposed_g.filter(|g| *g > 0)?, heaviest_g?);
     let most = (heaviest.saturating_mul(105) / 100).max(heaviest.saturating_add(2_500));
-    // The database holds up to 1000 kg.
-    Some(proposed.min(most).min(1_000_000))
+    // Whole steps of 0.5 kg, as plates and dumbbells have them. The database holds up to 1000 kg.
+    let most = (most - most % 500).min(1_000_000);
+    Some(proposed.min(most))
 }
 
 /// K7. One line without control or invisible direction characters.
@@ -211,7 +212,10 @@ mod tests {
     fn a_weight_grows_slowly() {
         assert_eq!(limit_weight(Some(200_000), Some(60_000)), Some(63_000));
         assert_eq!(limit_weight(Some(20_000), Some(10_000)), Some(12_500));
+        assert_eq!(limit_weight(Some(200_000), Some(62_500)), Some(65_500));
+        assert_eq!(limit_weight(Some(61_250), Some(60_000)), Some(61_250));
         assert_eq!(limit_weight(Some(50_000), Some(60_000)), Some(50_000));
+        assert_eq!(limit_weight(Some(i64::MAX), Some(1_000_000)), Some(1_000_000));
         assert_eq!(limit_weight(Some(50_000), None), None);
         assert_eq!(limit_weight(Some(0), Some(60_000)), None);
         assert_eq!(limit_weight(None, Some(60_000)), None);

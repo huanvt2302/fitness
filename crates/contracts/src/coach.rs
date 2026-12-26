@@ -226,7 +226,8 @@ dto!(
 
 dto!(AiUse { requests: u32, people: u32, input_tokens: i64, output_tokens: i64 });
 dto!(
-    /// `key_end`: the last characters of the saved key. `has_secret`: the server can store a key.
+    /// `key_end`: the last characters of the saved key, empty for a short one, null without one that can be read.
+    /// `has_secret`: the server can store a key.
     /// `is_key_readable` is false after the server's secret was changed.
     AiSettings {
         has_secret: bool,

@@ -2,7 +2,8 @@ const en = {
   'auth.tagline': 'Share your training with people you trust.',
   'auth.point.private': 'Every photo starts visible only to you.',
   'auth.point.friends': 'Only friends you accept can see what you share.',
-  'auth.point.phone': 'Workouts and health records stay on this phone.',
+  'auth.point.phone':
+    'Workouts and health records stay on this phone, unless you choose to use the AI coach.',
   'auth.google': 'Continue with Google',
   'auth.stored':
     'When you sign in, our server stores the email address, name and picture address of your Google account. The app does not show them to anyone.',
@@ -42,7 +43,7 @@ const en = {
     'The figures in the app are not medical advice. Ask a doctor when you have a health question.',
   'terms.5.title': 'Your data',
   'terms.5.text':
-    'Workouts and health records stay on your phone. When you sign in, our server stores the email address, name and picture address of your Google account, and the IP address and device information of each sign-in. The app does not show them to anyone. You can delete your posts or your whole account in Settings at any time.',
+    'Workouts and health records stay on your phone, unless you choose to share a number or to use the AI coach. When you sign in, our server stores the email address, name and picture address of your Google account, and the IP address and device information of each sign-in. The app does not show them to anyone. You can delete your posts or your whole account in Settings at any time.',
   'terms.6.title': 'Test version',
   'terms.6.text': 'This is an early version. It can have faults or be unavailable at times.',
   'signOut.action': 'Sign out',
@@ -57,7 +58,8 @@ const vi: Record<keyof typeof en, string> = {
   'auth.tagline': 'Chia sẻ việc tập luyện với những người bạn tin tưởng.',
   'auth.point.private': 'Mọi ảnh ban đầu chỉ mình bạn xem được.',
   'auth.point.friends': 'Chỉ bạn bè bạn đã đồng ý mới xem được những gì bạn chia sẻ.',
-  'auth.point.phone': 'Buổi tập và dữ liệu sức khỏe chỉ nằm trên điện thoại này.',
+  'auth.point.phone':
+    'Buổi tập và dữ liệu sức khỏe chỉ nằm trên điện thoại này, trừ khi bạn chọn dùng AI coaching.',
   'auth.google': 'Tiếp tục với Google',
   'auth.stored':
     'Khi bạn đăng nhập, máy chủ của chúng tôi lưu địa chỉ email, tên và địa chỉ ảnh của tài khoản Google. Ứng dụng không hiện những thông tin này cho ai.',

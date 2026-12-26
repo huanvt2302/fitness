@@ -11,8 +11,8 @@ workspace = true
 [dependencies]
 async-trait = "0.1.92"
 aws-lc-rs = { version = "1.20.0", default-features = false, features = ["aws-lc-sys"] }
-fitness-contracts = { version = "0.7.0", path = "../contracts" }
-fitness-domain = { version = "0.7.0", path = "../domain" }
+fitness-contracts = { version = "0.8.0", path = "../contracts" }
+fitness-domain = { version = "0.8.0", path = "../domain" }
 jiff = "1.1.1"
 # TLS with the bundled roots. The default verifier would need Android setup (design, "Phone core"). The design
 # names the `ring` provider, but `rustls` has deprecated it, so this is the one it recommends.

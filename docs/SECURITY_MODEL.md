@@ -81,6 +81,15 @@ Every endpoint is tested as nine viewers: author, close friend, friend, pending 
 - Secrets come from the environment. The token that may erase sign-in users is held only by the API and never logged. Logs contain method, route without its IDs, status and duration, and for jobs their kind and attempt. Technical errors are added without links and tokens. The sign-in service has its own log and audit table. In production the table is off and the log level is `warn`, for the reasons in [PRODUCTION_SERVER.md](PRODUCTION_SERVER.md#sign-in-service).
 - The operator handles reports with commands on the server. Their output does not name the person who reported.
 
+## AI service
+
+- The key of the service is entered in the app by an administrator, sent once over HTTPS, encrypted with AES-256-GCM and bound to its service and address. It is never sent back: the screen gets its last four characters. A new address or service needs the key again, so an administrator's session cannot send a saved key to another place.
+- `AI_SECRET` exists only in the environment of the API. A copy of the database alone does not reveal the key.
+- Administrators are made only on the server. Others get the answer of a missing page.
+- An address must be HTTPS with a public name. Redirects are not followed, an answer may have 1 MB, and four requests run at the same time. A public name can still point to an inner address; only an administrator can enter one.
+- The answer of a model is untrusted. Server and phone each correct it to known exercises and fixed limits, and show texts as plain text. No text typed by a person is sent, so nobody can give the model instructions.
+- Requests and answers are not logged. `ai_logs.rs` searches the log for values and key.
+
 ## Main threats
 
 | Threat | Protection |

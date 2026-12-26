@@ -225,6 +225,30 @@
           "markdownDescription": "Enables the activity_update command without any pre-configured scope."
         },
         {
+          "description": "Enables the ai_models command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-ai-models",
+          "markdownDescription": "Enables the ai_models command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the ai_settings_get command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-ai-settings-get",
+          "markdownDescription": "Enables the ai_settings_get command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the ai_settings_save command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-ai-settings-save",
+          "markdownDescription": "Enables the ai_settings_save command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the ai_test command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-ai-test",
+          "markdownDescription": "Enables the ai_test command without any pre-configured scope."
+        },
+        {
           "description": "Enables the analytics_get command without any pre-configured scope.",
           "type": "string",
           "const": "allow-analytics-get",
@@ -283,6 +307,66 @@
           "type": "string",
           "const": "allow-challenge-take-back",
           "markdownDescription": "Enables the challenge_take_back command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the coach_agree command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-coach-agree",
+          "markdownDescription": "Enables the coach_agree command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the coach_ask_plan command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-coach-ask-plan",
+          "markdownDescription": "Enables the coach_ask_plan command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the coach_end_plan command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-coach-end-plan",
+          "markdownDescription": "Enables the coach_end_plan command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the coach_get command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-coach-get",
+          "markdownDescription": "Enables the coach_get command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the coach_review_ask command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-coach-review-ask",
+          "markdownDescription": "Enables the coach_review_ask command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the coach_review_get command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-coach-review-get",
+          "markdownDescription": "Enables the coach_review_get command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the coach_review_use command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-coach-review-use",
+          "markdownDescription": "Enables the coach_review_use command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the coach_save_plan command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-coach-save-plan",
+          "markdownDescription": "Enables the coach_save_plan command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the coach_service command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-coach-service",
+          "markdownDescription": "Enables the coach_service command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the coach_withdraw command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-coach-withdraw",
+          "markdownDescription": "Enables the coach_withdraw command without any pre-configured scope."
         },
         {
           "description": "Enables the comment_create command without any pre-configured scope.",
@@ -1077,6 +1161,30 @@
           "markdownDescription": "Denies the activity_update command without any pre-configured scope."
         },
         {
+          "description": "Denies the ai_models command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-ai-models",
+          "markdownDescription": "Denies the ai_models command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the ai_settings_get command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-ai-settings-get",
+          "markdownDescription": "Denies the ai_settings_get command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the ai_settings_save command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-ai-settings-save",
+          "markdownDescription": "Denies the ai_settings_save command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the ai_test command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-ai-test",
+          "markdownDescription": "Denies the ai_test command without any pre-configured scope."
+        },
+        {
           "description": "Denies the analytics_get command without any pre-configured scope.",
           "type": "string",
           "const": "deny-analytics-get",
@@ -1135,6 +1243,66 @@
           "type": "string",
           "const": "deny-challenge-take-back",
           "markdownDescription": "Denies the challenge_take_back command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the coach_agree command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-coach-agree",
+          "markdownDescription": "Denies the coach_agree command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the coach_ask_plan command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-coach-ask-plan",
+          "markdownDescription": "Denies the coach_ask_plan command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the coach_end_plan command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-coach-end-plan",
+          "markdownDescription": "Denies the coach_end_plan command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the coach_get command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-coach-get",
+          "markdownDescription": "Denies the coach_get command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the coach_review_ask command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-coach-review-ask",
+          "markdownDescription": "Denies the coach_review_ask command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the coach_review_get command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-coach-review-get",
+          "markdownDescription": "Denies the coach_review_get command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the coach_review_use command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-coach-review-use",
+          "markdownDescription": "Denies the coach_review_use command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the coach_save_plan command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-coach-save-plan",
+          "markdownDescription": "Denies the coach_save_plan command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the coach_service command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-coach-service",
+          "markdownDescription": "Denies the coach_service command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the coach_withdraw command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-coach-withdraw",
+          "markdownDescription": "Denies the coach_withdraw command without any pre-configured scope."
         },
         {
           "description": "Denies the comment_create command without any pre-configured scope.",

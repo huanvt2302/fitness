@@ -33,7 +33,7 @@ The specification is in [021-ai-coaching](021-ai-coaching/spec.md). Where they d
 | K3 | A day keeps known exercises that fit the equipment, each once, at most 8. A day without an exercise makes the answer useless |
 | K4 | Sets 1 to 6, repetitions 1 to 30, rest 30 to 300 seconds in steps of 15. A value outside goes to the nearest limit |
 | K5 | A set counts as 45 seconds plus its rest. While a day is longer than 120% of the wanted time and has more than 3 exercises, its last exercise is dropped |
-| K6 | A review can change only built-in exercises of that workout. A proposed weight is at most 5% or 2.5 kg above the heaviest set that was done, whichever is more. Without a weight in the workout there is no proposed weight |
+| K6 | A review can change only built-in exercises of that workout. A proposed weight is at most 5% or 2.5 kg above the heaviest set that was done, whichever is more, rounded down to 0.5 kg. Without a weight in the workout there is no proposed weight |
 | K7 | Texts lose control characters and are cut: names 60, focus 120, reasons 200, points 240, summaries 800 characters. At most 4 points in each list |
 
 A plan is saved in one step: the days of an earlier plan end today, their routines are archived, and each new day becomes a routine and a repeating gym workout for 4, 8 or 12 weeks.
@@ -63,7 +63,7 @@ Refusals have the field `ai`: `off`, `noSecret`, `noKey`, `keyRefused`, `modelUn
 
 ## Phone
 
-Migration `0009_coach.sql`: `coach_consent`, `coach_profile`, `coach_plan`, `coach_days`, `coach_workouts`. "Delete all fitness records" empties all of them. The export holds everything but the agreement, which belongs to this phone.
+Migration `0009_coach.sql`: `coach_consent`, `coach_profile`, `coach_plan`, `coach_days`, `coach_weights`, `coach_workouts`. "Delete all fitness records" empties all of them. The export holds everything but the agreement, which belongs to this phone.
 
 | Screen | Content |
 |---|---|

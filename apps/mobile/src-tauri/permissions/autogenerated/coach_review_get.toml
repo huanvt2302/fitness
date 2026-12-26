@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-coach-review-get"
+description = "Enables the coach_review_get command without any pre-configured scope."
+commands.allow = ["coach_review_get"]
+
+[[permission]]
+identifier = "deny-coach-review-get"
+description = "Denies the coach_review_get command without any pre-configured scope."
+commands.deny = ["coach_review_get"]

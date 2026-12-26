@@ -6,26 +6,25 @@
   import Choices from '../../lib/components/Choices.svelte';
   import ErrorBox from '../../lib/components/ErrorBox.svelte';
   import Field from '../../lib/components/Field.svelte';
-  import FieldNote from '../../lib/components/FieldNote.svelte';
   import Form from '../../lib/components/Form.svelte';
   import Select from '../../lib/components/Select.svelte';
-  import { addDays, monday, today, weekday } from '../../lib/dates';
+  import Weekdays from '../../lib/components/Weekdays.svelte';
+  import { today, weekday } from '../../lib/dates';
   import { fieldText } from '../../lib/errors';
   import { fitness } from '../../lib/fitness.svelte';
-  import { formatDay, t } from '../../lib/i18n';
+  import { t } from '../../lib/i18n';
   import { call, type ActivityType, type Routine, type Schedule } from '../../lib/ipc';
   import { notice } from '../../lib/notice.svelte';
   import { router, type PlanStart } from '../../lib/router.svelte';
   import { readNumber, wrong } from '../../lib/values';
   import { typeOptions } from '../activity/types';
+  import { askForNotifications } from './reminders';
 
   type Props = { schedule?: Schedule; routines: Routine[]; start: PlanStart; rest: boolean };
   let props: Props = $props();
   const { schedule: old, routines, start: given, rest } = untrack(() => ({ ...props }));
-  const id = $props.id();
 
   const now = today();
-  const DAYS = [0, 1, 2, 3, 4, 5, 6].map((i) => addDays(monday(now), i));
   const REMINDERS = [0, 15, 30, 60, 1440] as const;
   const kept = old ? old.reminderMinutesBefore : given.remind ? 60 : null;
   const reminderOptions = [
@@ -48,20 +47,6 @@
   let time = $state(old?.localTime ?? given.time ?? '18:00');
   let minutes = $state(old?.plannedMinutes ? String(old.plannedMinutes) : '');
   let reminder = $state(kept === null ? '' : String(kept));
-
-  /** Explains the reminder before Android asks. The plan is saved whatever the answer is. */
-  async function askForNotifications() {
-    const { allowed, settings } = await call('reminder_status');
-    if (allowed || !settings.enabled) return;
-    const answer = await router.ask({
-      title: t('reminders.ask.title'),
-      text: [t('reminders.ask.text')],
-      choices: [{ value: 'yes', label: t('reminders.ask.yes') }],
-    });
-    if (answer !== 'yes') return;
-    const status = await call('reminder_ask_permission');
-    if (!status.allowed) notice.show(t('reminders.off'));
-  }
 
   const save = () =>
     action.run(async () => {
@@ -130,23 +115,7 @@
     bind:value={often}
   />
   {#if often === 'weekly'}
-    {const error = $derived(fieldText(action.error, 'weekdays'))}
-    <fieldset class="flex flex-col" aria-describedby={error ? `${id}-error` : undefined}>
-      <legend class="mb-1.5 font-semibold">{t('plan.weekdays')}</legend>
-      {#each DAYS as day, i (day)}
-        <label class="flex min-h-12 items-center gap-3">
-          <input
-            type="checkbox"
-            class="size-6 shrink-0 accent-accent"
-            value={i + 1}
-            bind:group={weekdays}
-            data-invalid={error ? '' : undefined}
-          />
-          <span>{formatDay(day, { weekday: 'long' })}</span>
-        </label>
-      {/each}
-      <FieldNote {id} {error} />
-    </fieldset>
+    <Weekdays label={t('plan.weekdays')} bind:value={weekdays} error={fieldText(action.error, 'weekdays')} />
   {/if}
   <Field
     label={t(often === 'weekly' ? 'plan.start.date' : 'plan.date')}

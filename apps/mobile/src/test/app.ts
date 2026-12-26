@@ -28,7 +28,7 @@ import { notice } from '../lib/notice.svelte';
 import { posts } from '../lib/posts.svelte';
 import { groups } from '../lib/groups.svelte';
 import { notifications } from '../lib/notifications.svelte';
-import { healthStatus } from './fitness';
+import { coachView, healthStatus, workoutReview } from './fitness';
 import { run } from '../lib/run.svelte';
 import { settings } from '../lib/settings.svelte';
 import { session } from '../lib/session.svelte';
@@ -244,6 +244,9 @@ export async function open(state: SessionState, handlers: Handlers = {}) {
     }),
     recap_get: () => ({ years: [], recap: null }),
     training_get: () => ({ muscles: [], gymWeeks: [], runWeeks: [], bestRuns: [] }),
+    coach_get: () => coachView(),
+    coach_service: () => ({ service: 'Google', used: 0, limit: 10, isAdmin: false }),
+    coach_review_get: () => workoutReview(),
     goal_list: () => ({ today: today(), goals: [], habits: [] }),
     exercise_list: () => [],
     routine_list: () => [],

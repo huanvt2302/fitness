@@ -11,7 +11,7 @@ test('without records, every part of the tab says so', async () => {
   expect(await page().findByText('Nothing planned today')).toBeInTheDocument();
   expect(await page().findByText('0 workouts')).toBeInTheDocument();
   expect(await page().findByText('No activities yet')).toBeInTheDocument();
-  expect(page().getByText(/stays on this phone/)).toBeInTheDocument();
+  expect(page().getByText(/stored only on this phone/)).toBeInTheDocument();
 });
 
 test('one part that cannot be read leaves the others, and can be tried again', async () => {

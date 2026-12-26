@@ -9,12 +9,13 @@
   import { call } from '../../lib/ipc';
   import { router } from '../../lib/router.svelte';
   import { clock, kilometres, pace } from '../../lib/values';
+  import Review from '../coach/Review.svelte';
   import GymSets from '../gym/GymSets.svelte';
   import ActivityOrigin from '../health/ActivityOrigin.svelte';
   import RunDetail from '../run/RunDetail.svelte';
   import { nameOf } from './open';
 
-  let { id }: { id: string } = $props();
+  let { id, finished = false }: { id: string; finished?: boolean | undefined } = $props();
   const source = new Source(() => call('activity_get', { id }));
   const action = new Action();
   let editingSets = $state(false);
@@ -77,6 +78,7 @@
           {editingSets ? t('gym.set.edit.end') : t('gym.set.edit')}
         </Button>
       {/if}
+      {#if detail.gym?.exercises.some(({ sets }) => sets.length)}<Review sessionId={id} {finished} />{/if}
       {#if activity.source === 'GPS'}<RunDetail {id} />{/if}
       <ActivityOrigin {activity} changed={fitness.changed} />
       <Button onclick={() => void router.push({ name: 'activity-edit', id })}>{t('activity.edit')}</Button>

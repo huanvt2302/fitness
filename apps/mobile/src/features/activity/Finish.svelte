@@ -42,7 +42,7 @@
         activeMs: corrected ? readLength(length) : null,
         distanceM: start.source === 'GYM' ? null : readThousands(distance, 'distanceM'),
       });
-      await router.close(place, { name: 'activity-view', id: activity.id });
+      await router.close(place, { name: 'activity-view', id: activity.id, finished: true });
       fitness.changed();
     });
 </script>

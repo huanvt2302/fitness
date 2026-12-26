@@ -21,8 +21,14 @@
   const reading = new Action();
   const policy = () => reading.run(async () => void (await call('phone_page_open', { page: 'POLICY' })));
   const load = () => loading.read(() => me.load());
+  let isAdmin = $state(false);
+  /** Without an answer the screen has no such row. The server checks every request anyway. */
+  const readRole = () => new Action().read(async () => void ({ isAdmin } = await call('coach_service')));
 
-  onMount(() => void load());
+  onMount(() => {
+    void load();
+    void readRole();
+  });
 </script>
 
 <Screen title={t('settings.title')}>
@@ -73,6 +79,11 @@
     <ErrorBox error={leaving.error} />
     <Button busy={leaving.busy} onclick={() => signOut(leaving)}>{t('signOut.action')}</Button>
   </Section>
+  {#if isAdmin}
+    <Section title={t('settings.admin')}>
+      <LinkRows rows={[{ label: t('ai.title'), icon: 'star', route: { name: 'ai-admin' } }]} />
+    </Section>
+  {/if}
   <LinkRows rows={[{ label: t('problems.title'), icon: 'alert', route: { name: 'problems' } }]} />
   {#if session.status?.hasPolicy}
     <ErrorBox error={reading.error} />

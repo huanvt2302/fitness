@@ -97,6 +97,7 @@ They are environment variables from `.env`. A partly filled group stops the star
 | `TRUST_CF_CONNECTING_IP` | `true` only when every request comes through Cloudflare. Then the limit for requests without a valid token counts the visitor's address. Anyone who reaches the API directly could invent that address | `false`: all visitors through the tunnel share one limit. Here it is `true`, because the port is published on this Mac only |
 | `CONTACT_EMAIL` (from Phase 5) | The address that the pages for account deletion and privacy name. The API does not start with something that is not one plain address | Both pages answer 404 |
 | `DELETION_LOG` | File for accepted deletions, see below | After a restore, deleted data comes back. The API warns when it starts |
+| `AI_SECRET` (from Phase 8) | 32 random bytes in Base64, made with `openssl rand -base64 32`. Encrypts the key of the AI service in the database. Keep it out of the backups of the database. After a change the key of the AI service must be entered again | The AI coach is off, and the administration says why |
 
 `DELETION_LOG` needs a volume of its own, and has one here:
 
@@ -119,6 +120,20 @@ Run these in the API's container. The output holds private text, so do not save 
 From Phase 6, reports can also be about a group, a challenge or an event. Removing clears the name of a group, or deletes the challenge or event at once.
 
 There is no message when a new report arrives. Someone must look regularly (D10).
+
+## AI coach (from Phase 8)
+
+1. Put `AI_SECRET` into `.env` and restart the API.
+2. Make a person an administrator. The ID is the one of the profile:
+
+| Command | Effect |
+|---|---|
+| `docker compose exec api /fitness-api grant-admin <user-id>` | This person sees "AI administration" in the settings of the app |
+| `docker compose exec api /fitness-api revoke-admin <user-id>` | Takes it back at once |
+| `docker compose exec api /fitness-api list-admins` | Lists the IDs |
+
+3. The administrator chooses the service, enters its key and a model in the app, tests it and switches it on. The key never belongs into a chat, a file or `.env`.
+4. Set a spending limit at the service. The app limits requests for each person and day, not money.
 
 ## Delete an account on request by email (from Phase 5)
 

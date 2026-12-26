@@ -10,7 +10,7 @@ use sqlx::SqliteConnection;
 use uuid::Uuid;
 
 use crate::{
-    CoreError, Now, Storage,
+    CoreError, Now, Storage, coach,
     text::{choice, id, invalid, name, number, read_choice},
 };
 
@@ -41,6 +41,16 @@ pub(crate) async fn find_exercise(
         .await?
         .ok_or(CoreError::NotFound)
         .and_then(exercise)
+}
+
+/// The ID of a built-in exercise.
+pub(crate) async fn built_in(connection: &mut SqliteConnection, key: &str) -> Result<Uuid, CoreError> {
+    let found: Option<String> =
+        sqlx::query_scalar("SELECT id FROM exercises WHERE name = ?1 AND is_custom = 0")
+            .bind(key)
+            .fetch_optional(connection)
+            .await?;
+    id(&found.ok_or(CoreError::NotFound)?)
 }
 
 pub async fn exercise_list(storage: &Storage, _now: &Now) -> Result<Vec<Exercise>, CoreError> {
@@ -173,7 +183,7 @@ pub async fn exercise_history(
 
 type TargetRow = (String, Option<u32>, Option<u32>, Option<u32>);
 
-async fn routine_exercises(
+pub(crate) async fn routine_exercises(
     connection: &mut SqliteConnection,
     routine: &str,
 ) -> Result<Vec<RoutineExercise>, CoreError> {
@@ -206,6 +216,12 @@ pub async fn routine_list(storage: &Storage, _now: &Now) -> Result<Vec<Routine>,
     Ok(routines)
 }
 
+pub(crate) async fn routine(connection: &mut SqliteConnection, routine: Uuid) -> Result<Routine, CoreError> {
+    let name = routine_name(connection, routine).await?;
+    let exercises = routine_exercises(connection, &routine.to_string()).await?;
+    Ok(Routine { id: routine, name, exercises })
+}
+
 pub(crate) async fn routine_name(
     connection: &mut SqliteConnection,
     routine: Uuid,
@@ -219,6 +235,17 @@ pub(crate) async fn routine_name(
 
 pub async fn routine_save(
     storage: &Storage,
+    now: &Now,
+    request: RoutineSaveRequest,
+) -> Result<Routine, CoreError> {
+    let mut tx = storage.writer().begin().await?;
+    let routine = save_routine(&mut tx, now, request).await?;
+    tx.commit().await?;
+    Ok(routine)
+}
+
+pub(crate) async fn save_routine(
+    tx: &mut SqliteConnection,
     now: &Now,
     request: RoutineSaveRequest,
 ) -> Result<Routine, CoreError> {
@@ -239,9 +266,8 @@ pub async fn routine_save(
         }
     }
     let routine = request.id.unwrap_or_else(Uuid::now_v7);
-    let mut tx = storage.writer().begin().await?;
     if request.id.is_some() {
-        routine_name(&mut tx, routine).await?;
+        routine_name(tx, routine).await?;
     }
     sqlx::query(
         "INSERT INTO gym_routines (id, name, created_at_ms, updated_at_ms) VALUES (?1, ?2, ?3, ?3)
@@ -257,7 +283,7 @@ pub async fn routine_save(
         .execute(&mut *tx)
         .await?;
     for (position, exercise) in (0_i64..).zip(&request.exercises) {
-        find_exercise(&mut tx, exercise.exercise_id).await?;
+        find_exercise(tx, exercise.exercise_id).await?;
         sqlx::query("INSERT INTO gym_routine_exercises VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)")
             .bind(Uuid::now_v7().to_string())
             .bind(routine.to_string())
@@ -269,20 +295,28 @@ pub async fn routine_save(
             .execute(&mut *tx)
             .await?;
     }
-    tx.commit().await?;
     Ok(Routine { id: routine, name, exercises: request.exercises })
 }
 
 pub async fn routine_archive(storage: &Storage, now: &Now, request: RoutineRequest) -> Result<(), CoreError> {
     let mut tx = storage.writer().begin().await?;
-    routine_name(&mut tx, request.id).await?;
+    archive_routine(&mut tx, now, request.id).await?;
+    tx.commit().await?;
+    Ok(())
+}
+
+pub(crate) async fn archive_routine(
+    tx: &mut SqliteConnection,
+    now: &Now,
+    routine: Uuid,
+) -> Result<(), CoreError> {
+    routine_name(tx, routine).await?;
     for sql in [
         "UPDATE gym_routines SET archived_at_ms = ?2, updated_at_ms = ?2 WHERE id = ?1",
         "UPDATE workout_schedules SET routine_id = NULL, updated_at_ms = ?2 WHERE routine_id = ?1",
     ] {
-        sqlx::query(sql).bind(request.id.to_string()).bind(now.wall_ms).execute(&mut *tx).await?;
+        sqlx::query(sql).bind(routine.to_string()).bind(now.wall_ms).execute(&mut *tx).await?;
     }
-    tx.commit().await?;
     Ok(())
 }
 
@@ -363,15 +397,20 @@ async fn sets_of(
         .collect()
 }
 
-/// The sets of the last completed workout with this exercise.
-async fn last_sets(connection: &mut SqliteConnection, exercise: &str) -> Result<Vec<GymSet>, CoreError> {
+/// The sets of the last completed workout with this exercise that began before this moment.
+pub(crate) async fn last_sets(
+    connection: &mut SqliteConnection,
+    exercise: &str,
+    before_ms: i64,
+) -> Result<Vec<GymSet>, CoreError> {
     let last: Option<String> = sqlx::query_scalar(
         "SELECT w.id FROM workout_exercises w JOIN activity_sessions a ON a.id = w.session_id
-         WHERE w.exercise_id = ?1 AND a.status = 'COMPLETED'
+         WHERE w.exercise_id = ?1 AND a.status = 'COMPLETED' AND a.started_at_ms < ?2
            AND EXISTS (SELECT 1 FROM workout_sets s WHERE s.workout_exercise_id = w.id)
          ORDER BY a.started_at_ms DESC, a.id DESC, w.position LIMIT 1",
     )
     .bind(exercise)
+    .bind(before_ms)
     .fetch_optional(&mut *connection)
     .await?;
     match last {
@@ -411,7 +450,15 @@ pub(crate) async fn workout(
     for row in rows {
         let sets = sets_of(connection, &row.id).await?;
         let (suggested_reps, suggested_weight_g) = if is_open {
-            suggestion(&sets, &last_sets(connection, &row.exercise_id).await?, row.target_reps)
+            match coach::weight_for(connection, session, &row.exercise_id).await? {
+                // The first set follows the coach, and the next ones the set before.
+                Some(weight_g) if sets.is_empty() => (row.target_reps, Some(weight_g)),
+                Some(_) => suggestion(&sets, &[], None),
+                None => {
+                    let last = last_sets(connection, &row.exercise_id, i64::MAX).await?;
+                    suggestion(&sets, &last, row.target_reps)
+                }
+            }
         } else {
             (None, None)
         };

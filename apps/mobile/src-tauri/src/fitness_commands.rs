@@ -2,7 +2,7 @@
 
 use fitness_contracts::*;
 use fitness_mobile_core::{
-    MobileCore, activities, goals, gym, plans, progress, reminders, training,
+    MobileCore, activities, coach, goals, gym, plans, progress, reminders, training,
     workouts::{self, session_current as open_session},
 };
 use tauri::{AppHandle, State};
@@ -71,6 +71,14 @@ forward! {
     habit_save => goals(request: HabitSaveRequest) -> Goals;
     habit_archive => goals(request: HabitRequest) -> Goals;
     habit_check => goals(request: HabitCheckRequest) -> Goals;
+
+    coach_get => coach() -> CoachView;
+    coach_agree => coach(request: CoachAgreeRequest) -> CoachView;
+    coach_withdraw => coach() -> CoachView;
+    coach_save_plan => coach(request: CoachSavePlanRequest) -> CoachView, then set_reminders;
+    coach_end_plan => coach() -> CoachView, then set_reminders;
+    coach_review_get => coach(request: CoachAskReviewRequest) -> CoachWorkoutReview;
+    coach_review_use => coach(request: CoachWorkoutRequest) -> CoachView;
 }
 
 /// Nobody can have one before sign-in.

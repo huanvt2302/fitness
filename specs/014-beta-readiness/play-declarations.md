@@ -1,6 +1,6 @@
 # Google Play: prepared answers
 
-For the owner. Nothing was entered or sent. The answers describe the app after Phase 6; compare them with the build that is uploaded. Google changes its forms, so read each question again. Sources were read on 2026-12-25. Where a question depends on Google's reading of its own rule, this is marked **Check**.
+For the owner. Nothing was entered or sent. The answers describe the app after Phase 8; compare them with the build that is uploaded. Google changes its forms, so read each question again. Sources were read on 2026-12-25. Where a question depends on Google's reading of its own rule, this is marked **Check**.
 
 ## Before release
 
@@ -18,11 +18,11 @@ For the owner. Nothing was entered or sent. The answers describe the app after P
 
 ## Data safety
 
-"Collected" means sent from the phone to somebody. Data processed only on the phone need not be named ([source](https://support.google.com/googleplay/android-developer/answer/10787469)). Therefore workouts, positions, heart rate and steps are **not** collected. The one exception is a number that a person shares in a challenge.
+"Collected" means sent from the phone to somebody. Data processed only on the phone need not be named ([source](https://support.google.com/googleplay/android-developer/answer/10787469)). Therefore workouts, positions, heart rate and steps are **not** collected. There are two exceptions: a number that a person shares in a challenge, and what a person sends to the AI coach after agreeing.
 
 | Question | Answer |
 |---|---|
-| Does the app collect or share data of the required types? | Collects: yes. Shares: no. Posts, and what is shared in a group, go to people whom the person chooses, which is an action by the person. Cloudflare works on the owner's behalf. **Check** |
+| Does the app collect or share data of the required types? | Collects: yes. Shares: no, as long as the AI service only works on the owner's behalf; without such a contract the answer is yes. **Check**. Posts, and what is shared in a group, go to people whom the person chooses, which is an action by the person. Cloudflare works on the owner's behalf. **Check** |
 | Is all of it encrypted on the way? | Yes, HTTPS only |
 | Can people ask for deletion? | Yes, in the app and on the page |
 
@@ -34,8 +34,8 @@ For the owner. Nothing was entered or sent. The answers describe the app after P
 | Other personal info | Yes | No | App functionality | Text about oneself, friends, blocked people, groups |
 | Photos | Yes | No | App functionality | Pictures of posts and profile |
 | Other user-generated content | Yes | No | App functionality | Captions, comments, reactions, reports, group names, challenges, events, answers |
-| Fitness info | Yes | No | App functionality | The kinds of activity a person likes, chosen for the profile. In a challenge the one number of workouts, active minutes or running distance that the person taps to share, counted without records from Health Connect. No single workout and no measurement |
-| Health info | **No** | | | Stays on the phone |
+| Fitness info | Yes | No | App functionality | The kinds of activity a person likes, chosen for the profile. In a challenge the one number of workouts, active minutes or running distance that the person taps to share, counted without records from Health Connect. With the AI coach also one gym workout with its sets, and the plan |
+| Health info | Yes | No | App functionality | Only with the AI coach: height and weight, passed on and not stored. Heart rate, steps and everything from Health Connect stay on the phone |
 | Approximate or precise location | **No** | | | Stays on the phone. The sign-in service keeps an internet address, but no place is worked out from it. **Check** |
 | Device or other IDs | **No** | | | No advertising ID or hardware number. The sign-in service keeps the text with which the app names itself |
 | Crash logs, diagnostics | **No** | | | Written on the phone only |

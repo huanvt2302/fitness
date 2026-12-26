@@ -52,6 +52,12 @@ forward! {
     notification_list => notification_list(request: PageRequest) -> Page<SocialNotification>;
     notification_unread => notification_unread() -> UnreadCount;
     notification_seen => notification_seen(request: NotificationsSeenRequest) -> ();
+
+    coach_service => coach_service() -> AiStatus;
+    ai_settings_get => ai_settings_get() -> AiSettings;
+    ai_settings_save => ai_settings_save(request: AiSettingsRequest) -> AiSettings;
+    ai_models => ai_models(request: AiModelsRequest) -> Vec<AiModel>;
+    ai_test => ai_test() -> AiTest;
 }
 
 forward! { now;
@@ -59,6 +65,8 @@ forward! { now;
     challenge_preview => challenge_preview(request: ChallengeRequest) -> ChallengePreview;
     challenge_share => challenge_share(request: ChallengeShareRequest) -> GroupDetail;
     journey_read_photos => journey_read_photos() -> ();
+    coach_ask_plan => coach_ask_plan(request: CoachAskPlanRequest) -> CoachDraft;
+    coach_review_ask => coach_review_ask(request: CoachAskReviewRequest) -> CoachWorkoutReview;
 }
 
 #[tauri::command]

@@ -5,6 +5,8 @@
   import ActivityView from './activity/ActivityView.svelte';
   import Session from './activity/Session.svelte';
   import TimerStart from './activity/TimerStart.svelte';
+  import Coach from './coach/Coach.svelte';
+  import CoachNew from './coach/CoachNew.svelte';
   import DataScreen from './data/DataScreen.svelte';
   import ExportScreen from './data/ExportScreen.svelte';
   import ImportScreen from './data/ImportScreen.svelte';
@@ -23,6 +25,7 @@
   import BatteryHelp from './run/BatteryHelp.svelte';
   import Runs from './run/Runs.svelte';
   import RunScreen from './run/RunScreen.svelte';
+  import AiAdmin from './settings/AiAdmin.svelte';
   import Recap from './training/Recap.svelte';
   import Training from './training/Training.svelte';
 
@@ -31,7 +34,7 @@
 
 {#if route.name === 'session'}<Session />
 {:else if route.name === 'activities'}<Activities />
-{:else if route.name === 'activity-view'}<ActivityView id={route.id} />
+{:else if route.name === 'activity-view'}<ActivityView id={route.id} finished={route.finished} />
 {:else if route.name === 'activity-edit'}<ActivityEdit id={route.id} planned={route.planned} />
 {:else if route.name === 'timer-start'}<TimerStart />
 {:else if route.name === 'routines'}<Routines />
@@ -46,6 +49,9 @@
 {:else if route.name === 'goals'}<Goals />
 {:else if route.name === 'recap'}<Recap />
 {:else if route.name === 'training'}<Training />
+{:else if route.name === 'coach'}<Coach />
+{:else if route.name === 'coach-new'}<CoachNew />
+{:else if route.name === 'ai-admin'}<AiAdmin />
 {:else if route.name === 'run'}<RunScreen occurrence={route.occurrence} />
 {:else if route.name === 'runs'}<Runs />
 {:else if route.name === 'run-battery'}<BatteryHelp />
