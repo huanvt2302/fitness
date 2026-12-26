@@ -17,7 +17,7 @@
 
 ## Not run
 
-- On a phone. The emulator is not a phone, and no installation was approved yet.
+- On a phone. Version 0.9.0 was installed on the owner's phone and on the server on 2026-12-26, but not tried there by the developer.
 - Connecting Health Connect from its step: it was already connected on the emulator. The step uses the same function as the Health Connect screen.
 - Android's question about notifications, from the reminder step.
 - A real AI service, and TalkBack.

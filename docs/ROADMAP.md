@@ -1,6 +1,6 @@
 # Roadmap
 
-Status: all phases are built. On 2026-12-25 the owner approved Phases 0 and 1, and then asked for all remaining phases, and on 2026-12-26 for AI coaching (Phase 8), a new look (Phase 9) and personalization (Phase 10). The production server runs the API of Phases 1 to 8. No phase has met its exit condition completely, because each needs real phones or people. [What was tested](../specs/validation-phases-2-to-7.md) says what is missing.
+Status: all phases are built. On 2026-12-25 the owner approved Phases 0 and 1, and then asked for all remaining phases, and on 2026-12-26 for AI coaching (Phase 8), a new look (Phase 9) and personalization (Phase 10). The production server runs the API of version 0.9.0. No phase has met its exit condition completely, because each needs real phones or people. [What was tested](../specs/validation-phases-2-to-7.md) says what is missing.
 
 ## Phases
 
