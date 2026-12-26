@@ -485,6 +485,7 @@ async fn sweep(db: &PgPool) -> Result<(), JobError> {
         "DELETE FROM challenges WHERE end_date < (now() AT TIME ZONE 'UTC')::date - 30",
         "DELETE FROM group_events WHERE starts_at < now() - interval '30 days'",
         "DELETE FROM notifications WHERE created_at < now() - interval '90 days'",
+        "DELETE FROM ai_usage WHERE day < (now() AT TIME ZONE 'UTC')::date - 60",
         "DELETE FROM content_reports WHERE status <> 'OPEN' AND resolved_at < now() - interval '1 year'",
     ] {
         sqlx::query(sql).execute(&mut *tx).await?;

@@ -37,6 +37,9 @@ pub enum ApiError {
     Malformed,
     #[error("invalid {0}: {1}")]
     Invalid(&'static str, &'static str),
+    /// Why the AI coach has no answer.
+    #[error("AI: {0}")]
+    Ai(&'static str),
     #[error("not configured")]
     Unavailable,
     #[error("database: {0}")]
@@ -73,7 +76,9 @@ impl IntoResponse for ApiError {
             Self::TooLarge => (StatusCode::PAYLOAD_TOO_LARGE, ErrorCode::Validation),
             Self::Malformed => (StatusCode::BAD_REQUEST, ErrorCode::Validation),
             Self::Invalid(..) => (StatusCode::UNPROCESSABLE_ENTITY, ErrorCode::Validation),
-            Self::Unavailable => (StatusCode::SERVICE_UNAVAILABLE, ErrorCode::CapabilityUnavailable),
+            Self::Unavailable | Self::Ai(_) => {
+                (StatusCode::SERVICE_UNAVAILABLE, ErrorCode::CapabilityUnavailable)
+            }
             Self::Database(_) | Self::Storage(_) => {
                 tracing::error!(error = %self, "request failed");
                 (StatusCode::INTERNAL_SERVER_ERROR, ErrorCode::Internal)
@@ -85,6 +90,7 @@ impl IntoResponse for ApiError {
         };
         let fields = match &self {
             Self::Invalid(field, reason) | Self::ConflictIn(field, reason) => vec![named(field, reason)],
+            Self::Ai(reason) => vec![named("ai", reason)],
             Self::Outdated { words, privacy } => {
                 let parts = [(*words, "wordsRevision"), (*privacy, "privacyRevision")];
                 parts.into_iter().filter(|part| part.0).map(|part| named(part.1, "outdated")).collect()

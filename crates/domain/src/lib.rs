@@ -2,6 +2,7 @@
 
 pub mod activity;
 pub mod challenge;
+pub mod coach;
 pub mod fitness;
 pub mod gym;
 pub mod health;

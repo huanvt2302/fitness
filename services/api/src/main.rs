@@ -2,6 +2,7 @@ use std::{error::Error, io::Write, net::SocketAddr, sync::Arc};
 
 use fitness_api::{
     App, MIGRATOR, account,
+    ai::{self, Ai},
     auth::{AuthAdmin, Verifier},
     config::{Config, required},
     jobs::{Worker, reapply_deletions},
@@ -14,6 +15,7 @@ use tracing_subscriber::EnvFilter;
 
 /// `fitness-api` serves requests. `fitness-api migrate` changes the schema with a separate, stronger role.
 /// `reports` and `resolve` are for the operator. `reapply-deletions` follows the restore of a backup.
+/// `grant-admin`, `revoke-admin` and `list-admins` decide who sees the AI administration.
 /// `find-account` and `erase-account` answer a request for deletion by email.
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn Error>> {
@@ -28,6 +30,10 @@ async fn main() -> Result<(), Box<dyn Error>> {
         Some("reports" | "resolve") => {
             let config = Config::from_env()?;
             reports::cli(&app(&config, Verifier::refuse_all()).await?, &args).await
+        }
+        Some("grant-admin" | "revoke-admin" | "list-admins") => {
+            let url = required("DATABASE_URL")?;
+            ai::cli(&PgPoolOptions::new().max_connections(1).connect(&url).await?, &args).await
         }
         Some("reapply-deletions") => reapply().await,
         Some("find-account") => find_account().await,
@@ -94,7 +100,13 @@ async fn app(config: &Config, verifier: Verifier) -> Result<App, Box<dyn Error>>
         limits: Arc::new(Limits::new(config.trust_cf_connecting_ip)),
         turns: Arc::default(),
         contact: config.contact.as_deref().map(Arc::from),
+        ai: Arc::new(Ai::new(config.ai_secret.clone(), ai_test_address())),
     })
+}
+
+/// An invented AI service on this computer. A release build never reads this variable.
+fn ai_test_address() -> Option<String> {
+    if cfg!(debug_assertions) { std::env::var("AI_TEST_ADDRESS").ok() } else { None }
 }
 
 async fn serve() -> Result<(), Box<dyn Error>> {
@@ -112,6 +124,9 @@ async fn serve() -> Result<(), Box<dyn Error>> {
         tracing::warn!(
             "DELETION_LOG is not set: after a backup is restored, deleted accounts, posts and comments come back"
         );
+    }
+    if config.ai_secret.is_none() {
+        tracing::warn!("AI_SECRET is not set: the AI coach is off");
     }
     let app = app(&config, verifier).await?;
     let admin = config.auth_admin.as_ref().map(AuthAdmin::new).transpose()?;

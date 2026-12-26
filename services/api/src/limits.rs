@@ -37,6 +37,8 @@ pub enum Limit {
     GroupInvite,
     /// New groups, challenges and events together.
     GroupItem,
+    /// Each request costs the owner money.
+    Ai,
 }
 
 impl Limit {
@@ -45,7 +47,7 @@ impl Limit {
             Self::Read => (600, MINUTE),
             Self::Write => (120, MINUTE),
             Self::Search | Self::Comment => (30, MINUTE),
-            Self::FriendRequest => (20, HOUR),
+            Self::FriendRequest | Self::Ai => (20, HOUR),
             Self::InviteAccept => (10, HOUR),
             Self::InviteCreate | Self::Report => (20, DAY),
             Self::GroupInvite => (50, DAY),
@@ -144,7 +146,7 @@ mod tests {
 
     use super::*;
 
-    const ALL: [Limit; 10] = [
+    const ALL: [Limit; 11] = [
         Limit::Read,
         Limit::Write,
         Limit::Search,
@@ -155,6 +157,7 @@ mod tests {
         Limit::Post,
         Limit::Comment,
         Limit::Report,
+        Limit::Ai,
     ];
 
     fn wait(result: Result<(), ApiError>) -> Option<u64> {

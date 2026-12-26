@@ -319,6 +319,7 @@ async fn without_sign_in_and_storage_nothing_private_is_reachable(db: PgPool) {
         limits: Arc::default(),
         turns: Arc::default(),
         contact: None,
+        ai: no_ai(),
     });
     assert_eq!(send(&closed, "GET", "/health", None, None).await.0, StatusCode::OK);
     assert_eq!(send(&closed, "GET", &path, Some(&token(author)), None).await.0, StatusCode::UNAUTHORIZED);

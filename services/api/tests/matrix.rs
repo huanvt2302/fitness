@@ -144,6 +144,22 @@ const OWN_200: &str = "200 200 200 200 200 200 200 200 200 200 401 401 401";
 const OWN_201: &str = "201 201 201 201 201 201 201 201 201 201 401 401 401";
 const OWN_204: &str = "204 204 204 204 204 204 204 204 204 204 401 401 401";
 
+const OWN_404: &str = "404 404 404 404 404 404 404 404 404 404 401 401 401";
+const OWN_503: &str = "503 503 503 503 503 503 503 503 503 503 401 401 401";
+
+/// A valid request for a review or a plan.
+fn coach(is_review: bool) -> Value {
+    let profile = json!({ "heightCm": 170, "weightG": 65_000, "goal": "FITNESS", "level": "BEGINNER",
+        "equipment": "GYM", "minutes": 45, "weekdays": [1, 4] });
+    if !is_review {
+        return json!({ "service": "Google", "language": "EN", "profile": profile });
+    }
+    let push_up = json!({ "exercise": "push-up", "muscleGroup": "CHEST", "targetSets": 3, "targetReps": 10,
+        "restSeconds": 60, "sets": [{ "reps": 10, "weightG": null }], "lastSets": [] });
+    json!({ "service": "Google", "language": "EN", "profile": profile, "minutes": 30, "exercises": [push_up],
+        "planned": 2, "done": 1 })
+}
+
 /// The ID that a caller chooses for something new.
 const NEW: Uuid = Uuid::from_u128(0x99);
 
@@ -192,6 +208,14 @@ const ENTRIES: &[Entry] = &[
     each("GET", "/notifications", nothing, OWN_200),
     each("GET", "/notifications/unread", nothing, OWN_200),
     each("PUT", "/notifications/seen", |_, _| json!({ "untilMs": 1 }), OWN_204),
+    each("GET", "/ai", nothing, OWN_200),
+    // Nobody here is an administrator, and the AI is off.
+    each("POST", "/ai/plan", |_, _| coach(false), OWN_503),
+    each("POST", "/ai/review", |_, _| coach(true), OWN_503),
+    each("GET", "/admin/ai", nothing, OWN_404),
+    each("PUT", "/admin/ai", |_, _| json!({ "isOn": false, "provider": "GOOGLE", "address": "", "model": "", "apiKey": null, "dailyLimit": 5 }), OWN_404),
+    each("POST", "/admin/ai/models", |_, _| json!({ "provider": "GOOGLE", "address": "", "apiKey": "invented-key" }), OWN_404),
+    each("POST", "/admin/ai/test", nothing, OWN_404),
     post("GET", "/posts/{post}", nothing, "200", "200"),
     post("PATCH", "/posts/{post}", |_, _| json!({ "wordsRevision": 1, "caption": "Another invented caption" }), "200", "403"),
     post("DELETE", "/posts/{post}", nothing, "204", "403"),
@@ -313,7 +337,8 @@ const FIELDS: &str = "title status code fields field reason \
     body createdAtMs canDelete url expiresInSeconds \
     postId value text \
     name isOwner memberCount owner invitedAtMs groups invites declined members invited challenges events target \
-    startDate endDate numbers sharedAtMs creator canChange place note startsAtMs answers answer actor targetId group isNew";
+    startDate endDate numbers sharedAtMs creator canChange place note startsAtMs answers answer actor targetId group isNew \
+    service used limit isAdmin";
 
 /// Looks for things that no answer to `viewer` may hold.
 fn leaks(value: &Value, viewer: Option<Uuid>, found: &mut Vec<String>) {
@@ -655,11 +680,17 @@ fn anonymous(path: &str) -> String {
     parts.map(|p| if p.starts_with('{') { "{}" } else { p }).collect::<Vec<_>>().join("/")
 }
 
+/// Also those in folders.
+fn sources(folder: &Path) -> Vec<std::path::PathBuf> {
+    let paths = std::fs::read_dir(folder).unwrap().map(|entry| entry.unwrap().path());
+    paths.flat_map(|path| if path.is_dir() { sources(&path) } else { vec![path] }).collect()
+}
+
 #[test]
 fn every_route_has_one_entry() {
     let mut routes = Vec::new();
-    for file in std::fs::read_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("src")).unwrap() {
-        let source = std::fs::read_to_string(file.unwrap().path()).unwrap();
+    for file in sources(&Path::new(env!("CARGO_MANIFEST_DIR")).join("src")) {
+        let source = std::fs::read_to_string(file).unwrap();
         for other in [".route_service(", ".nest_service(", ".fallback_service("] {
             assert!(!source.contains(other), "the matrix cannot see routes added with {other}");
         }
@@ -755,6 +786,7 @@ async fn check_entry(world: &World, entry: &Entry, who: Who, visibility: &str) {
         let code = match answer.status {
             401 => "UNAUTHENTICATED",
             403 | 404 => "NOT_FOUND",
+            503 => "CAPABILITY_UNAVAILABLE",
             _ => "CONFLICT",
         };
         world.check(answer.code() == code, || format!("{label}: expected code {code}, got {answer:?}"));

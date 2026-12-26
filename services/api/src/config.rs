@@ -2,7 +2,7 @@ use std::{env, path::PathBuf};
 
 use thiserror::Error;
 
-use crate::pages::is_address;
+use crate::{ai::Secret, pages::is_address};
 
 #[derive(Debug, Error)]
 #[error("environment variable {0} is missing or invalid")]
@@ -24,6 +24,8 @@ pub struct Config {
     pub deletion_log: Option<PathBuf>,
     /// Shown on the public pages, which do not exist without it.
     pub contact: Option<String>,
+    /// Encrypts the key of the AI service. Without it, the AI coach is off.
+    pub ai_secret: Option<Secret>,
 }
 
 pub struct AuthConfig {
@@ -94,6 +96,9 @@ impl Config {
                 Some(address) if !is_address(&address) => return Err(ConfigError("CONTACT_EMAIL")),
                 address => address,
             },
+            ai_secret: any_set(&["AI_SECRET"])
+                .then(|| Secret::parse(&required("AI_SECRET")?).ok_or(ConfigError("AI_SECRET")))
+                .transpose()?,
         })
     }
 }

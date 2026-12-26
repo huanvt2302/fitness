@@ -13,7 +13,14 @@ use axum::{
     http::{Method, Request, StatusCode},
 };
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
-use fitness_api::{App, auth::Verifier, config::StorageConfig, router, store::Store};
+use fitness_api::{
+    App,
+    ai::{Ai, Secret},
+    auth::Verifier,
+    config::StorageConfig,
+    router,
+    store::Store,
+};
 use jsonwebtoken::{Algorithm, EncodingKey, Header, encode};
 use p256::{elliptic_curve::sec1::ToSec1Point, pkcs8::EncodePrivateKey};
 use serde_json::{Value, json};
@@ -154,6 +161,15 @@ pub fn app_without_store(db: &PgPool) -> Router {
 }
 
 fn app_of(db: &PgPool, store: Option<Store>) -> Router {
+    app_with_ai(db, store, Ai::new(Some(Secret::new([9; 32])), None))
+}
+
+/// For tests that make their own [`App`].
+pub fn no_ai() -> Arc<Ai> {
+    Arc::new(Ai::new(None, None))
+}
+
+pub fn app_with_ai(db: &PgPool, store: Option<Store>, ai: Ai) -> Router {
     let public = key(7).public_key().to_sec1_point(false);
     let part = |bytes: &[u8]| URL_SAFE_NO_PAD.encode(bytes);
     let jwks = json!({ "keys": [{ "kty": "EC", "crv": "P-256", "kid": "test", "alg": "ES256",
@@ -166,6 +182,7 @@ fn app_of(db: &PgPool, store: Option<Store>) -> Router {
         limits: Arc::default(),
         turns: Arc::default(),
         contact: Some(CONTACT.into()),
+        ai: Arc::new(ai),
     })
 }
 
