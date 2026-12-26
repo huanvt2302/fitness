@@ -1,6 +1,8 @@
 //! The administration website (F24): three fixed files. Whoever opens it sees only a sign-in. What it shows and
 //! changes goes through the same routes and checks as every other request.
 
+use std::hash::{DefaultHasher, Hash, Hasher};
+
 use axum::{
     Router,
     extract::{Request, State},
@@ -33,7 +35,10 @@ impl AdminSite {
         }
         let issuer = issuer.trim_end_matches('/');
         Some(Self {
-            page: PAGE.replace("{client}", google_client).replace("{auth}", issuer),
+            page: PAGE
+                .replace("{client}", google_client)
+                .replace("{auth}", issuer)
+                .replace("{version}", &version()),
             // The addresses of Google are the ones that its guide for this button names. Its script writes
             // styles into the page and has its logo as `data:`. The guide does not say so; without them the
             // button is a heap of unstyled parts.
@@ -46,6 +51,13 @@ impl AdminSite {
             ),
         })
     }
+}
+
+/// Changes with the files. Cloudflare lets browsers keep them for hours, whatever this server says.
+fn version() -> String {
+    let mut hasher = DefaultHasher::new();
+    (SCRIPT, STYLE).hash(&mut hasher);
+    format!("{:016x}", hasher.finish())
 }
 
 pub fn routes() -> Router<App> {
@@ -99,6 +111,7 @@ mod tests {
         );
         assert!(site.policy.contains("connect-src 'self' https://auth.example.test/ https"));
         assert!(site.policy.contains("script-src 'self' https://accounts.google.com/gsi/client;"));
+        assert_eq!(site.page.matches(&format!("?v={}\"", version())).count(), 2);
         assert!(AdminSite::new("dev-client", "http://localhost:55909").is_some());
         for (client, issuer) in [
             ("", "https://a.test"),
