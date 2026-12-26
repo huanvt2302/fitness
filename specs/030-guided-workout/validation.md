@@ -29,7 +29,7 @@ A database of the version before, with an open and a finished workout, keeps eve
 
 ## Not tried
 
-- The owner's phone. How strong the vibration and the sound are on a real phone.
+- Training with it on the owner's phone. Version 0.14.0 was installed there on 2026-12-26 at 22:26 and starts. How strong the vibration and the sound are on a real phone.
 - A photo from the camera, and Health Connect with a real other app.
 - Vibration without notifications before Android 13 while the app is not in front. Android does not allow it.
 - TalkBack.
