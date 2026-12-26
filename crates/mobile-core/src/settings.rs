@@ -1,4 +1,4 @@
-//! Language and theme. They belong to the phone, so they are available before sign-in and stay after it.
+//! Language, theme and the screen during a workout. They belong to the phone, so they are available before sign-in and stay after it.
 
 use fitness_contracts::{Language, Settings, Theme};
 
@@ -11,8 +11,11 @@ impl MobileCore {
     #[must_use]
     pub fn settings(&self) -> Settings {
         let text = files::read(&self.0.dir.join(FILE)).ok().flatten();
-        text.and_then(|text| serde_json::from_slice(&text).ok())
-            .unwrap_or(Settings { language: Language::System, theme: Theme::System })
+        text.and_then(|text| serde_json::from_slice(&text).ok()).unwrap_or(Settings {
+            language: Language::System,
+            theme: Theme::System,
+            keep_screen_on: false,
+        })
     }
 
     pub fn update_settings(&self, settings: Settings) -> Result<Settings, CoreError> {

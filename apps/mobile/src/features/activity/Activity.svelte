@@ -144,6 +144,18 @@
           <Tile main icon={favorite.icon} label={favorite.label} onclick={favorite.onclick} />
         </Bento>
       {/if}
+      {#if likesGym}
+        <LinkRows
+          rows={[
+            {
+              label: t('quick.title'),
+              note: t('quick.note'),
+              icon: 'done',
+              route: { name: 'quick-log', id: null },
+            },
+          ]}
+        />
+      {/if}
       <details class="group">
         <summary class="flex min-h-12 items-center gap-1 font-medium text-accent-ink">
           {t('activity.otherWays')}
@@ -155,6 +167,11 @@
               {label}
             </Button>
           {/each}
+          {#if !likesGym}
+            <Button icon="STRONG" onclick={() => void router.push({ name: 'quick-log', id: null })}>
+              {t('quick.title')}
+            </Button>
+          {/if}
           <Button icon="done" onclick={() => void router.push({ name: 'activity-edit', id: null })}>
             {t('activity.addPast')}
           </Button>

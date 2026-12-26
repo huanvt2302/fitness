@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-quick-log-save"
+description = "Enables the quick_log_save command without any pre-configured scope."
+commands.allow = ["quick_log_save"]
+
+[[permission]]
+identifier = "deny-quick-log-save"
+description = "Denies the quick_log_save command without any pre-configured scope."
+commands.deny = ["quick_log_save"]

@@ -28,7 +28,11 @@
 
   const start = (routine: Routine) =>
     action.run(async () => {
-      await startGym({ routineId: routine.id });
+      await startGym({
+        routineId: routine.id,
+        // Without exercises there is nothing to lead through.
+        sessionType: routine.exercises.length ? 'GUIDED_WORKOUT' : null,
+      });
       await router.push({ name: 'session' });
     });
 </script>

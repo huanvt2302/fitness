@@ -8,6 +8,7 @@ import { data } from './data';
 import { fields } from './fields';
 import { friends } from './friends';
 import { groups } from './groups';
+import { guided } from './guided';
 import { gym } from './gym';
 import { health } from './health';
 import { journey } from './journey';
@@ -28,6 +29,7 @@ export const parts = {
   settings,
   activity,
   gym,
+  guided,
   plan,
   progress,
   health,
@@ -50,6 +52,7 @@ const en = {
   ...settings.en,
   ...activity.en,
   ...gym.en,
+  ...guided.en,
   ...plan.en,
   ...progress.en,
   ...health.en,
@@ -74,6 +77,7 @@ const vi: Record<MessageKey, string> = {
   ...settings.vi,
   ...activity.vi,
   ...gym.vi,
+  ...guided.vi,
   ...plan.vi,
   ...progress.vi,
   ...health.vi,

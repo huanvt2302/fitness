@@ -242,7 +242,7 @@ async fn a_bad_file_changes_nothing() {
         ("notOurs", Files::new()),
         ("notOurs", changed(&good, "manifest.json", "fitnesscircle-export", "other")),
         ("notOurs", changed(&good, "manifest.json", "{", "")),
-        ("newer", changed(&good, "manifest.json", "\"formatVersion\": 1", "\"formatVersion\": 2")),
+        ("newer", changed(&good, "manifest.json", "\"formatVersion\": 1", "\"formatVersion\": 3")),
         ("damaged", changed(&good, "manifest.json", "\"formatVersion\": 1", "\"formatVersion\": 0")),
         ("damaged", cut),
         ("damaged", without(json)),

@@ -21,6 +21,9 @@ export async function openSession(): Promise<Timed | null> {
   return session && timed(session);
 }
 
+/** Longer ones are often a workout that was forgotten. */
+export const LONG_MS = 12 * 3_600_000;
+
 export const nameOf = (activity: { title: string | null; activityType: ActivityType }): string =>
   activity.title ?? t(`activity.${activity.activityType}`);
 
@@ -44,6 +47,7 @@ export async function startGym(start: GymStart) {
     occurrence: null,
     exercises: null,
     title: null,
+    sessionType: null,
     ...start,
     utcOffsetMinutes: utcOffsetMinutes(),
   });

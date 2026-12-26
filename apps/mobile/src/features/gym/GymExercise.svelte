@@ -46,7 +46,7 @@
 
   function open(set: GymSet) {
     opened = opened === set.id ? undefined : set.id;
-    old = { reps: String(set.reps), weight: writeThousands(set.weightG) };
+    old = { reps: set.reps === null ? '' : String(set.reps), weight: writeThousands(set.weightG) };
     changing.error = undefined;
   }
 

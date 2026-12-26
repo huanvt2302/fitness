@@ -38,7 +38,10 @@ Uploads are retried by Rust while the app process is alive and when the app open
 | Health Connect read: exercise, distance, heart rate, steps | The person connects Health Connect | Other types continue |
 | Foreground service, location type | Granted at install | Not applicable |
 | Wake lock | Granted at install. Held only while a run is recorded and not paused, so that a tunnel does not look like a stopped app | Not applicable |
+| Vibration | Granted at install. Only for the end of a rest when notifications are refused, because otherwise the notification vibrates | Not applicable |
 | Start after a restart | Granted at install. Sets the reminders again | Not applicable |
+
+The screen stays on through a flag of the window (`FLAG_KEEP_SCREEN_ON`), which needs no permission. It is set only while a guided workout is in front and the person has chosen it.
 
 Not requested: camera (the phone's camera app takes the picture), background location, exact alarms, broad photo access, contacts, body sensors, Health Connect write, background or history access.
 

@@ -13,9 +13,7 @@
   import { router } from '../../lib/router.svelte';
   import { readThousands } from '../../lib/values';
   import Length, { lengthText, readLength } from './Length.svelte';
-  import type { Timed } from './open';
-
-  const LONG_MS = 12 * 3_600_000;
+  import { LONG_MS, type Timed } from './open';
 
   let { session, readAt, cancel }: Timed & { cancel: () => void } = $props();
   const action = new Action();

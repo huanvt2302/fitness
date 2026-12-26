@@ -49,7 +49,10 @@
     const chosen = await router.ask({ title, text: [], choices });
     if (chosen === 'SKIP' || chosen === 'RESTORE') await change(chosen);
     if (chosen === 'move') await router.push({ name: 'plan-move', workout });
-    if (chosen === 'record') await router.push({ name: 'activity-edit', id: null, planned: workout });
+    if (chosen === 'record') {
+      const name = workout.activityType === 'GYM' ? 'quick-log' : 'activity-edit';
+      await router.push({ name, id: null, planned: workout });
+    }
     if (chosen === 'plan') await router.push({ name: 'plan-edit', id: workout.occurrence.scheduleId });
   }
 </script>

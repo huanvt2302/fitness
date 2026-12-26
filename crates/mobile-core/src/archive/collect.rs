@@ -61,10 +61,11 @@ impl Children {
         let mut children: HashMap<String, Vec<Value>> = HashMap::new();
         for mut row in rows {
             let Some(Value::String(parent)) = row.remove("parent") else { continue };
-            // A list of single values, such as the days of a habit.
-            let value = match (row.len(), row.contains_key("localDate")) {
-                (1, true) => row.remove("localDate").unwrap_or_default(),
-                _ => Value::Object(row),
+            // A list of single values: the days of a habit, or the muscles of a quick log.
+            let single = ["localDate", "muscleGroup"].into_iter().find(|name| row.contains_key(*name));
+            let value = match single.filter(|_| row.len() == 1) {
+                Some(name) => row.remove(name).unwrap_or_default(),
+                None => Value::Object(row),
             };
             children.entry(parent).or_default().push(value);
         }
@@ -128,7 +129,7 @@ impl Reader<'_> {
             self.connection,
             "SELECT id, activity_type, title, source, started_at_ms, ended_at_ms, utc_offset_minutes, active_ms,
                distance_m, avg_heart_rate_bpm, notes, superseded_by, overlap_reviewed AS 'overlap_reviewed?',
-               schedule_id, occurrence_date, created_at_ms, updated_at_ms
+               schedule_id, occurrence_date, created_at_ms, updated_at_ms, session_type
              FROM activity_sessions WHERE status = 'COMPLETED' ORDER BY created_at_ms, id",
         )
         .await?;
@@ -177,7 +178,21 @@ impl Reader<'_> {
              FROM imported_health_records WHERE session_id IS NOT NULL",
         )
         .await?;
+        let mut muscles = Children::read(
+            self.connection,
+            "SELECT session_id AS parent, muscle_group FROM session_muscles ORDER BY session_id, muscle_group",
+        )
+        .await?;
+        let mut photos = Children::read(
+            self.connection,
+            "SELECT session_id AS parent, id, width, height FROM workout_photos",
+        )
+        .await?;
         for activity in &mut activities {
+            let muscles = muscles.take(activity);
+            activity.insert("muscles".into(), Value::Array(muscles));
+            let photo = photos.take(activity).pop().unwrap_or_default();
+            activity.insert("photo".into(), photo);
             let gym = gym.take(activity);
             activity.insert("gym".into(), Value::Array(gym));
             let run = runs.take(activity).pop().unwrap_or_default();

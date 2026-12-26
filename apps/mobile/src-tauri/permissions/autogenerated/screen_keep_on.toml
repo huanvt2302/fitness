@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-screen-keep-on"
+description = "Enables the screen_keep_on command without any pre-configured scope."
+commands.allow = ["screen_keep_on"]
+
+[[permission]]
+identifier = "deny-screen-keep-on"
+description = "Denies the screen_keep_on command without any pre-configured scope."
+commands.deny = ["screen_keep_on"]

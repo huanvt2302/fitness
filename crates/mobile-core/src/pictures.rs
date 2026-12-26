@@ -11,7 +11,7 @@ use crate::{
     api::{Call, MAX_PICTURE},
     copies,
     core::{View, locked},
-    files, jpeg,
+    files, jpeg, quick_log,
 };
 
 const MAX_SAVED: u64 = 100 * 1024 * 1024;
@@ -20,8 +20,16 @@ const MAX_SAVED: u64 = 100 * 1024 * 1024;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Address {
     Draft(Uuid),
-    Post { post: Uuid, media: Uuid },
-    Avatar { user: Uuid, version: Uuid },
+    Post {
+        post: Uuid,
+        media: Uuid,
+    },
+    Avatar {
+        user: Uuid,
+        version: Uuid,
+    },
+    /// Of a quick log. Only on this phone.
+    Workout(Uuid),
 }
 
 impl Address {
@@ -33,6 +41,7 @@ impl Address {
         let second = parts.next().map(Uuid::parse_str).transpose().ok()?;
         match (kind, second, parts.next()) {
             ("draft", None, None) => Some(Self::Draft(first)),
+            ("workout", None, None) => Some(Self::Workout(first)),
             ("post", Some(media), None) => Some(Self::Post { post: first, media }),
             ("avatar", Some(version), None) => Some(Self::Avatar { user: first, version }),
             _ => None,
@@ -59,6 +68,7 @@ impl MobileCore {
             Address::Draft(id) => {
                 return files::read(&account.draft_file(id))?.ok_or(CoreError::NotFound);
             }
+            Address::Workout(id) => return quick_log::photo(&account.storage, id).await,
             Address::Post { post, media } => (
                 Call::get(format!("/posts/{post}/media/{media}")),
                 format!("{}{media}.jpg", post_prefix(post)),

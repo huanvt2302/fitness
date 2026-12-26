@@ -2,7 +2,7 @@
 
 use fitness_contracts::{
     ActivityKind, CoachProfile, CoachReview, DataCounts, GoalKind, MuscleGroup, OccurrenceRef,
-    PersonalProfile, PersonalStep, SourceKind,
+    PersonalProfile, PersonalStep, SessionType, SourceKind,
 };
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
@@ -19,7 +19,7 @@ rows! {
     // manifest.json
     Manifest {
         format: String,          // "fitnesscircle-export"
-        format_version: u32,     // 1
+        format_version: u32,     // 1 or 2, see `Archive::version`
         app_version: String,
         created_at_ms: i64,
         account_id: Uuid,
@@ -68,7 +68,16 @@ rows! {
         run: Option<RunRow>,
         // Only for HEALTH_CONNECT.
         origin: Option<OriginRow>,
+        // The next three since 0.14. The last two only for QUICK_LOG.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        session_type: Option<SessionType>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        muscles: Vec<MuscleGroup>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        photo: Option<PhotoRow>,
     }
+    // The picture is in fitness/photos/<id>.jpg.
+    PhotoRow { id: Uuid, width: i32, height: i32 }
     WorkoutRow {
         id: Uuid,
         exercise_id: Uuid,
@@ -77,7 +86,14 @@ rows! {
         rest_seconds: Option<u32>,
         sets: Vec<SetRow>,
     }
-    SetRow { id: Uuid, reps: u32, weight_g: Option<i64>, completed_at_ms: i64 }
+    SetRow {
+        id: Uuid,
+        // Since 0.14 it can be missing: nobody said how many.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        reps: Option<u32>,
+        weight_g: Option<i64>,
+        completed_at_ms: i64,
+    }
     RunRow {
         gap_ms: i64,
         no_signal_ms: i64,
@@ -195,9 +211,22 @@ rows! {
 }
 
 pub const FORMAT: &str = "fitnesscircle-export";
-pub const VERSION: u32 = 1;
+/// The newest that this app can read.
+pub const VERSION: u32 = 2;
 
 impl Archive {
+    /// An app before 0.14 can read a file without anything new, and must say of others that it is too old.
+    pub fn version(&self) -> u32 {
+        let is_new = |a: &ActivityRow| {
+            let mut sets = a.gym.iter().flat_map(|w| &w.sets);
+            a.session_type.is_some()
+                || !a.muscles.is_empty()
+                || a.photo.is_some()
+                || sets.any(|s| s.reps.is_none())
+        };
+        if self.activities.iter().any(is_new) { 2 } else { 1 }
+    }
+
     pub fn counts(&self) -> DataCounts {
         let gym = self.activities.iter().flat_map(|a| &a.gym);
         DataCounts {

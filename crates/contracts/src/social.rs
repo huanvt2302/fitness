@@ -254,4 +254,11 @@ choice!(
 
 choice!(Language { System, En, Vi });
 choice!(Theme { System, Light, Dark });
-dto!(Settings { language: Language, theme: Theme });
+dto!(Settings {
+    language: Language,
+    theme: Theme,
+    /// During a guided workout. Missing in the file of an earlier version.
+    #[serde(default)]
+    keep_screen_on: bool,
+});
+request!(KeepOnRequest { on: bool });

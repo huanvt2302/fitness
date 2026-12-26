@@ -2,7 +2,7 @@ import { useLanguage } from './i18n';
 import { call, type Settings } from './ipc';
 import { notice } from './notice.svelte';
 
-const FOLLOW_PHONE: Settings = { language: 'SYSTEM', theme: 'SYSTEM' };
+const FOLLOW_PHONE: Settings = { language: 'SYSTEM', theme: 'SYSTEM', keepScreenOn: false };
 
 /** Language and theme belong to the phone, not to an account. */
 class PhoneSettings {

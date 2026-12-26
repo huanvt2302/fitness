@@ -82,14 +82,14 @@ async fn known(connection: &mut SqliteConnection, sql: &'static str) -> Result<H
     Ok(ids.into_iter().collect())
 }
 
-/// Call it in a transaction, which any error must undo. Without `write_routes`, only the numbers are right.
+/// Call it in a transaction, which any error must undo. Without `write_files`, only the numbers are right.
 pub async fn restore(
     tx: &mut SqliteConnection,
     now: &Now,
     content: &Content,
-    write_routes: bool,
+    write_files: bool,
 ) -> Result<DataCounts, CoreError> {
-    let Content { archive, routes, .. } = content;
+    let Content { archive, routes, photos, .. } = content;
     let had_activities: bool =
         sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM activity_sessions WHERE status = 'COMPLETED')")
             .fetch_one(&mut *tx)
@@ -107,8 +107,21 @@ pub async fn restore(
         .collect();
     for activity in &new {
         add_activity(tx, activity, &mut added).await?;
-        if let Some(path) = routes.get(&activity.id).filter(|_| write_routes) {
+        if let Some(path) = routes.get(&activity.id).filter(|_| write_files) {
             add_route(tx, activity.id, path).await?;
+        }
+        if let Some(photo) = activity.photo.as_ref().filter(|_| write_files) {
+            let path = photos.get(&photo.id).ok_or(CoreError::Corrupt("photo"))?;
+            sqlx::query(
+                "INSERT INTO workout_photos (session_id, id, width, height, jpeg) VALUES (?1, ?2, ?3, ?4, ?5)",
+            )
+            .bind(activity.id.to_string())
+            .bind(photo.id.to_string())
+            .bind(photo.width)
+            .bind(photo.height)
+            .bind(std::fs::read(path)?)
+            .execute(&mut *tx)
+            .await?;
         }
     }
     link(tx, &new).await?;
@@ -184,7 +197,7 @@ async fn add_activity(
     row: &ActivityRow,
     added: &mut DataCounts,
 ) -> Result<(), CoreError> {
-    let nested = ["gym", "run", "origin", "occurrence", "supersededBy"];
+    let nested = ["gym", "run", "origin", "occurrence", "supersededBy", "muscles", "photo"];
     let fields = with!(
         columns(row, &nested)?,
         "status": "COMPLETED",
@@ -194,6 +207,10 @@ async fn add_activity(
     );
     insert(tx, "activity_sessions", fields).await?;
     added.activities += 1;
+    for group in &row.muscles {
+        let fields = with!(Map::new(), "sessionId": row.id, "muscleGroup": group);
+        insert(tx, "session_muscles", fields).await?;
+    }
     for (position, workout) in row.gym.iter().enumerate() {
         add_workout(tx, row.id, position, workout).await?;
         added.sets += count(workout.sets.len());

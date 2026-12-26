@@ -48,6 +48,9 @@ The blur of `shadow-card` stays below 12 px. With 16 px and more, WebView 145 on
 | `QuestionDialog` | The sheet for questions, menus and a choice between values (`chosen`), opened through the router |
 | `Field` with `bare` | Words on a card that belongs to them: a post, a comment |
 | `DragHandle` | Three lines in front of an item (`li` with `draggable`) that change its place. A tap opens "up" and "down" |
+| `Chips` | Several short answers of which any number can be chosen, as pills |
+| `Button` with `size` | `normal` 48 px, `large` 56 px, `huge` 80 px. `huge` only for the one step of a guided workout |
+| `Guided`, `Rest` | The full-screen workout. What is used during training stays at the bottom edge, "Finish workout" lies below it. `limitedText` keeps very large words inside their place when the phone enlarges text |
 | `Empty`, `ErrorBox`, `NoticeBar`, `Loaded` | States |
 
 ## Motion

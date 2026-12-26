@@ -6,7 +6,7 @@ use std::{
     ops::RangeInclusive,
 };
 
-use fitness_contracts::{ActivityKind, SourceKind};
+use fitness_contracts::{ActivityKind, SessionType, SourceKind};
 use uuid::Uuid;
 
 use super::format::{
@@ -107,9 +107,26 @@ fn activity(row: &ActivityRow, points: &Points) -> bool {
         && (row.run.is_none() || row.source == SourceKind::Gps)
         && (row.origin.is_none() || row.source == SourceKind::HealthConnect)
         && row.occurrence.as_ref().is_none_or(|plan| is_date(&plan.original_date))
+        && session(row)
         && all(&row.gym, workout)
         && row.run.as_ref().is_none_or(|run| is_run(run, points.get(&row.id).copied().unwrap_or(0)))
         && row.origin.as_ref().is_none_or(origin)
+}
+
+/// What only one kind of gym workout has.
+fn session(row: &ActivityRow) -> bool {
+    let kind_fits = match row.session_type {
+        None => true,
+        Some(SessionType::GuidedWorkout) => row.source == SourceKind::Gym,
+        Some(SessionType::QuickLog) => {
+            row.source == SourceKind::Manual && row.activity_type == ActivityKind::Gym
+        }
+    };
+    let is_quick = row.session_type == Some(SessionType::QuickLog);
+    kind_fits
+        && (is_quick || (row.muscles.is_empty() && row.photo.is_none()))
+        && row.muscles.iter().collect::<HashSet<_>>().len() == row.muscles.len()
+        && row.photo.as_ref().is_none_or(|photo| photo.width > 0 && photo.height > 0)
 }
 
 fn targets(sets: Option<u32>, reps: Option<u32>, rest: Option<u32>) -> bool {
@@ -119,7 +136,8 @@ fn targets(sets: Option<u32>, reps: Option<u32>, rest: Option<u32>) -> bool {
 fn workout(row: &WorkoutRow) -> bool {
     targets(row.target_sets, row.target_reps, row.rest_seconds)
         && all(&row.sets, |set| {
-            (1..=1000).contains(&set.reps)
+            within(set.reps, 1..=1000)
+                && (set.reps.is_some() || set.weight_g.is_none())
                 && within(set.weight_g, 1..=1_000_000)
                 && is_time(set.completed_at_ms)
         })
@@ -302,7 +320,8 @@ pub fn check(archive: &Archive, points: &Points, built_in: &HashSet<Uuid>) -> Ve
         |row| activity(row, points),
         |row| {
             let sets = row.gym.iter().flat_map(|w| w.sets.iter().map(|set| set.id));
-            std::iter::once(row.id).chain(row.gym.iter().map(|w| w.id)).chain(sets).collect()
+            let photo = row.photo.iter().map(|photo| photo.id);
+            std::iter::once(row.id).chain(row.gym.iter().map(|w| w.id)).chain(sets).chain(photo).collect()
         },
     );
     check.list(List::Goals, &archive.goals, goal, |row| vec![row.id]);

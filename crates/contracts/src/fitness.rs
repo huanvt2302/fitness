@@ -8,8 +8,10 @@ use uuid::Uuid;
 use crate::{ActivityDto, ActivityKind, DayKind, ProgramKey, RunState, SourceKind};
 
 names! {
-    // What may be changed: everything; all but type and distance; title and notes; notes.
-    EditScope { All, Gym, Words, Notes }
+    // What may be changed: everything; all but type and distance; title and notes; notes; all in the quick log.
+    EditScope { All, Gym, Words, Notes, QuickLog }
+    // A gym workout with neither is a detailed one.
+    SessionType { GuidedWorkout, QuickLog }
     MuscleGroup { Chest, Back, Legs, Shoulders, Arms, Core, FullBody }
     OccurrenceStatus { Planned, InProgress, Done, Skipped, Rest, Past }
     OccurrenceAction { Skip, Move, Done, Restore }
@@ -72,6 +74,22 @@ requests! {
         utc_offset_minutes: i32,
         exercises: Option<Vec<RoutineExercise>>,
         title: Option<String>,
+        session_type: Option<SessionType>,
+    }
+    // `number`: which set of the exercise, from 1. Sent again, it adds nothing.
+    GuidedSetRequest { session_id: Uuid, workout_exercise_id: Uuid, number: u32 }
+    GuidedShowRequest { session_id: Uuid, workout_exercise_id: Uuid }
+    // `id` is null for a new one. The photo stays unless a draft replaces it or it is removed.
+    QuickLogRequest {
+        id: Option<Uuid>,
+        started_at_ms: i64,
+        ended_at_ms: i64,
+        utc_offset_minutes: i32,
+        muscles: Vec<MuscleGroup>,
+        notes: Option<String>,
+        photo_draft_id: Option<Uuid>,
+        remove_photo: bool,
+        occurrence: Option<OccurrenceRef>,
     }
     GymExerciseAddRequest { session_id: Uuid, exercises: Vec<RoutineExercise> }
     GymExerciseRemoveRequest { session_id: Uuid, workout_exercise_id: Uuid }
@@ -134,7 +152,11 @@ answers! {
         pace_s_per_km: Option<u32>,
         occurrence: Option<OccurrenceRef>,
         gym: Option<GymWorkout>,
+        quick_log: Option<QuickLog>,
     }
+    // No muscles: not told. The photo is on this phone only.
+    QuickLog { muscles: Vec<MuscleGroup>, photo: Option<WorkoutPhoto> }
+    WorkoutPhoto { id: Uuid, width: u32, height: u32 }
     // An open timer or gym workout. `state` is RECORDING or PAUSED. `source` is TIMER or GYM.
     ActiveSession {
         session_id: Uuid,
@@ -153,7 +175,8 @@ answers! {
     // `name` is a translation key without its prefix `exercise.` unless `is_custom`.
     Exercise { id: Uuid, name: String, muscle_group: MuscleGroup, is_custom: bool }
     Routine { id: Uuid, name: String, exercises: Vec<RoutineExercise> }
-    GymSet { id: Uuid, reps: u32, weight_g: Option<i64>, completed_at_ms: i64 }
+    // Without repetitions: done, and nobody said how many.
+    GymSet { id: Uuid, reps: Option<u32>, weight_g: Option<i64>, completed_at_ms: i64 }
     WorkoutExercise {
         id: Uuid,
         exercise: Exercise,
@@ -161,12 +184,17 @@ answers! {
         target_reps: Option<u32>,
         rest_seconds: Option<u32>,
         sets: Vec<GymSet>,
+        // All planned sets were done.
+        is_complete: bool,
         suggested_reps: Option<u32>,
         suggested_weight_g: Option<i64>,
     }
     GymWorkout {
         session_id: Uuid,
         is_open: bool,
+        session_type: Option<SessionType>,
+        // The one on the screen of an open guided workout.
+        current_exercise_id: Option<Uuid>,
         exercises: Vec<WorkoutExercise>,
         rest_ends_at_ms: Option<i64>,
     }

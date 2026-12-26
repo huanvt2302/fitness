@@ -8,10 +8,13 @@
   import { fitness, Source } from '../../lib/fitness.svelte';
   import { formatStart, t } from '../../lib/i18n';
   import { call } from '../../lib/ipc';
+  import { workoutPicture } from '../../lib/pictures';
   import { router } from '../../lib/router.svelte';
-  import { clock, kilometres, pace } from '../../lib/values';
+  import { clock, duration, kilometres, pace } from '../../lib/values';
   import Review from '../coach/Review.svelte';
+  import GuidedSummary from '../gym/GuidedSummary.svelte';
   import GymSets from '../gym/GymSets.svelte';
+  import Picture from '../feed/Picture.svelte';
   import ActivityOrigin from '../health/ActivityOrigin.svelte';
   import RunDetail from '../run/RunDetail.svelte';
   import { nameOf } from './open';
@@ -41,20 +44,27 @@
     {#snippet children(detail)}
       {const activity = $derived(detail.activity)}
       {#if activity.supersededBy}<p role="status">{t('activity.hidden')}</p>{/if}
-      <dl
-        class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,8rem),1fr))] gap-3 [&>:last-child:nth-child(odd)]:col-span-full"
-      >
-        <Metric label={t('activity.length')}>{clock(activity.activeMs)}</Metric>
-        {#if activity.activityType !== 'GYM'}
-          <Metric label={t('run.distance')}>{kilometres(activity.distanceM)}</Metric>
-        {/if}
-        {#if detail.paceSPerKm !== null}
-          <Metric label={t('activity.pace')}>{pace(detail.paceSPerKm)}</Metric>
-        {/if}
-        {#if activity.avgHeartRateBpm !== null}
-          <Metric label={t('activity.heartRate')}>{activity.avgHeartRateBpm}</Metric>
-        {/if}
-      </dl>
+      {const guided = $derived(activity.sessionType === 'GUIDED_WORKOUT' && !editingSets)}
+      {#if guided && detail.gym}
+        <GuidedSummary gym={detail.gym} activeMs={activity.activeMs} fresh={finished} />
+      {:else}
+        <dl
+          class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,8rem),1fr))] gap-3 [&>:last-child:nth-child(odd)]:col-span-full"
+        >
+          <Metric label={t('activity.length')}>
+            {(activity.sessionType ? duration : clock)(activity.activeMs)}
+          </Metric>
+          {#if activity.activityType !== 'GYM'}
+            <Metric label={t('run.distance')}>{kilometres(activity.distanceM)}</Metric>
+          {/if}
+          {#if detail.paceSPerKm !== null}
+            <Metric label={t('activity.pace')}>{pace(detail.paceSPerKm)}</Metric>
+          {/if}
+          {#if activity.avgHeartRateBpm !== null}
+            <Metric label={t('activity.heartRate')}>{activity.avgHeartRateBpm}</Metric>
+          {/if}
+        </dl>
+      {/if}
       <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 card p-4">
         <dt class="text-muted">{t('activity.type')}</dt>
         <dd>{t(`activity.${activity.activityType}`)}</dd>
@@ -62,27 +72,44 @@
         <dd>{formatStart(activity.startedAtMs, activity.utcOffsetMinutes)}</dd>
         <dt class="text-muted">{t('activity.source')}</dt>
         <dd>{t(`source.${activity.source}`)}</dd>
+        {#if detail.quickLog?.muscles.length}
+          <dt class="text-muted">{t('quick.muscles')}</dt>
+          <dd>{detail.quickLog.muscles.map((group) => t(`muscle.${group}`)).join(', ')}</dd>
+        {/if}
         {#if activity.notes}
           <dt class="text-muted">{t('activity.notes')}</dt>
           <dd class="whitespace-pre-line">{activity.notes}</dd>
         {/if}
       </dl>
+      {#if detail.quickLog?.photo}
+        {const { id: photo, width, height } = $derived(detail.quickLog.photo)}
+        <div class="overflow-hidden rounded-card">
+          <Picture src={workoutPicture(photo)} {width} {height} alt={t('quick.photo.alt')} />
+        </div>
+      {/if}
       {#if detail.gym}
-        <GymSets
-          gym={detail.gym}
-          editing={editingSets}
-          changed={(gym) => {
-            source.value = { ...detail, gym };
-          }}
-        />
+        {#if !guided}
+          <GymSets
+            gym={detail.gym}
+            editing={editingSets}
+            changed={(gym) => {
+              source.value = { ...detail, gym };
+            }}
+          />
+        {/if}
         <Button onclick={() => (editingSets = !editingSets)}>
-          {editingSets ? t('gym.set.edit.end') : t('gym.set.edit')}
+          {t(editingSets ? 'gym.set.edit.end' : guided ? 'guided.numbers' : 'gym.set.edit')}
         </Button>
       {/if}
-      {#if detail.gym?.exercises.some(({ sets }) => sets.length)}<Review sessionId={id} {finished} />{/if}
+      {#if detail.gym?.exercises.some(({ sets }) => sets.some(({ reps }) => reps !== null))}<Review
+          sessionId={id}
+          {finished}
+        />{/if}
       {#if activity.source === 'GPS'}<RunDetail {id} />{/if}
       <ActivityOrigin {activity} changed={fitness.changed} />
-      <Button onclick={() => void router.push({ name: 'activity-edit', id })}>{t('activity.edit')}</Button>
+      <Button onclick={() => void router.push({ name: detail.quickLog ? 'quick-log' : 'activity-edit', id })}>
+        {t('activity.edit')}
+      </Button>
       {#if detail.canDelete}
         <Button kind="quiet" busy={action.busy} onclick={remove}>{t('activity.delete')}</Button>
       {/if}

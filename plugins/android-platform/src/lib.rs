@@ -219,6 +219,11 @@ impl<R: Runtime> AndroidPlatform<R> {
         self.call("themeShow", serde_json::json!({ "dark": dark })).await
     }
 
+    /// While the app is in front, the screen does not turn off by itself.
+    pub async fn screen_keep_on(&self, on: bool) -> Result<(), PlatformError> {
+        self.call("screenKeepOn", serde_json::json!({ "on": on })).await
+    }
+
     pub async fn health_state(&self) -> Result<HealthState, PlatformError> {
         self.call("healthState", Nothing {}).await
     }

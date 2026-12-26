@@ -1,7 +1,7 @@
 //! Finished activities: entering, reading, changing and deleting them.
 
 use fitness_contracts::{
-    ActivityDetail, ActivityDto, ActivityRequest, CreateActivityRequest, EditScope, SourceKind,
+    ActivityDetail, ActivityDto, ActivityRequest, CreateActivityRequest, EditScope, SessionType, SourceKind,
     UpdateActivityRequest,
 };
 use fitness_domain::{
@@ -16,13 +16,15 @@ use crate::{
     CoreError, Now, Storage, gym,
     overlap::{delete_session, resolve},
     plans,
+    quick_log::quick_log,
     storage::{complete_activity, find_activity, insert_activity},
     text::name,
     workouts::occurrence,
 };
 
-fn scope(source: SourceKind) -> EditScope {
-    match source {
+fn scope(activity: &ActivityDto) -> EditScope {
+    match activity.source {
+        _ if activity.session_type == Some(SessionType::QuickLog) => EditScope::QuickLog,
         SourceKind::Manual | SourceKind::Timer => EditScope::All,
         SourceKind::Gym => EditScope::Gym,
         SourceKind::Gps => EditScope::Words,
@@ -58,11 +60,12 @@ pub(crate) async fn detail(
     );
     let distance = activity.distance_m.filter(|_| has_pace);
     Ok(ActivityDetail {
-        edit: scope(activity.source),
+        edit: scope(&activity),
         can_delete: true,
         pace_s_per_km: distance.and_then(|m| average_pace_s_per_km(measured, m)),
         occurrence: occurrence(plan.as_deref(), original)?,
         gym,
+        quick_log: quick_log(connection, id).await?,
         activity,
     })
 }
@@ -119,7 +122,7 @@ pub async fn activity_update(
     let id = request.id;
     let mut tx = storage.writer().begin().await?;
     let old = find_activity(&mut tx, id).await?;
-    let scope = scope(old.source);
+    let scope = scope(&old);
     let same_kind = (request.activity_type, request.distance_m) == (old.activity_type, old.distance_m);
     let same_time = (request.started_at_ms, request.utc_offset_minutes, request.active_ms)
         == (old.started_at_ms, old.utc_offset_minutes, old.active_ms);
@@ -129,6 +132,8 @@ pub async fn activity_update(
         EditScope::Gym => same_kind,
         EditScope::Words => same_kind && same_time,
         EditScope::Notes => same_kind && same_time && same_title,
+        // Has a command of its own.
+        EditScope::QuickLog => false,
     };
     if !is_allowed {
         return Err(CoreError::ConflictIn("source", "locked"));

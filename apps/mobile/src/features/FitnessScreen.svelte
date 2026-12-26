@@ -13,6 +13,7 @@
   import ProblemsScreen from './data/ProblemsScreen.svelte';
   import Exercises from './gym/Exercises.svelte';
   import ExerciseView from './gym/ExerciseView.svelte';
+  import QuickLog from './gym/QuickLog.svelte';
   import Ready from './gym/Ready.svelte';
   import RoutineEdit from './gym/RoutineEdit.svelte';
   import Routines from './gym/Routines.svelte';
@@ -40,6 +41,7 @@
 {:else if route.name === 'activities'}<Activities />
 {:else if route.name === 'activity-view'}<ActivityView id={route.id} finished={route.finished} />
 {:else if route.name === 'activity-edit'}<ActivityEdit id={route.id} planned={route.planned} />
+{:else if route.name === 'quick-log'}<QuickLog id={route.id} planned={route.planned} />
 {:else if route.name === 'timer-start'}<TimerStart />
 {:else if route.name === 'routines'}<Routines />
 {:else if route.name === 'routine-edit'}<RoutineEdit id={route.id} />

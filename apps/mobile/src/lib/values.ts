@@ -55,9 +55,20 @@ export function exerciseName({ name, isCustom }: Exercise): string {
   return !isCustom && isMessageKey(key) ? t(key) : name;
 }
 
-/** `8 × 60 kg`, or only the repetitions when no weight was entered. */
+/** `8 × 60 kg`, only the repetitions without a weight, or that it was done without either. */
 export const setText = ({ reps, weightG }: Pick<GymSet, 'reps' | 'weightG'>): string =>
-  weightG === null ? plural('gym.set.reps', reps) : t('gym.set.value', { reps, weight: kilograms(weightG) });
+  reps === null
+    ? t('guided.set.plain')
+    : weightG === null
+      ? plural('gym.set.reps', reps)
+      : t('gym.set.value', { reps, weight: kilograms(weightG) });
+
+/** `1 h 15 min`, in whole minutes. */
+export function duration(ms: number): string {
+  const minutes = Math.round(ms / 60_000);
+  const [hours, rest] = [Math.floor(minutes / 60), minutes % 60];
+  return hours ? t('quick.hours', { hours, minutes: rest }) : t('plan.minutes', { count: rest });
+}
 
 /** Never "0 MB" for something. */
 export const megabytes = (bytes: number): string => `${formatNumber(Math.max(bytes / 1e6, 0.1), 1)} MB`;

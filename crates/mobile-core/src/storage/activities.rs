@@ -4,7 +4,7 @@ use sqlx::{FromRow, SqliteConnection};
 use uuid::Uuid;
 
 use super::Storage;
-use crate::CoreError;
+use crate::{CoreError, text::read_choice};
 
 const PAGE_SIZE: i64 = 50;
 
@@ -13,6 +13,7 @@ struct Row {
     id: String,
     activity_type: String,
     source: String,
+    session_type: Option<String>,
     source_app: Option<String>,
     title: Option<String>,
     started_at_ms: i64,
@@ -39,6 +40,7 @@ impl TryFrom<Row> for ActivityDto {
                 .ok_or(CoreError::Corrupt("activity type"))?
                 .into(),
             source: DataSource::parse(&row.source).ok_or(CoreError::Corrupt("source"))?.into(),
+            session_type: row.session_type.map(read_choice).transpose()?,
             source_app: row.source_app,
             title: row.title,
             started_at_ms: row.started_at_ms,

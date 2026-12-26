@@ -597,6 +597,18 @@
           "markdownDescription": "Enables the group_rename command without any pre-configured scope."
         },
         {
+          "description": "Enables the guided_set_done command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-guided-set-done",
+          "markdownDescription": "Enables the guided_set_done command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the guided_show command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-guided-show",
+          "markdownDescription": "Enables the guided_show command without any pre-configured scope."
+        },
+        {
           "description": "Enables the gym_exercise_add command without any pre-configured scope.",
           "type": "string",
           "const": "allow-gym-exercise-add",
@@ -903,6 +915,12 @@
           "markdownDescription": "Enables the program_list command without any pre-configured scope."
         },
         {
+          "description": "Enables the quick_log_save command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-quick-log-save",
+          "markdownDescription": "Enables the quick_log_save command without any pre-configured scope."
+        },
+        {
           "description": "Enables the reaction_set command without any pre-configured scope.",
           "type": "string",
           "const": "allow-reaction-set",
@@ -1051,6 +1069,12 @@
           "type": "string",
           "const": "allow-schedule-save",
           "markdownDescription": "Enables the schedule_save command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the screen_keep_on command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-screen-keep-on",
+          "markdownDescription": "Enables the screen_keep_on command without any pre-configured scope."
         },
         {
           "description": "Enables the session_current command without any pre-configured scope.",
@@ -1545,6 +1569,18 @@
           "markdownDescription": "Denies the group_rename command without any pre-configured scope."
         },
         {
+          "description": "Denies the guided_set_done command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-guided-set-done",
+          "markdownDescription": "Denies the guided_set_done command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the guided_show command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-guided-show",
+          "markdownDescription": "Denies the guided_show command without any pre-configured scope."
+        },
+        {
           "description": "Denies the gym_exercise_add command without any pre-configured scope.",
           "type": "string",
           "const": "deny-gym-exercise-add",
@@ -1851,6 +1887,12 @@
           "markdownDescription": "Denies the program_list command without any pre-configured scope."
         },
         {
+          "description": "Denies the quick_log_save command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-quick-log-save",
+          "markdownDescription": "Denies the quick_log_save command without any pre-configured scope."
+        },
+        {
           "description": "Denies the reaction_set command without any pre-configured scope.",
           "type": "string",
           "const": "deny-reaction-set",
@@ -1999,6 +2041,12 @@
           "type": "string",
           "const": "deny-schedule-save",
           "markdownDescription": "Denies the schedule_save command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the screen_keep_on command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-screen-keep-on",
+          "markdownDescription": "Denies the screen_keep_on command without any pre-configured scope."
         },
         {
           "description": "Denies the session_current command without any pre-configured scope.",

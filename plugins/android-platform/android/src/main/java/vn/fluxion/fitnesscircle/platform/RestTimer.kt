@@ -8,9 +8,13 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.os.VibrationAttributes
+import android.os.VibrationEffect
+import android.os.Vibrator
 import androidx.core.app.NotificationCompat
 
 /**
@@ -64,11 +68,30 @@ internal object RestTimer {
         if (currentEnd != null && currentEnd != end) return
         hide(context)
         if (SystemClock.elapsedRealtime() - end > LATE_MS) return
+        if (!isHeard(context)) vibrate(context)
         notify(context, OVER, R.string.rest_over_channel, NotificationManager.IMPORTANCE_HIGH) {
             setContentTitle(context.getString(R.string.rest_over))
             setAutoCancel(true)
             setTimeoutAfter(OVER_SHOWN_MS)
             setCategory(Notification.CATEGORY_ALARM)
+        }
+    }
+
+    /** False after the person refused notifications, or turned off this kind. */
+    private fun isHeard(context: Context): Boolean {
+        val manager = context.getSystemService(NotificationManager::class.java)
+        val importance = manager.getNotificationChannel(OVER)?.importance
+        return manager.areNotificationsEnabled() && importance != NotificationManager.IMPORTANCE_NONE
+    }
+
+    /** Android allows it below version 13 only while the app is in front. */
+    private fun vibrate(context: Context) {
+        val vibrator = context.getSystemService(Vibrator::class.java) ?: return
+        val twice = VibrationEffect.createWaveform(longArrayOf(0, 400, 200, 400), -1)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            vibrator.vibrate(twice, VibrationAttributes.createForUsage(VibrationAttributes.USAGE_ALARM))
+        } else {
+            vibrator.vibrate(twice)
         }
     }
 

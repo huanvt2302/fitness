@@ -301,6 +301,7 @@ const routes: { [Name in Route['name']]: Extract<Route, { name: Name }> | Route 
   'data-import': { name: 'data-import' },
   problems: { name: 'problems' },
   'activity-view': { name: 'activity-view', id: 'a1' },
+  'quick-log': { name: 'quick-log', id: null },
   exercise: { name: 'exercise', id: 'own' },
   'activity-edit': { name: 'activity-edit', id: 'a1' },
   'routine-edit': { name: 'routine-edit', id: 'r1' },
@@ -356,7 +357,7 @@ test.each(
 )('%s has names, headings and the focus (%s)', async (_, language, route) => {
   await open('SIGNED_IN', {
     ...handlers,
-    settings_get: () => ({ language: language === 'en' ? 'EN' : 'VI', theme: 'SYSTEM' }),
+    settings_get: () => ({ language: language === 'en' ? 'EN' : 'VI', theme: 'SYSTEM', keepScreenOn: false }),
   });
   useLanguage(language === 'en' ? 'EN' : 'VI');
   await waitFor(() => expect(current().querySelector('h1')).not.toBeNull());

@@ -8,7 +8,7 @@ use fitness_contracts::{
     CoachDone, CoachDraft, CoachLanguage, CoachPlan, CoachPlanBody, CoachPlanDay, CoachProfile, CoachReview,
     CoachReviewBody, CoachSavePlanRequest, CoachSet, CoachView, CoachWeight, CoachWorkout,
     CoachWorkoutRequest, CoachWorkoutReview, Exercise, GymSet, OccurrenceStatus, RoutineExercise,
-    RoutineSaveRequest, ScheduleSaveRequest,
+    RoutineSaveRequest, ScheduleSaveRequest, WorkoutExercise,
 };
 use jiff::{ToSpan, civil::Date};
 use sqlx::SqliteConnection;
@@ -113,7 +113,9 @@ async fn view(connection: &mut SqliteConnection, now: &Now) -> Result<CoachView,
     let rows: Vec<(String, Option<String>, String, bool)> = sqlx::query_as(
         "SELECT a.id, a.title, a.local_date, c.review IS NOT NULL FROM activity_sessions a
          LEFT JOIN coach_workouts c ON c.session_id = a.id
-         WHERE a.status = 'COMPLETED' AND a.source = 'GYM'
+         WHERE a.status = 'COMPLETED' AND a.source = 'GYM' AND (a.session_type IS NULL OR EXISTS (
+           SELECT 1 FROM workout_sets s JOIN workout_exercises w ON w.id = s.workout_exercise_id
+           WHERE w.session_id = a.id AND s.reps IS NOT NULL))
          ORDER BY a.started_at_ms DESC, a.id DESC LIMIT ?1",
     )
     .bind(SHOWN_WORKOUTS)
@@ -277,11 +279,13 @@ pub(crate) async fn workout_started(
     Ok(())
 }
 
-/// From now on what was really lifted is the better suggestion, until the next review.
+/// From now on what was really lifted is the better suggestion, until the next review. A guided workout does not say
+/// what that was.
 pub(crate) async fn workout_finished(tx: &mut SqliteConnection, session: Uuid) -> Result<(), CoreError> {
     sqlx::query(
         "DELETE FROM coach_weights WHERE routine_id = (SELECT routine_id FROM coach_workouts WHERE session_id = ?1)
-           AND exercise_id IN (SELECT exercise_id FROM workout_exercises WHERE session_id = ?1)",
+           AND exercise_id IN (SELECT w.exercise_id FROM workout_exercises w
+             JOIN workout_sets s ON s.workout_exercise_id = w.id WHERE w.session_id = ?1 AND s.reps IS NOT NULL)",
     )
     .bind(session.to_string())
     .execute(tx)
@@ -354,8 +358,9 @@ impl Names {
     }
 }
 
+/// The server knows only sets with repetitions.
 fn sets(sets: &[GymSet]) -> Vec<CoachSet> {
-    sets.iter().map(|set| CoachSet { reps: set.reps, weight_g: set.weight_g }).collect()
+    sets.iter().filter_map(|set| Some(CoachSet { reps: set.reps?, weight_g: set.weight_g })).collect()
 }
 
 /// Exactly what is sent for a review.
@@ -380,7 +385,12 @@ async fn body(
     let mut names = Names::default();
     let mut exercises = Vec::new();
     let workout = gym::workout(connection, now, session).await?;
-    for done in &workout.exercises {
+    let is_told = |done: &&WorkoutExercise| done.sets.iter().any(|set| set.reps.is_some());
+    if !workout.exercises.is_empty() && !workout.exercises.iter().any(|done| is_told(&done)) {
+        return Err(CoreError::ConflictIn("workout", "noDetails"));
+    }
+    // Without sets an exercise looks as if it was left out, and this one was done.
+    for done in workout.exercises.iter().filter(is_told) {
         let before = gym::last_sets(connection, &done.exercise.id.to_string(), started_at_ms).await?;
         exercises.push(CoachDone {
             exercise: names.of(&done.exercise),

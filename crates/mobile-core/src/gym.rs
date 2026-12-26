@@ -1,11 +1,15 @@
 //! Exercises, routines, and the exercises and sets of a gym workout.
 
 use fitness_contracts::{
-    Exercise, ExerciseHistory, ExercisePoint, ExerciseRequest, ExerciseSaveRequest, GymExerciseAddRequest,
-    GymExerciseRemoveRequest, GymRestRequest, GymSet, GymSetRequest, GymSetSaveRequest, GymWorkout,
-    RecordSet, Routine, RoutineExercise, RoutineRequest, RoutineSaveRequest, WorkoutExercise,
+    Exercise, ExerciseHistory, ExercisePoint, ExerciseRequest, ExerciseSaveRequest, GuidedSetRequest,
+    GuidedShowRequest, GymExerciseAddRequest, GymExerciseRemoveRequest, GymRestRequest, GymSet,
+    GymSetRequest, GymSetSaveRequest, GymWorkout, RecordSet, Routine, RoutineExercise, RoutineRequest,
+    RoutineSaveRequest, SessionType, WorkoutExercise,
 };
-use fitness_domain::gym::{DoneSet, heaviest, most_reps};
+use fitness_domain::{
+    guided::{is_complete, next_open},
+    gym::{DoneSet, heaviest, most_reps},
+};
 use sqlx::SqliteConnection;
 use uuid::Uuid;
 
@@ -113,7 +117,7 @@ pub(crate) struct PastSet {
     set: DoneSet,
 }
 
-/// All sets of an exercise in completed workouts, oldest workout first.
+/// All sets with repetitions of an exercise in completed workouts, oldest workout first.
 pub(crate) async fn past_sets(
     connection: &mut SqliteConnection,
     exercise_id: Uuid,
@@ -122,7 +126,7 @@ pub(crate) async fn past_sets(
         "SELECT a.id, a.local_date, s.reps, s.weight_g, s.completed_at_ms
          FROM workout_sets s JOIN workout_exercises w ON w.id = s.workout_exercise_id
            JOIN activity_sessions a ON a.id = w.session_id
-         WHERE w.exercise_id = ?1 AND a.status = 'COMPLETED'
+         WHERE w.exercise_id = ?1 AND a.status = 'COMPLETED' AND s.reps IS NOT NULL
          ORDER BY a.started_at_ms, a.id, w.position, s.position",
     )
     .bind(exercise_id.to_string())
@@ -400,7 +404,7 @@ async fn sets_of(
     connection: &mut SqliteConnection,
     workout_exercise: &str,
 ) -> Result<Vec<GymSet>, CoreError> {
-    let rows: Vec<(String, u32, Option<i64>, i64)> = sqlx::query_as(
+    let rows: Vec<(String, Option<u32>, Option<i64>, i64)> = sqlx::query_as(
         "SELECT id, reps, weight_g, completed_at_ms FROM workout_sets
          WHERE workout_exercise_id = ?1 ORDER BY position",
     )
@@ -414,7 +418,7 @@ async fn sets_of(
         .collect()
 }
 
-/// The sets of the last completed workout with this exercise that began before this moment.
+/// The sets of the last completed workout before this moment that says how often this exercise was repeated.
 pub(crate) async fn last_sets(
     connection: &mut SqliteConnection,
     exercise: &str,
@@ -423,7 +427,7 @@ pub(crate) async fn last_sets(
     let last: Option<String> = sqlx::query_scalar(
         "SELECT w.id FROM workout_exercises w JOIN activity_sessions a ON a.id = w.session_id
          WHERE w.exercise_id = ?1 AND a.status = 'COMPLETED' AND a.started_at_ms < ?2
-           AND EXISTS (SELECT 1 FROM workout_sets s WHERE s.workout_exercise_id = w.id)
+           AND EXISTS (SELECT 1 FROM workout_sets s WHERE s.workout_exercise_id = w.id AND s.reps IS NOT NULL)
          ORDER BY a.started_at_ms DESC, a.id DESC, w.position LIMIT 1",
     )
     .bind(exercise)
@@ -431,15 +435,20 @@ pub(crate) async fn last_sets(
     .fetch_optional(&mut *connection)
     .await?;
     match last {
-        Some(last) => sets_of(connection, &last).await,
+        Some(last) => {
+            let sets = sets_of(connection, &last).await?;
+            Ok(sets.into_iter().filter(|set| set.reps.is_some()).collect())
+        }
         None => Ok(Vec::new()),
     }
 }
 
-/// The next set most likely repeats the one of last time, then the one before it.
+/// The next set most likely repeats the one of last time, then the one before it. Sets of today without numbers say
+/// nothing.
 fn suggestion(sets: &[GymSet], last: &[GymSet], target_reps: Option<u32>) -> (Option<u32>, Option<i64>) {
-    match last.get(sets.len()).or(sets.last()) {
-        Some(set) => (Some(set.reps), set.weight_g),
+    let before = sets.last().filter(|set| set.reps.is_some());
+    match last.get(sets.len()).or(before).or(last.last()) {
+        Some(set) => (set.reps, set.weight_g),
         None => (target_reps, None),
     }
 }
@@ -450,11 +459,13 @@ pub(crate) async fn workout(
     session: Uuid,
 ) -> Result<GymWorkout, CoreError> {
     let is_open = is_open(connection, session).await?;
-    let rest: Option<Option<i64>> =
-        sqlx::query_scalar("SELECT rest_ends_ms FROM open_timers WHERE session_id = ?1")
+    let session_type = session_type(connection, session).await?;
+    let timer: Option<(Option<i64>, Option<String>)> =
+        sqlx::query_as("SELECT rest_ends_ms, current_exercise_id FROM open_timers WHERE session_id = ?1")
             .bind(session.to_string())
             .fetch_optional(&mut *connection)
             .await?;
+    let (rest, current) = timer.unwrap_or_default();
     let rows: Vec<WorkoutRow> = sqlx::query_as(
         "SELECT w.id, w.exercise_id, e.name, e.muscle_group, e.is_custom, w.target_sets, w.target_reps, w.rest_seconds
          FROM workout_exercises w JOIN exercises e ON e.id = w.exercise_id
@@ -469,7 +480,9 @@ pub(crate) async fn workout(
         let (suggested_reps, suggested_weight_g) = if is_open {
             match coach::weight_for(connection, session, &row.exercise_id).await? {
                 // The first set follows the coach, and the next ones the set before.
-                Some(weight_g) if sets.is_empty() => (row.target_reps, Some(weight_g)),
+                Some(weight_g) if sets.iter().all(|set| set.reps.is_none()) => {
+                    (row.target_reps, Some(weight_g))
+                }
                 Some(_) => suggestion(&sets, &[], None),
                 None => {
                     let last = last_sets(connection, &row.exercise_id, i64::MAX).await?;
@@ -485,13 +498,39 @@ pub(crate) async fn workout(
             target_sets: row.target_sets,
             target_reps: row.target_reps,
             rest_seconds: row.rest_seconds,
+            is_complete: is_complete(sets.len(), row.target_sets),
             sets,
             suggested_reps,
             suggested_weight_g,
         });
     }
-    let rest_ends_at_ms = rest.flatten().filter(|end| *end > now.wall_ms);
-    Ok(GymWorkout { session_id: session, is_open, exercises, rest_ends_at_ms })
+    let rest_ends_at_ms = rest.filter(|end| *end > now.wall_ms);
+    let current_exercise_id = if is_open && session_type == Some(SessionType::GuidedWorkout) {
+        let open = exercises.iter().find(|exercise| !exercise.is_complete);
+        let stored = current.as_deref().map(id).transpose()?;
+        stored.or(open.or(exercises.first()).map(|exercise| exercise.id))
+    } else {
+        None
+    };
+    Ok(GymWorkout {
+        session_id: session,
+        is_open,
+        session_type,
+        current_exercise_id,
+        exercises,
+        rest_ends_at_ms,
+    })
+}
+
+pub(crate) async fn session_type(
+    connection: &mut SqliteConnection,
+    session: Uuid,
+) -> Result<Option<SessionType>, CoreError> {
+    let kind: Option<String> = sqlx::query_scalar("SELECT session_type FROM activity_sessions WHERE id = ?1")
+        .bind(session.to_string())
+        .fetch_one(connection)
+        .await?;
+    kind.map(read_choice).transpose()
 }
 
 /// Whether this gym workout is still open. Sets can also be changed after it is finished.
@@ -579,28 +618,113 @@ pub async fn gym_set_save(
             return Err(CoreError::NotFound);
         }
     } else {
-        let (count, next): (i64, i64) = sqlx::query_as(
-            "SELECT COUNT(*), COALESCE(MAX(position) + 1, 0) FROM workout_sets WHERE workout_exercise_id = ?1",
-        )
-        .bind(&place)
-        .fetch_one(&mut *tx)
-        .await?;
-        if count >= MAX_SETS {
-            return invalid("sets", "limit");
-        }
-        sqlx::query("INSERT INTO workout_sets VALUES (?1, ?2, ?3, ?4, ?5, ?6)")
-            .bind(Uuid::now_v7().to_string())
-            .bind(&place)
-            .bind(next)
-            .bind(request.reps)
-            .bind(request.weight_g)
-            .bind(now.wall_ms)
-            .execute(&mut *tx)
-            .await?;
+        add_set(&mut tx, now, &place, Some(request.reps), request.weight_g).await?;
         if is_open {
             set_rest(&mut tx, now, session, rest.unwrap_or(DEFAULT_REST_SECONDS)).await?;
         }
     }
+    let workout = workout(&mut tx, now, session).await?;
+    tx.commit().await?;
+    Ok(workout)
+}
+
+async fn add_set(
+    tx: &mut SqliteConnection,
+    now: &Now,
+    workout_exercise: &str,
+    reps: Option<u32>,
+    weight_g: Option<i64>,
+) -> Result<(), CoreError> {
+    let (count, next): (i64, i64) = sqlx::query_as(
+        "SELECT COUNT(*), COALESCE(MAX(position) + 1, 0) FROM workout_sets WHERE workout_exercise_id = ?1",
+    )
+    .bind(workout_exercise)
+    .fetch_one(&mut *tx)
+    .await?;
+    if count >= MAX_SETS {
+        return invalid("sets", "limit");
+    }
+    sqlx::query(
+        "INSERT INTO workout_sets (id, workout_exercise_id, position, reps, weight_g, completed_at_ms)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+    )
+    .bind(Uuid::now_v7().to_string())
+    .bind(workout_exercise)
+    .bind(next)
+    .bind(reps)
+    .bind(weight_g)
+    .bind(now.wall_ms)
+    .execute(tx)
+    .await?;
+    Ok(())
+}
+
+// Guided workout
+
+/// The open guided workout and the place of this exercise in it.
+async fn guided(
+    tx: &mut SqliteConnection,
+    now: &Now,
+    session: Uuid,
+    exercise: Uuid,
+) -> Result<(GymWorkout, usize), CoreError> {
+    let workout = workout(tx, now, session).await?;
+    let place = workout.exercises.iter().position(|one| one.id == exercise);
+    let is_guided = workout.is_open && workout.session_type == Some(SessionType::GuidedWorkout);
+    place.filter(|_| is_guided).map(|place| (workout, place)).ok_or(CoreError::NotFound)
+}
+
+async fn set_current(tx: &mut SqliteConnection, session: Uuid, exercise: Uuid) -> Result<(), CoreError> {
+    sqlx::query("UPDATE open_timers SET current_exercise_id = ?2 WHERE session_id = ?1")
+        .bind(session.to_string())
+        .bind(exercise.to_string())
+        .execute(tx)
+        .await?;
+    Ok(())
+}
+
+/// One tap: the set was done, and nothing is said about repetitions or weight. Then the rest begins, and after the
+/// last planned set the next exercise is shown.
+pub async fn guided_set_done(
+    storage: &Storage,
+    now: &Now,
+    request: GuidedSetRequest,
+) -> Result<GymWorkout, CoreError> {
+    let session = request.session_id;
+    let mut tx = storage.writer().begin().await?;
+    let (before, place) = guided(&mut tx, now, session, request.workout_exercise_id).await?;
+    let exercise = &before.exercises[place];
+    // Tapped twice, or the answer was lost.
+    if exercise.sets.len() >= request.number as usize {
+        return Ok(before);
+    }
+    add_set(&mut tx, now, &exercise.id.to_string(), None, None).await?;
+    let completed: Vec<bool> = before
+        .exercises
+        .iter()
+        .enumerate()
+        .map(|(n, one)| is_complete(one.sets.len() + usize::from(n == place), one.target_sets))
+        .collect();
+    let next = if completed[place] { next_open(place, &completed) } else { Some(place) };
+    set_current(&mut tx, session, before.exercises[next.unwrap_or(place)].id).await?;
+    let rest = exercise.rest_seconds.unwrap_or(DEFAULT_REST_SECONDS);
+    // Nothing comes after the last set.
+    set_rest(&mut tx, now, session, if next.is_some() { rest } else { 0 }).await?;
+    let workout = workout(&mut tx, now, session).await?;
+    tx.commit().await?;
+    Ok(workout)
+}
+
+/// Shows another exercise. It completes nothing, and a rest goes on.
+pub async fn guided_show(
+    storage: &Storage,
+    now: &Now,
+    request: GuidedShowRequest,
+) -> Result<GymWorkout, CoreError> {
+    let session = request.session_id;
+    let mut tx = storage.writer().begin().await?;
+    guided(&mut tx, now, session, request.workout_exercise_id).await?;
+    set_current(&mut tx, session, request.workout_exercise_id).await?;
     let workout = workout(&mut tx, now, session).await?;
     tx.commit().await?;
     Ok(workout)
@@ -613,17 +737,21 @@ pub async fn gym_set_delete(
 ) -> Result<GymWorkout, CoreError> {
     let session = request.session_id;
     let mut tx = storage.writer().begin().await?;
-    is_open(&mut tx, session).await?;
-    let done = sqlx::query(
+    let is_open = is_open(&mut tx, session).await?;
+    let from: Option<String> = sqlx::query_scalar(
         "DELETE FROM workout_sets WHERE id = ?1
-           AND workout_exercise_id IN (SELECT id FROM workout_exercises WHERE session_id = ?2)",
+           AND workout_exercise_id IN (SELECT id FROM workout_exercises WHERE session_id = ?2)
+         RETURNING workout_exercise_id",
     )
     .bind(request.set_id.to_string())
     .bind(session.to_string())
-    .execute(&mut *tx)
+    .fetch_optional(&mut *tx)
     .await?;
-    if done.rows_affected() == 0 {
-        return Err(CoreError::NotFound);
+    let from = id(&from.ok_or(CoreError::NotFound)?)?;
+    if is_open && session_type(&mut tx, session).await? == Some(SessionType::GuidedWorkout) {
+        // The set was a mistake, so its rest is one too, and it can be done again.
+        set_rest(&mut tx, now, session, 0).await?;
+        set_current(&mut tx, session, from).await?;
     }
     let workout = workout(&mut tx, now, session).await?;
     tx.commit().await?;
@@ -631,7 +759,7 @@ pub async fn gym_set_delete(
 }
 
 /// 0 ends the rest.
-async fn set_rest(
+pub(crate) async fn set_rest(
     tx: &mut SqliteConnection,
     now: &Now,
     session: Uuid,

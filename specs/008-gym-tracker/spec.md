@@ -8,6 +8,8 @@
 
 **Feature ID**: F09 (Gym Workout Tracker)
 
+**Changed**: 2026-12-26 by [F32](../030-guided-workout/spec.md). The guided workout is the usual way to train, and a quick log writes one down afterwards. What this file describes is the detailed workout, which stays as a choice. FR-004 and FR-005 changed, and FR-011 was added.
+
 **Input**: "hãy implement các phase còn lại", and the [shared Phase 2 design](../phase-2-design.md). The design takes precedence over this file.
 
 ## Objective
@@ -87,13 +89,14 @@ An is the signed-in person.
 - **FR-001**: The app MUST contain the 40 exercises of the design in English and Vietnamese, with its own plain names and no third-party pictures or text.
 - **FR-002**: People MUST be able to add, rename, group and archive own exercises. Built-in ones MUST NOT change.
 - **FR-003**: People MUST be able to make, change, order, start and archive routines with targets and rest times.
-- **FR-004**: Each set MUST be saved when it is marked as done, with 1 to 1,000 repetitions and an optional weight up to 1,000 kg.
-- **FR-005**: The next set MUST be suggested by the rule of the design. The rule MUST be in Rust.
+- **FR-004**: Each set MUST be saved when it is marked as done. Repetitions (1 to 1,000) and weight (up to 1,000 kg, only together with repetitions) are optional in the data. The detailed workout asks for repetitions, the guided one for nothing.
+- **FR-005**: The next set MUST be suggested by the rule of the design. The rule MUST be in Rust and look only at sets with repetitions.
 - **FR-006**: Sets MUST be changeable and deletable during and after the workout.
 - **FR-007**: A workout MUST survive the end of the process and a restart without a question.
 - **FR-008**: A rest MUST start after a new set, and MUST be changeable and stoppable. Its notification MUST NOT name an exercise or a weight.
 - **FR-009**: Changing or archiving a routine or exercise MUST NOT change finished workouts.
 - **FR-010**: Refusing notifications MUST NOT limit recording.
+- **FR-011**: Workouts recorded before F32 MUST stay as they were, also an open one.
 
 ### Non-Functional Requirements
 
@@ -116,4 +119,4 @@ An is the signed-in person.
 
 ## Out of Scope
 
-Timed exercises, supersets, pounds, pictures, instructions, advice on weights, estimated maximums.
+Timed exercises, supersets, pounds, pictures (came with F26), instructions, advice on weights, estimated maximums.

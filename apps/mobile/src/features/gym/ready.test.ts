@@ -42,6 +42,7 @@ test('a day without a plan shows a whole workout, and two taps start it', async 
       routineId: null,
       occurrence: null,
       title: 'Whole body A',
+      sessionType: 'GUIDED_WORKOUT',
       exercises: [target('squat'), target('bench')],
     },
   ]);
@@ -75,6 +76,18 @@ test('everything can be changed before the start', async () => {
   ]);
 });
 
+test('weights and repetitions can still be recorded, and the screen can be kept on', async () => {
+  const app = await openReady();
+  await fireEvent.click(await page().findByRole('switch', { name: 'Keep screen on' }));
+  await waitFor(() => expect(page().getByRole('switch', { name: 'Keep screen on' })).toBeChecked());
+  expect(app.asked('settings_update')).toMatchObject([{ keepScreenOn: true }]);
+  await tap('Record weights and repetitions');
+  await title('Gym');
+  expect(app.asked('gym_start')).toMatchObject([
+    { sessionType: null, exercises: [target('squat'), target('bench')] },
+  ]);
+});
+
 test('another workout can be chosen, and none too', async () => {
   const app = await openReady();
   await tap('Another workout');
@@ -82,7 +95,7 @@ test('another workout can be chosen, and none too', async () => {
   await waitFor(() => expect(page().getByText('1 exercise')).toBeInTheDocument());
   await tap('Start without exercises');
   await title('Gym');
-  expect(app.asked('gym_start')).toMatchObject([{ exercises: [], title: 'Upper body' }]);
+  expect(app.asked('gym_start')).toMatchObject([{ exercises: [], title: 'Upper body', sessionType: null }]);
 });
 
 test('a wrong number opens its exercise and nothing is lost', async () => {

@@ -50,3 +50,7 @@ The migration, types and commands come from T001 of [007](../007-activity-tracki
 - [ ] T009 **Owner**: check the rest signal on a real phone with the screen off (SC-004)
   - Depends on: T006. Covers: SC-004.
   - Accepted when: the delays are recorded in `docs/DEVICE_COMPATIBILITY.md`.
+
+## Changed by F32
+
+The work for the guided workout, the quick log and optional repetitions is in the [tasks of F32](../030-guided-workout/tasks.md).

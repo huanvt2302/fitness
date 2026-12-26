@@ -13,6 +13,7 @@ permission android.permission.FOREGROUND_SERVICE_LOCATION
 permission android.permission.INTERNET
 permission android.permission.POST_NOTIFICATIONS
 permission android.permission.RECEIVE_BOOT_COMPLETED
+permission android.permission.VIBRATE
 permission android.permission.WAKE_LOCK
 permission android.permission.health.READ_DISTANCE
 permission android.permission.health.READ_EXERCISE

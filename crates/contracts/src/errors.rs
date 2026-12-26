@@ -65,8 +65,11 @@ pub const FIELD_ERRORS: &[(&str, &str)] = &[
     ("endDate", "invalid"),
     ("endDate", "outOfRange"),
     ("endedAt", "beforeStart"),
+    ("endedAt", "inFuture"),
     ("endedAt", "outOfRange"),
+    ("endedAt", "overHalfDay"),
     ("endedAt", "tooLong"),
+    ("endedAt", "tooShort"),
     ("event", "limit"),
     ("event", "past"),
     ("exercises", "limit"),
@@ -141,6 +144,7 @@ pub const FIELD_ERRORS: &[(&str, &str)] = &[
     ("schedule", "limit"),
     ("schedule", "past"),
     ("seconds", "outOfRange"),
+    ("sessionType", "invalid"),
     ("sets", "limit"),
     ("signIn", "notConfigured"),
     ("source", "locked"),
@@ -177,6 +181,7 @@ pub const FIELD_ERRORS: &[(&str, &str)] = &[
     ("widget", "unavailable"),
     ("wordsRevision", "outdated"),
     ("workout", "empty"),
+    ("workout", "noDetails"),
     ("workout", "open"),
 ];
 

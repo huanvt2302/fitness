@@ -50,8 +50,8 @@ test('language and theme change at once, also before signing in', async () => {
   await fireEvent.click(page().getByRole('radio', { name: 'Tối' }));
   await waitFor(() => expect(document.documentElement.dataset.theme).toBe('dark'));
   expect(app.asked('settings_update')).toEqual([
-    { language: 'VI', theme: 'SYSTEM' },
-    { language: 'VI', theme: 'DARK' },
+    { language: 'VI', theme: 'SYSTEM', keepScreenOn: false },
+    { language: 'VI', theme: 'DARK', keepScreenOn: false },
   ]);
 });
 
@@ -332,8 +332,8 @@ test('of quick choices the last one is saved, also when an earlier one is still 
   await waitFor(() => expect(document.documentElement.dataset.theme).toBe('dark'));
   expect(page().getByRole('radio', { name: 'Dark' })).toBeChecked();
   expect(app.asked('settings_update')).toEqual([
-    { language: 'EN', theme: 'SYSTEM' },
-    { language: 'EN', theme: 'DARK' },
+    { language: 'EN', theme: 'SYSTEM', keepScreenOn: false },
+    { language: 'EN', theme: 'DARK', keepScreenOn: false },
   ]);
 });
 

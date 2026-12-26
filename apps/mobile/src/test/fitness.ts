@@ -36,6 +36,7 @@ export const inWorkout = (exercise: Exercise, changes: Partial<WorkoutExercise> 
   targetReps: 8,
   restSeconds: 90,
   sets: [],
+  isComplete: false,
   suggestedReps: 8,
   suggestedWeightG: 60_000,
   ...changes,
@@ -44,6 +45,8 @@ export const inWorkout = (exercise: Exercise, changes: Partial<WorkoutExercise> 
 export const gym = (...exercises: WorkoutExercise[]): GymWorkout => ({
   sessionId: 's1',
   isOpen: true,
+  sessionType: null,
+  currentExerciseId: null,
   exercises,
   restEndsAtMs: null,
 });
@@ -86,6 +89,7 @@ export const activity = (changes: Partial<Activity> = {}): Activity => ({
   id: 'a1',
   activityType: 'RUNNING',
   source: 'MANUAL',
+  sessionType: null,
   sourceApp: null,
   title: 'Morning run',
   startedAtMs: Date.parse('2027-01-04T00:30:15.250Z'),
@@ -109,6 +113,7 @@ export const detail = (
   paceSPerKm: null,
   occurrence: null,
   gym: null,
+  quickLog: null,
   ...more,
 });
 

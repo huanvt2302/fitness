@@ -4,8 +4,9 @@ mod common;
 use common::Phone;
 use fitness_contracts::{ErrorCode, IpcError, Language, Settings, Theme};
 
-const FOLLOW_PHONE: Settings = Settings { language: Language::System, theme: Theme::System };
-const CHOSEN: Settings = Settings { language: Language::Vi, theme: Theme::Dark };
+const FOLLOW_PHONE: Settings =
+    Settings { language: Language::System, theme: Theme::System, keep_screen_on: false };
+const CHOSEN: Settings = Settings { language: Language::Vi, theme: Theme::Dark, keep_screen_on: true };
 
 #[tokio::test]
 async fn settings_belong_to_the_phone() {

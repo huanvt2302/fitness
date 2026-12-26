@@ -3,7 +3,7 @@
 
 use fitness_contracts::{
     ActiveSession, ActivityDetail, GymStartRequest, OccurrenceRef, RunState, SessionFinishRequest,
-    SessionRequest, TimerStartRequest,
+    SessionRequest, SessionType, TimerStartRequest,
 };
 use fitness_domain::{
     Activity, ActivityType, DataSource, NewActivity,
@@ -20,7 +20,7 @@ use crate::{
     overlap::resolve,
     plans,
     storage::complete_activity,
-    text::{id, invalid, name},
+    text::{choice, id, invalid, name},
 };
 
 /// At most one run, timer or gym workout is open.
@@ -243,6 +243,12 @@ pub async fn gym_start(
     now: &Now,
     request: GymStartRequest,
 ) -> Result<ActiveSession, CoreError> {
+    let is_guided = match request.session_type {
+        None => false,
+        Some(SessionType::GuidedWorkout) => true,
+        // It is written down afterwards.
+        Some(SessionType::QuickLog) => return invalid("sessionType", "invalid"),
+    };
     let mut tx = storage.writer().begin().await?;
     let planned = planned_title(&mut tx, now, request.occurrence.as_ref()).await?;
     let title = match request.routine_id {
@@ -265,8 +271,19 @@ pub async fn gym_start(
     if let Some(routine) = request.routine_id {
         coach::workout_started(&mut tx, id, routine).await?;
     }
+    if let Some(kind) = &request.session_type {
+        sqlx::query("UPDATE activity_sessions SET session_type = ?2 WHERE id = ?1")
+            .bind(id.to_string())
+            .bind(choice(kind)?)
+            .execute(&mut *tx)
+            .await?;
+    }
     let open = expect(&mut tx, now, id).await?;
     let session = view(&mut tx, now, open).await?;
+    // There would be nothing to show.
+    if is_guided && session.gym.as_ref().is_none_or(|gym| gym.exercises.is_empty()) {
+        return invalid("exercises", "required");
+    }
     tx.commit().await?;
     Ok(session)
 }
@@ -280,6 +297,10 @@ async fn set_running(
     let mut tx = storage.writer().begin().await?;
     let mut open = expect(&mut tx, now, id).await?;
     open.watch.set_running(running, now.reading());
+    // A countdown would call the person back from a pause.
+    if !running && gym::session_type(&mut tx, id).await? == Some(SessionType::GuidedWorkout) {
+        gym::set_rest(&mut tx, now, id, 0).await?;
+    }
     save_watch(&mut tx, id, &open.watch, now).await?;
     let session = view(&mut tx, now, open).await?;
     tx.commit().await?;

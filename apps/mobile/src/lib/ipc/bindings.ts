@@ -25,7 +25,7 @@ export type CreateActivityRequest = { activityType: ActivityType, title: string 
  * The planned workout that this fulfils.
  */
 occurrence: OccurrenceRef | null, };
-export type Activity = { id: string, activityType: ActivityType, source: DataSource, 
+export type Activity = { id: string, activityType: ActivityType, source: DataSource, sessionType: SessionType | null, 
 /**
  * The app that supplied an imported activity.
  */
@@ -284,9 +284,15 @@ export type ReportReason = "HARASSMENT" | "SEXUAL" | "VIOLENCE" | "SELF_HARM" | 
 export type ReportRequest = { targetKind: ReportTarget, targetId: string, reason: ReportReason, details: string | null, };
 export type Language = "SYSTEM" | "EN" | "VI";
 export type Theme = "SYSTEM" | "LIGHT" | "DARK";
-export type Settings = { language: Language, theme: Theme, };
+export type Settings = { language: Language, theme: Theme, 
+/**
+ * During a guided workout. Missing in the file of an earlier version.
+ */
+keepScreenOn: boolean, };
+export type KeepOnRequest = { on: boolean, };
 export type AppEvent = "SESSION_CHANGED" | "SESSION_ENDED" | "APP_STOPPED" | "ACCOUNT_DELETING" | "DELETION_REFUSED" | "POSTS_CHANGED" | "PLAN_CHANGED";
-export type EditScope = "ALL" | "GYM" | "WORDS" | "NOTES";
+export type EditScope = "ALL" | "GYM" | "WORDS" | "NOTES" | "QUICK_LOG";
+export type SessionType = "GUIDED_WORKOUT" | "QUICK_LOG";
 export type MuscleGroup = "CHEST" | "BACK" | "LEGS" | "SHOULDERS" | "ARMS" | "CORE" | "FULL_BODY";
 export type OccurrenceStatus = "PLANNED" | "IN_PROGRESS" | "DONE" | "SKIPPED" | "REST" | "PAST";
 export type OccurrenceAction = "SKIP" | "MOVE" | "DONE" | "RESTORE";
@@ -305,12 +311,17 @@ export type ExerciseSaveRequest = { id: string | null, name: string, muscleGroup
 export type RoutineRequest = { id: string, };
 export type RoutineExercise = { exerciseId: string, targetSets: number | null, targetReps: number | null, restSeconds: number | null, };
 export type RoutineSaveRequest = { id: string | null, name: string, exercises: Array<RoutineExercise>, };
-export type GymStartRequest = { routineId: string | null, occurrence: OccurrenceRef | null, utcOffsetMinutes: number, exercises: Array<RoutineExercise> | null, title: string | null, };
+export type GymStartRequest = { routineId: string | null, occurrence: OccurrenceRef | null, utcOffsetMinutes: number, exercises: Array<RoutineExercise> | null, title: string | null, sessionType: SessionType | null, };
 export type GymExerciseAddRequest = { sessionId: string, exercises: Array<RoutineExercise>, };
 export type GymExerciseRemoveRequest = { sessionId: string, workoutExerciseId: string, };
 export type GymSetSaveRequest = { sessionId: string, workoutExerciseId: string, setId: string | null, reps: number, weightG: number | null, };
 export type GymSetRequest = { sessionId: string, setId: string, };
 export type GymRestRequest = { sessionId: string, seconds: number, };
+export type GuidedSetRequest = { sessionId: string, workoutExerciseId: string, number: number, };
+export type GuidedShowRequest = { sessionId: string, workoutExerciseId: string, };
+export type QuickLogRequest = { id: string | null, startedAtMs: number, endedAtMs: number, utcOffsetMinutes: number, muscles: Array<MuscleGroup>, notes: string | null, photoDraftId: string | null, removePhoto: boolean, occurrence: OccurrenceRef | null, };
+export type QuickLog = { muscles: Array<MuscleGroup>, photo: WorkoutPhoto | null, };
+export type WorkoutPhoto = { id: string, width: number, height: number, };
 export type ScheduleSaveRequest = { id: string | null, title: string, activityType: ActivityType, routineId: string | null, isRestDay: boolean, startDate: string, endDate: string | null, localTime: string, weekdays: Array<number>, plannedMinutes: number | null, reminderMinutesBefore: number | null, };
 export type ScheduleRequest = { id: string, };
 export type PlanRequest = { fromDate: string, toDate: string, };
@@ -323,13 +334,13 @@ export type GoalSaveRequest = { kind: GoalKind, target: number, paused: boolean,
 export type HabitRequest = { id: string, };
 export type HabitSaveRequest = { id: string | null, name: string, daysPerWeek: number, };
 export type HabitCheckRequest = { id: string, date: string, done: boolean, };
-export type ActivityDetail = { activity: Activity, edit: EditScope, canDelete: boolean, paceSPerKm: number | null, occurrence: OccurrenceRef | null, gym: GymWorkout | null, };
+export type ActivityDetail = { activity: Activity, edit: EditScope, canDelete: boolean, paceSPerKm: number | null, occurrence: OccurrenceRef | null, gym: GymWorkout | null, quickLog: QuickLog | null, };
 export type ActiveSession = { sessionId: string, source: DataSource, activityType: ActivityType, title: string | null, state: RunState, startedAtMs: number, activeMs: number, timeUncertain: boolean, occurrence: OccurrenceRef | null, gym: GymWorkout | null, };
 export type Exercise = { id: string, name: string, muscleGroup: MuscleGroup, isCustom: boolean, };
 export type Routine = { id: string, name: string, exercises: Array<RoutineExercise>, };
-export type GymSet = { id: string, reps: number, weightG: number | null, completedAtMs: number, };
-export type WorkoutExercise = { id: string, exercise: Exercise, targetSets: number | null, targetReps: number | null, restSeconds: number | null, sets: Array<GymSet>, suggestedReps: number | null, suggestedWeightG: number | null, };
-export type GymWorkout = { sessionId: string, isOpen: boolean, exercises: Array<WorkoutExercise>, restEndsAtMs: number | null, };
+export type GymSet = { id: string, reps: number | null, weightG: number | null, completedAtMs: number, };
+export type WorkoutExercise = { id: string, exercise: Exercise, targetSets: number | null, targetReps: number | null, restSeconds: number | null, sets: Array<GymSet>, isComplete: boolean, suggestedReps: number | null, suggestedWeightG: number | null, };
+export type GymWorkout = { sessionId: string, isOpen: boolean, sessionType: SessionType | null, currentExerciseId: string | null, exercises: Array<WorkoutExercise>, restEndsAtMs: number | null, };
 export type RecordSet = { sessionId: string, date: string, reps: number, weightG: number | null, };
 export type ExercisePoint = { sessionId: string, date: string, sets: number, topReps: number, topWeightG: number | null, };
 export type ExerciseHistory = { exercise: Exercise, heaviest: RecordSet | null, mostReps: RecordSet | null, points: Array<ExercisePoint>, };
@@ -558,6 +569,9 @@ export type Commands = {
   gym_set_save: { request: GymSetSaveRequest; response: GymWorkout };
   gym_set_delete: { request: GymSetRequest; response: GymWorkout };
   gym_rest: { request: GymRestRequest; response: GymWorkout };
+  guided_set_done: { request: GuidedSetRequest; response: GymWorkout };
+  guided_show: { request: GuidedShowRequest; response: GymWorkout };
+  quick_log_save: { request: QuickLogRequest; response: ActivityDetail };
   schedule_get: { request: ScheduleRequest; response: Schedule };
   schedule_save: { request: ScheduleSaveRequest; response: Schedule };
   schedule_end: { request: ScheduleRequest; response: null };
@@ -685,6 +699,7 @@ export type Commands = {
   widget_add: { request: null; response: null };
   settings_get: { request: null; response: Settings };
   settings_update: { request: Settings; response: Settings };
+  screen_keep_on: { request: KeepOnRequest; response: null };
   account_delete_content: { request: null; response: boolean };
   account_delete: { request: null; response: boolean };
 };
@@ -754,8 +769,11 @@ export const FIELD_ERRORS = [
   ['endDate', 'invalid'],
   ['endDate', 'outOfRange'],
   ['endedAt', 'beforeStart'],
+  ['endedAt', 'inFuture'],
   ['endedAt', 'outOfRange'],
+  ['endedAt', 'overHalfDay'],
   ['endedAt', 'tooLong'],
+  ['endedAt', 'tooShort'],
   ['event', 'limit'],
   ['event', 'past'],
   ['exercises', 'limit'],
@@ -829,6 +847,7 @@ export const FIELD_ERRORS = [
   ['schedule', 'limit'],
   ['schedule', 'past'],
   ['seconds', 'outOfRange'],
+  ['sessionType', 'invalid'],
   ['sets', 'limit'],
   ['signIn', 'notConfigured'],
   ['source', 'locked'],
@@ -865,5 +884,6 @@ export const FIELD_ERRORS = [
   ['widget', 'unavailable'],
   ['wordsRevision', 'outdated'],
   ['workout', 'empty'],
+  ['workout', 'noDetails'],
   ['workout', 'open'],
 ] as const;

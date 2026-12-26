@@ -15,9 +15,9 @@ use super::{
     check::Points,
     format::{ActivityRow, Archive, Manifest},
     gpx::{self, Point},
-    route_name,
+    photo_name, route_name,
 };
-use crate::{CoreError, text};
+use crate::{CoreError, jpeg, quick_log, text};
 
 const README: &str = "\
 FitnessCircle
@@ -31,6 +31,7 @@ unchanged.
 fitness/data.json       everything except the points of routes, also what the AI coach has: height, weight,
                         plan and reviews
 fitness/routes/         one GPX file for each run
+fitness/photos/         the photos of your workouts
 fitness/activities.csv  your workouts for a spreadsheet
 fitness/sets.csv        your gym sets for a spreadsheet
 social/                 your profile, posts and pictures, if you asked for them. They cannot be restored.
@@ -49,6 +50,7 @@ khi chưa bị sửa.
 fitness/data.json       mọi thứ trừ các điểm của đường chạy, gồm cả phần của AI coach: chiều cao, cân nặng,
                         lịch tập và nhận xét
 fitness/routes/         mỗi buổi chạy một tệp GPX
+fitness/photos/         ảnh của các buổi tập
 fitness/activities.csv  các buổi tập, dùng cho bảng tính
 fitness/sets.csv        các hiệp tập gym, dùng cho bảng tính
 social/                 hồ sơ, bài đăng và ảnh của bạn, nếu bạn đã chọn. Phần này không khôi phục được.
@@ -77,6 +79,26 @@ pub async fn routes(
         }
     }
     Ok(points)
+}
+
+/// The photos of quick logs, one file for each. One that no restore would accept is left out.
+pub async fn photos(
+    connection: &mut SqliteConnection,
+    folder: &Path,
+    activities: &mut [ActivityRow],
+    stop: impl Fn() -> Result<(), CoreError>,
+) -> Result<(), CoreError> {
+    for activity in activities {
+        let Some(photo) = &activity.photo else { continue };
+        stop()?;
+        let bytes = quick_log::jpeg(connection, photo.id).await?;
+        if jpeg::plain_size(&bytes) == Some((photo.width, photo.height)) {
+            std::fs::write(folder.join(photo_name(photo.id)), bytes)?;
+        } else {
+            activity.photo = None;
+        }
+    }
+    Ok(())
 }
 
 /// `None` when a point cannot be written, for example because of a time after the year 9999.
@@ -188,7 +210,7 @@ fn sets_csv(path: &Path, activities: &[ActivityRow], names: &HashMap<Uuid, Strin
                     date.clone(),
                     name.clone(),
                     i32::to_string(&number),
-                    set.reps.to_string(),
+                    set.reps.map(|reps| reps.to_string()).unwrap_or_default(),
                     weight,
                 ]
             })

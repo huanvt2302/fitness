@@ -191,7 +191,7 @@ async fn strength(connection: &mut SqliteConnection, today: Date) -> Result<Vec<
     let exercises: Vec<String> = sqlx::query_scalar(
         "SELECT w.exercise_id FROM workout_sets s JOIN workout_exercises w ON w.id = s.workout_exercise_id
            JOIN activity_sessions a ON a.id = w.session_id
-         WHERE a.status = 'COMPLETED' AND a.local_date > ?1
+         WHERE a.status = 'COMPLETED' AND a.local_date > ?1 AND s.reps IS NOT NULL
          GROUP BY w.exercise_id ORDER BY COUNT(*) DESC, w.exercise_id LIMIT ?2",
     )
     .bind(since.to_string())

@@ -5,8 +5,10 @@
   import Button from '../../lib/components/Button.svelte';
   import DragHandle from '../../lib/components/DragHandle.svelte';
   import Empty from '../../lib/components/Empty.svelte';
+  import ErrorBox from '../../lib/components/ErrorBox.svelte';
   import Form from '../../lib/components/Form.svelte';
   import Icon from '../../lib/components/Icon.svelte';
+  import Switch from '../../lib/components/Switch.svelte';
   import { fieldText } from '../../lib/errors';
   import { formatNumber, t } from '../../lib/i18n';
   import type {
@@ -16,8 +18,10 @@
     PersonalView,
     ProgramKey,
     ReadyWorkout,
+    SessionType,
   } from '../../lib/ipc';
   import { router } from '../../lib/router.svelte';
+  import { settings } from '../../lib/settings.svelte';
   import { exerciseName, kilograms } from '../../lib/values';
   import { startGym } from '../activity/open';
   import { targetText } from '../coach/texts';
@@ -82,7 +86,11 @@
     await router.refocus();
   }
 
-  const start = (exercises: () => ReturnType<typeof read>) =>
+  const keeping = new Action();
+  const keepOn = (keepScreenOn: boolean) => void keeping.run(() => settings.update({ keepScreenOn }));
+
+  /** `null`: the detailed way, with a weight and repetitions for each set. */
+  const start = (exercises: () => ReturnType<typeof read>, sessionType: SessionType | null) =>
     action.run(async () => {
       const screen = router.screen;
       await startGym({
@@ -90,6 +98,7 @@
         occurrence,
         exercises: exercises(),
         title: nameOf(workout),
+        sessionType,
       });
       await router.close(screen, { name: 'session' });
     });
@@ -125,7 +134,7 @@
   {action}
   shown={['targetSets', 'targetReps', 'restSeconds']}
   errorText={fieldText(action.error, 'exercises')}
-  onsubmit={() => start(() => read(rows))}
+  onsubmit={() => start(() => read(rows), 'GUIDED_WORKOUT')}
 >
   <ol class="overflow-hidden card" aria-label={t('gym.exercises')}>
     {#each rows as row, i (row.key)}
@@ -179,7 +188,16 @@
   <Button icon="STRONG" onclick={add}>{t('gym.exercise.add')}</Button>
   <p class="text-sm text-muted">{t('ready.firstWeight')}</p>
   <p class="text-sm text-muted">{t('program.careful')}</p>
-  <Button kind="quiet" busy={action.busy} onclick={() => start(() => [])}>{t('ready.empty')}</Button>
+  <ErrorBox error={keeping.error} />
+  <Switch
+    label={t('guided.keepOn')}
+    hint={t('guided.keepOn.hint')}
+    on={settings.value.keepScreenOn}
+    busy={keeping.busy}
+    onchange={keepOn}
+  />
+  <Button busy={action.busy} onclick={() => start(() => read(rows), null)}>{t('guided.detailed')}</Button>
+  <Button kind="quiet" busy={action.busy} onclick={() => start(() => [], null)}>{t('ready.empty')}</Button>
   <div
     class="sticky bottom-[calc(0.75rem+env(safe-area-inset-bottom))] flex flex-wrap items-center justify-between gap-3 rounded-card bg-surface p-3 pl-5 shadow-float"
   >

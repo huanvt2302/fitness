@@ -5,6 +5,7 @@ pub mod challenge;
 pub mod coach;
 pub mod companion;
 pub mod fitness;
+pub mod guided;
 pub mod gym;
 pub mod health;
 pub mod journey;

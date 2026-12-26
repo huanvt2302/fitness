@@ -2,6 +2,8 @@
 
 **Date**: 2026-12-25 | **Spec**: [spec.md](./spec.md)
 
+**Changed**: 2026-12-26. Migration 0014, `domain::guided`, the guided screen and the quick log are planned in [F32](../030-guided-workout/plan.md).
+
 This feature follows the [shared Phase 2 design](../phase-2-design.md), which wins over this file. Tools and versions are those of [plan 001](../001-project-foundation/plan.md#technical-context). No new dependency and no new Android permission.
 
 ## Constitution Check

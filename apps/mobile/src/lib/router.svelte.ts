@@ -79,6 +79,7 @@ export type FitnessRoute =
   | { name: 'personalize'; step: PersonalStep; queue?: PersonalStep[]; total?: number }
   | { name: 'program'; key: ProgramKey }
   | { name: 'activity-edit'; id: string | null; planned?: PlannedWorkout }
+  | { name: 'quick-log'; id: string | null; planned?: PlannedWorkout }
   | { name: 'routine-edit'; id: string | null }
   /** `first`: the muscles whose exercises stand on top. */
   | { name: 'exercises'; pick?: (exercise: Exercise) => void; first?: MuscleGroup }

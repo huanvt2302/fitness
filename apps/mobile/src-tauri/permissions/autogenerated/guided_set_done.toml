@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-guided-set-done"
+description = "Enables the guided_set_done command without any pre-configured scope."
+commands.allow = ["guided_set_done"]
+
+[[permission]]
+identifier = "deny-guided-set-done"
+description = "Denies the guided_set_done command without any pre-configured scope."
+commands.deny = ["guided_set_done"]

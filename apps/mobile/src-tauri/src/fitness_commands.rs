@@ -41,7 +41,6 @@ forward! {
     activity_delete => activities(request: ActivityRequest) -> (), then set_reminders;
 
     timer_start => workouts(request: TimerStartRequest) -> ActiveSession, then set_reminders;
-    session_pause => workouts(request: SessionRequest) -> ActiveSession;
     session_resume => workouts(request: SessionRequest) -> ActiveSession;
     session_finish => workouts(request: SessionFinishRequest) -> ActivityDetail, then hide_rest, then set_reminders;
     session_discard => workouts(request: SessionRequest) -> (), then hide_rest, then set_reminders;
@@ -56,7 +55,7 @@ forward! {
     gym_suggest => ready(request: GymSuggestRequest) -> GymSuggestion;
     gym_exercise_add => gym(request: GymExerciseAddRequest) -> GymWorkout;
     gym_exercise_remove => gym(request: GymExerciseRemoveRequest) -> GymWorkout;
-    gym_set_delete => gym(request: GymSetRequest) -> GymWorkout;
+    guided_show => gym(request: GuidedShowRequest) -> GymWorkout;
 
     schedule_get => plans(request: ScheduleRequest) -> Schedule;
     schedule_save => plans(request: ScheduleSaveRequest) -> Schedule, then set_reminders;
@@ -129,6 +128,73 @@ pub async fn gym_set_save(
         android::show_rest(&app, now.wall_ms, workout.rest_ends_at_ms).await;
     }
     Ok(workout)
+}
+
+/// A guided workout loses its rest together with the set or with a pause, and Android must follow.
+async fn follow_rest(app: &AppHandle, now_ms: i64, workout: Option<&GymWorkout>) {
+    if let Some(workout) = workout
+        && workout.is_open
+        && workout.session_type == Some(SessionType::GuidedWorkout)
+    {
+        android::show_rest(app, now_ms, workout.rest_ends_at_ms).await;
+    }
+}
+
+#[tauri::command]
+pub async fn gym_set_delete(
+    app: AppHandle,
+    core: State<'_, MobileCore>,
+    request: GymSetRequest,
+) -> Reply<GymWorkout> {
+    let account = core.signed_in().await.map_err(failed)?;
+    let now = android::now(&app).await;
+    let workout = gym::gym_set_delete(&account.storage, &now, request).await.map_err(failed)?;
+    follow_rest(&app, now.wall_ms, Some(&workout)).await;
+    Ok(workout)
+}
+
+#[tauri::command]
+pub async fn session_pause(
+    app: AppHandle,
+    core: State<'_, MobileCore>,
+    request: SessionRequest,
+) -> Reply<ActiveSession> {
+    let account = core.signed_in().await.map_err(failed)?;
+    let now = android::now(&app).await;
+    let session = workouts::session_pause(&account.storage, &now, request).await.map_err(failed)?;
+    follow_rest(&app, now.wall_ms, session.gym.as_ref()).await;
+    Ok(session)
+}
+
+#[tauri::command]
+pub async fn guided_set_done(
+    app: AppHandle,
+    core: State<'_, MobileCore>,
+    request: GuidedSetRequest,
+) -> Reply<GymWorkout> {
+    let account = core.signed_in().await.map_err(failed)?;
+    let now = android::now(&app).await;
+    let workout = gym::guided_set_done(&account.storage, &now, request).await.map_err(failed)?;
+    follow_rest(&app, now.wall_ms, Some(&workout)).await;
+    Ok(workout)
+}
+
+#[tauri::command]
+pub async fn quick_log_save(
+    app: AppHandle,
+    core: State<'_, MobileCore>,
+    request: QuickLogRequest,
+) -> Reply<ActivityDetail> {
+    let account = core.signed_in().await.map_err(failed)?;
+    let detail = core.quick_log_save(&android::now(&app).await, request).await.map_err(failed)?;
+    android::set_reminders(&app, &account).await;
+    Ok(detail)
+}
+
+/// Only while the guided workout is in front. The interface turns it off again when that screen closes.
+#[tauri::command]
+pub async fn screen_keep_on(app: AppHandle, request: KeepOnRequest) -> Reply<()> {
+    app.android_platform().screen_keep_on(request.on).await.map_err(platform_failed)
 }
 
 #[tauri::command]

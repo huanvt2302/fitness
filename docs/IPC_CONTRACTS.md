@@ -96,7 +96,7 @@ A post that was refused has a translation key in `PendingPost.errorKey`. For a b
 | `comment_create`, `comment_delete` | post ID and body; comment ID | `Comment`; none | 1 |
 | `reaction_set` | post ID, kind or `null` | `Post` | 1 |
 | `report_create` | target, reason, details | none | 1 |
-| `settings_get`, `settings_update` | none; language and theme | `Settings`. A new theme also changes the signs of Android's status bar | 1 |
+| `settings_get`, `settings_update` | none; language, theme and whether the screen stays on during a guided workout | `Settings`. A new theme also changes the signs of Android's status bar | 1 |
 | `account_delete_content`, `account_delete` | none | `true`, or `false` when the person closed Google's sheet | 1 |
 
 Commands of later phases, with their types in the designs:
@@ -106,6 +106,7 @@ Commands of later phases, with their types in the designs:
 | Activities | `activity_create`, `activity_list`, `activity_get`, `activity_update`, `activity_delete` | [Phase 2](../specs/phase-2-design.md#commands) |
 | Timer and open workout | `session_current`, `timer_start`, `session_pause`, `session_resume`, `session_finish`, `session_discard` | Phase 2 |
 | Gym | `exercise_list`, `exercise_save`, `exercise_archive`, `exercise_history`, `routine_list`, `routine_save`, `routine_archive`, `gym_suggest`, `gym_start`, `gym_exercise_add`, `gym_exercise_remove`, `gym_set_save`, `gym_set_delete`, `gym_rest` | Phase 2 |
+| Guided workout and quick log | `guided_set_done`, `guided_show`, `quick_log_save`, `screen_keep_on`. `gym_start` has a `sessionType` | [F32](../specs/030-guided-workout/plan.md) |
 | Plan and reminders | `schedule_get`, `schedule_save`, `schedule_end`, `plan_get`, `occurrence_change`, `reminder_status`, `reminder_update`, `reminder_ask_permission`, `phone_page_open` | Phase 2 |
 | Progress, goals, habits | `analytics_get`, `goal_list`, `goal_save`, `goal_end`, `habit_save`, `habit_archive`, `habit_check` | Phase 2 |
 | Health Connect | `health_status`, `health_request_permissions`, `health_sync`, `health_disconnect`, `health_open`, `health_steps`, `activity_origin`, `overlap_resolve` | [Phase 3](../specs/phase-3-design.md#commands) |
@@ -136,6 +137,7 @@ The interface shows pictures through an app-only address served by Rust:
 | `http://media.localhost/draft/{draftId}` | A draft or unsent post of the open account. The draft ID is the post ID |
 | `http://media.localhost/post/{postId}/{mediaId}` | A post, after the API has confirmed permission for this view, or the saved copy while offline |
 | `http://media.localhost/avatar/{userId}/{avatarVersion}` | A profile picture, in the same way |
+| `http://media.localhost/workout/{photoId}` | The photo of a quick log of the open account. It is only on the phone |
 
 Anything else, or anything not permitted, gives 404. A picture that is still loading after 25 seconds gives 503, and asking for the same address again waits for that download. The interface never receives a storage link or a file path.
 

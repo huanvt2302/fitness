@@ -15,7 +15,7 @@ use super::{
     format::{Archive, FORMAT, Manifest, VERSION},
     gpx,
 };
-use crate::{CoreError, text::invalid};
+use crate::{CoreError, api::MAX_PICTURE, jpeg, text::invalid};
 
 /// The same for writing and for reading, so that a saved file can always be restored.
 pub const MAX_ENTRIES: usize = 20_000;
@@ -34,6 +34,7 @@ pub struct Content {
     pub manifest: Manifest,
     pub archive: Archive,
     pub routes: HashMap<Uuid, PathBuf>,
+    pub photos: HashMap<Uuid, PathBuf>,
 }
 
 fn damaged<T>() -> Result<T, CoreError> {
@@ -75,18 +76,21 @@ pub fn read(files: &[Unpacked], built_in: &HashSet<Uuid>) -> Result<Content, Cor
     let manifest: Manifest = serde_json::from_value(plain).or_else(|_| damaged())?;
     let Some(data) = by_name.remove("fitness/data.json") else { return damaged() };
     let archive: Archive = json(data)?;
-    let mut routes = HashMap::new();
+    let (mut routes, mut photos) = (HashMap::new(), HashMap::new());
     for (name, path) in by_name {
         if ["README.txt", "fitness/activities.csv", "fitness/sets.csv"].contains(&name)
             || name.starts_with("social/")
         {
             continue;
         }
-        let run = name.strip_prefix("fitness/routes/").and_then(|name| name.strip_suffix(".gpx"));
-        // Exactly the form that is written, so that two names cannot mean one run.
-        let id = run.and_then(|run| Uuid::parse_str(run).ok().filter(|id| id.to_string() == run));
-        let Some(id) = id else { return damaged() };
-        routes.insert(id, path.clone());
+        let kinds = [("fitness/routes/", ".gpx", &mut routes), ("fitness/photos/", ".jpg", &mut photos)];
+        let found = kinds.into_iter().find_map(|(folder, end, list)| {
+            let text = name.strip_prefix(folder)?.strip_suffix(end)?;
+            // Exactly the form that is written, so that two names cannot mean one run.
+            Some((Uuid::parse_str(text).ok().filter(|id| id.to_string() == text)?, list))
+        });
+        let Some((id, list)) = found else { return damaged() };
+        list.insert(id, path.clone());
     }
     let points = count_points(&routes)?;
     let with_route = archive.activities.iter().filter(|activity| activity.has_route()).count();
@@ -94,8 +98,23 @@ pub fn read(files: &[Unpacked], built_in: &HashSet<Uuid>) -> Result<Content, Cor
         || manifest.format_version == 0
         || with_route != routes.len()
         || points.values().any(|count| *count == 0)
-        || !check(&archive, &points, built_in).is_empty();
-    if is_wrong { damaged() } else { Ok(Content { manifest, archive, routes }) }
+        || !check(&archive, &points, built_in).is_empty()
+        || !are_photos(&archive, &photos)?;
+    if is_wrong { damaged() } else { Ok(Content { manifest, archive, routes, photos }) }
+}
+
+/// Each photo has its file and the other way round, and each is a picture as this app makes them.
+fn are_photos(archive: &Archive, files: &HashMap<Uuid, PathBuf>) -> Result<bool, CoreError> {
+    let rows: Vec<_> = archive.activities.iter().filter_map(|activity| activity.photo.as_ref()).collect();
+    for row in &rows {
+        let Some(path) = files.get(&row.id) else { return Ok(false) };
+        if std::fs::metadata(path)?.len() > MAX_PICTURE as u64
+            || jpeg::plain_size(&std::fs::read(path)?) != Some((row.width, row.height))
+        {
+            return Ok(false);
+        }
+    }
+    Ok(rows.len() == files.len())
 }
 
 fn count_points(routes: &HashMap<Uuid, PathBuf>) -> Result<Points, CoreError> {

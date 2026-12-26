@@ -26,7 +26,7 @@ use sqlx::SqliteConnection;
 use uuid::Uuid;
 
 use crate::{Account, CoreError, MobileCore, Now, core::locked, data, files};
-use format::{FORMAT, Manifest, VERSION};
+use format::{FORMAT, Manifest};
 pub use read::{MAX_ENTRIES, MAX_ENTRY_BYTES, MAX_TOTAL_BYTES, Unpacked};
 
 const FOLDER: &str = "transfer";
@@ -96,6 +96,10 @@ fn route_name(run: Uuid) -> String {
     format!("fitness/routes/{run}.gpx")
 }
 
+fn photo_name(photo: Uuid) -> String {
+    format!("fitness/photos/{photo}.jpg")
+}
+
 async fn built_in(connection: &mut SqliteConnection) -> Result<HashSet<Uuid>, CoreError> {
     let ids: Vec<String> =
         sqlx::query_scalar("SELECT id FROM exercises WHERE is_custom = 0").fetch_all(connection).await?;
@@ -158,20 +162,24 @@ impl MobileCore {
     ) -> Result<ExportReady, CoreError> {
         let folder = self.new_folder()?;
         std::fs::create_dir_all(folder.join("fitness/routes"))?;
+        std::fs::create_dir_all(folder.join("fitness/photos"))?;
         let mut tx = account.storage.reader().begin().await?;
         let collected = collect::collect(&mut tx).await?;
         let mut archive = collected.archive;
         let built_in = built_in(&mut tx).await?;
         let points = write::routes(&mut tx, &folder, &archive.activities, || work.stopped()).await?;
+        write::photos(&mut tx, &folder, &mut archive.activities, || work.stopped()).await?;
         let open_left_out = data::has_open_activity(&mut tx).await?;
         drop(tx);
         let left_out = collected.damaged + check::repair(&mut archive, &points, &built_in);
-        let kept: HashSet<Uuid> =
-            archive.activities.iter().filter(|activity| activity.has_route()).map(|a| a.id).collect();
-        for entry in files::list(&folder.join("fitness/routes"))? {
-            let name = format!("fitness/routes/{}", entry.file_name().to_string_lossy());
-            if !kept.iter().any(|run| route_name(*run) == name) {
-                files::remove(&entry.path())?;
+        let runs = archive.activities.iter().filter(|a| a.has_route()).map(|a| route_name(a.id));
+        let photos = archive.activities.iter().filter_map(|a| Some(photo_name(a.photo.as_ref()?.id)));
+        let kept: HashSet<String> = runs.chain(photos).collect();
+        for part in ["fitness/routes", "fitness/photos"] {
+            for entry in files::list(&folder.join(part))? {
+                if !kept.contains(&format!("{part}/{}", entry.file_name().to_string_lossy())) {
+                    files::remove(&entry.path())?;
+                }
             }
         }
 
@@ -182,7 +190,7 @@ impl MobileCore {
         };
         let manifest = Manifest {
             format: FORMAT.into(),
-            format_version: VERSION,
+            format_version: archive.version(),
             app_version: app_version.to_owned(),
             created_at_ms: now.wall_ms,
             account_id: account.id,

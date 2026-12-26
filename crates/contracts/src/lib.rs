@@ -244,6 +244,7 @@ pub struct ActivityDto {
     pub id: Uuid,
     pub activity_type: ActivityKind,
     pub source: SourceKind,
+    pub session_type: Option<SessionType>,
     /// The app that supplied an imported activity.
     pub source_app: Option<String>,
     pub title: Option<String>,

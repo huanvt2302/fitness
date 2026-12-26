@@ -8,6 +8,8 @@
   type Props = Omit<HTMLButtonAttributes, 'class' | 'disabled'> & {
     kind?: 'primary' | 'secondary' | 'danger' | 'quiet';
     icon?: IconName;
+    /** For screens that are used during sport: 56 and 80 high. */
+    size?: 'normal' | 'large' | 'huge';
     /** Work is running: the button stays in place and keeps the focus, but does nothing. */
     busy?: boolean;
     children: Snippet;
@@ -15,6 +17,7 @@
   let {
     kind = 'secondary',
     icon,
+    size = 'normal',
     busy = false,
     type = 'button',
     onclick,
@@ -22,6 +25,7 @@
     ...rest
   }: Props = $props();
 
+  const sizes = { normal: 'min-h-12', large: 'min-h-14 text-lg', huge: 'min-h-20 text-xl' };
   const kinds = {
     primary: 'bg-primary text-on-primary',
     secondary: 'bg-soft text-ink',
@@ -32,7 +36,9 @@
 
 <button
   {type}
-  class="flex min-h-12 min-w-12 items-center justify-center gap-2 rounded-[1.75rem] px-5 py-2 text-center font-semibold press {kinds[
+  class="flex {sizes[
+    size
+  ]} min-w-12 items-center justify-center gap-2 rounded-[1.75rem] px-5 py-2 text-center font-semibold press {kinds[
     kind
   ]}"
   aria-disabled={busy || undefined}

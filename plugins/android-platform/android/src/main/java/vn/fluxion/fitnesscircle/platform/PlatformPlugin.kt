@@ -16,6 +16,7 @@ import android.os.Looper
 import android.os.PowerManager
 import android.os.RemoteException
 import android.provider.Settings
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.result.ActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -68,6 +69,9 @@ class PlatformPlugin(private val activity: Activity) : Plugin(activity) {
     private val transfer = Transfer(context)
     private val openDialog = AtomicReference<Dialog?>()
     private var signIn: Job? = null
+
+    /** A guided workout is in front, and the person wants to see it all the time. */
+    private var staysOn = false
     private val bars = SystemBars()
 
     /** The screen that was shown last. The one this plugin started with may have been replaced. */
@@ -91,6 +95,22 @@ class PlatformPlugin(private val activity: Activity) : Plugin(activity) {
             screen?.let(bars::apply)
             invoke.resolve()
         }
+    }
+
+    @Command
+    fun screenKeepOn(invoke: Invoke) {
+        val on = invoke.getArgs().getBoolean("on")
+        activity.runOnUiThread {
+            staysOn = on
+            screen?.let(::applyStaysOn)
+            invoke.resolve()
+        }
+    }
+
+    /** Belongs to the window, so Android forgets it together with the window. */
+    private fun applyStaysOn(activity: ComponentActivity) {
+        val flag = WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+        if (staysOn) activity.window.addFlags(flag) else activity.window.clearFlags(flag)
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
@@ -407,6 +427,7 @@ class PlatformPlugin(private val activity: Activity) : Plugin(activity) {
     override fun onResume(activity: AppCompatActivity) {
         screen = activity
         bars.apply(activity)
+        applyStaysOn(activity)
         checkOpenDialog(activity)
     }
 
