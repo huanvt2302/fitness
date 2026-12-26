@@ -31,6 +31,7 @@
   import TabBar from './lib/components/TabBar.svelte';
   import { health } from './lib/health.svelte';
   import type { SessionState } from './lib/ipc';
+  import { notice } from './lib/notice.svelte';
   import { router, type FitnessRoute, type GroupRoute, type Route } from './lib/router.svelte';
   import { run } from './lib/run.svelte';
 
@@ -64,6 +65,8 @@
   const bar = $derived(
     state === 'SIGNED_IN' ? tabs && router.screen.route.name !== 'activity' : router.stack.length === 1,
   );
+  /** Something floats above the edge of the screen and needs a distance from it. */
+  const floating = $derived(tabs || bar || notice.content !== undefined);
 </script>
 
 <div class="flex min-h-dvh flex-col" style:padding-top="env(safe-area-inset-top)">
@@ -107,10 +110,10 @@
   {/each}
   <!-- The space beside the floating bars belongs to the screen below. -->
   <div
-    class="pointer-events-none sticky bottom-0 z-10 flex flex-col gap-2 *:pointer-events-auto {tabs || bar
+    class="pointer-events-none sticky bottom-0 z-10 flex flex-col gap-2 *:pointer-events-auto {floating
       ? 'bg-linear-to-t from-ground from-35% to-transparent pt-3'
       : ''}"
-    style:padding-bottom={tabs || bar ? 'calc(0.75rem + env(safe-area-inset-bottom))' : undefined}
+    style:padding-bottom={floating ? 'calc(0.75rem + env(safe-area-inset-bottom))' : undefined}
     inert={question !== undefined}
   >
     <NoticeBar />

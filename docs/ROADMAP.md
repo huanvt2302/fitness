@@ -1,6 +1,6 @@
 # Roadmap
 
-Status: all phases are built. On 2026-12-25 the owner approved Phases 0 and 1, and then asked for all remaining phases, and on 2026-12-26 for AI coaching (Phase 8). The production server runs Phases 1 to 7; Phase 8 exists only in the repository. No phase has met its exit condition completely, because each needs real phones or people. [What was tested](../specs/validation-phases-2-to-7.md) says what is missing.
+Status: all phases are built. On 2026-12-25 the owner approved Phases 0 and 1, and then asked for all remaining phases, and on 2026-12-26 for AI coaching (Phase 8) and a new look (Phase 9). The production server runs Phases 1 to 7; Phase 8 exists only in the repository. No phase has met its exit condition completely, because each needs real phones or people. [What was tested](../specs/validation-phases-2-to-7.md) says what is missing.
 
 ## Phases
 
@@ -15,6 +15,7 @@ Status: all phases are built. On 2026-12-25 the owner approved Phases 0 and 1, a
 | 6. Social engagement | F16 to F20 | Chosen from beta feedback |
 | 7. Expansion | F21 | Individual decisions |
 | 8. AI coaching | F22 | The owner has made a plan and had workouts reviewed with a real AI service |
+| 9. UI redesign | F23 | The owner has used the new look on their phone and accepts it |
 
 | Phase | Built | Missing for the exit condition |
 |---|---|---|

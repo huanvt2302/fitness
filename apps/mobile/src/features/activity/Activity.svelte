@@ -71,7 +71,7 @@
       {#snippet children({ total, goals })}
         {const share = $derived(weekShare(goals))}
         <!-- The numbers wrap below the ring when the text is very large. -->
-        <div class="flex flex-wrap-reverse items-center justify-between gap-4 glow p-5">
+        <div class="flex flex-wrap-reverse items-center justify-between gap-4 p-5 {isOpen ? 'card' : 'glow'}">
           <div class="min-w-0 flex-1 basis-40">
             <p class="metric">{plural('count.workouts', total?.workouts ?? 0)}</p>
             <p class="mt-1 text-muted">{t('activity.week.time')}: {clock(total?.activeMs ?? 0)}</p>

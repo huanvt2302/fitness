@@ -12,6 +12,7 @@ A private Android app for planning and recording physical activity, with optiona
 | [Architecture](docs/ARCHITECTURE.md) and [structure](docs/PROJECT_STRUCTURE.md) | How it fits together |
 | [Database](docs/DATABASE_SCHEMA.md), [API](docs/API_DESIGN.md), [IPC](docs/IPC_CONTRACTS.md) | Data and contracts |
 | [Security](docs/SECURITY_MODEL.md) and [privacy](docs/PRIVACY_MODEL.md) | Who can see what, and where data lives |
+| [Design system](docs/DESIGN_SYSTEM.md) | Colors, components and rules of the interface |
 | [Android](docs/ANDROID_INTEGRATION.md) and [devices](docs/DEVICE_COMPATIBILITY.md) | Native functions and tested hardware |
 | [Production server](docs/PRODUCTION_SERVER.md) | Where the services run, public addresses, settings, reports and restoring |
 | [Tests](docs/TEST_STRATEGY.md) and [decisions](docs/decisions/README.md) | Quality gates and reasons |

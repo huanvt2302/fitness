@@ -55,5 +55,5 @@ Changed: every file in `lib/components`. `QuestionDialog` becomes the sheet.
 |---|---|
 | Soft colors are hard to read | The contrast test covers all new pairs. Fields keep an edge |
 | A floating bar hides content or taps | It stays in the flow of the page, and the space beside it lets taps through |
-| A sheet that is closing still answers | It is inert as soon as it closes |
+| A sheet that is closing still answers | Svelte makes it inert as soon as it closes |
 | Tests hang on animations | jsdom has none; a stand-in ends them at once |

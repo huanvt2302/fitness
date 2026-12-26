@@ -41,7 +41,7 @@ The beta is for people aged 18 and over. Supporting minors needs its own approve
 
 | In the MVP (P0) | After the MVP (P1) | Later (P2) |
 |---|---|---|
-| F01 to F15 | F16 to F20 | F21, F22 |
+| F01 to F15 | F16 to F20 | F21, F22, F23 |
 
 Not planned: iOS, desktop, a public web app, a Wear OS app, public discovery, popularity rankings, algorithmic recommendations, advertising, payments and subscriptions, virtual pets, live group sessions, a direct connection to Garmin. The reasons for the last three are in the [design of Phase 7](../specs/phase-7-design.md#decision-for-each-idea).
 
