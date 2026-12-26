@@ -145,6 +145,18 @@ export function formatTime(ms: number): string {
   return new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(ms);
 }
 
+/** "2 hr. ago" for a week, then the date. */
+export function formatAgo(ms: number, now = Date.now()): string {
+  const minutes = Math.floor((now - ms) / 60_000);
+  // The server gives the time, and the clock of a phone is often a little behind it.
+  if (minutes < -5 || minutes >= 7 * 24 * 60) return formatTime(ms);
+  const ago = new Intl.RelativeTimeFormat(locale, { style: 'short', numeric: 'auto' });
+  if (minutes < 1) return ago.format(0, 'second');
+  if (minutes < 60) return ago.format(-minutes, 'minute');
+  if (minutes < 24 * 60) return ago.format(-Math.floor(minutes / 60), 'hour');
+  return ago.format(-Math.floor(minutes / (24 * 60)), 'day');
+}
+
 /** A `YYYY-MM-DD` day. It has no time zone. */
 export function formatDay(day: string, options: Intl.DateTimeFormatOptions): string {
   return new Intl.DateTimeFormat(locale, { ...options, timeZone: 'UTC' }).format(Date.parse(day));

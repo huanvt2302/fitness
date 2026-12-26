@@ -9,7 +9,7 @@
   let { pager, inFeed = false, offline = false }: Props = $props();
 </script>
 
-<div class="flex flex-col gap-5" aria-busy={pager.busy}>
+<div class="flex flex-col gap-3" aria-busy={pager.busy}>
   {#each posts.visible(pager.items, inFeed) as post (post.id)}
     <PostCard {post} {offline} />
   {/each}

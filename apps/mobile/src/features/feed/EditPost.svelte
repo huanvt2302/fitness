@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
 
   import { Action } from '../../lib/action.svelte';
+  import Avatar from '../../lib/components/Avatar.svelte';
   import Button from '../../lib/components/Button.svelte';
   import ErrorBox from '../../lib/components/ErrorBox.svelte';
   import Field from '../../lib/components/Field.svelte';
@@ -14,10 +15,12 @@
   import { t } from '../../lib/i18n';
   import { call, commandError, type Post, type PostVisibility } from '../../lib/ipc';
   import { notice } from '../../lib/notice.svelte';
+  import { postPicture } from '../../lib/pictures';
   import { posts } from '../../lib/posts.svelte';
   import { router } from '../../lib/router.svelte';
   import { groupName } from '../groups/texts';
   import AudienceChoice from './AudienceChoice.svelte';
+  import Picture from './Picture.svelte';
 
   let { id }: { id: string } = $props();
 
@@ -146,12 +149,29 @@
   {#if post}
     <Form {action} shown={['caption']} onsubmit={save}>
       <SavedNow lines={savedNow} />
-      <Field
-        label={t('compose.caption')}
-        bind:value={caption}
-        error={fieldText(action.error, 'caption')}
-        multiline
-      />
+      <div class="flex flex-col gap-2 card p-4">
+        <div class="flex items-center gap-3">
+          <Avatar user={post.author} />
+          <p class="min-w-0 font-semibold">{post.author.displayName}</p>
+        </div>
+        <Field
+          label={t('compose.caption')}
+          placeholder={t('compose.words')}
+          bind:value={caption}
+          error={fieldText(action.error, 'caption')}
+          bare
+        />
+        {#each post.media as media (media.mediaId)}
+          <div class="overflow-hidden rounded-tile">
+            <Picture
+              src={postPicture(post.id, media.mediaId)}
+              width={media.width}
+              height={media.height}
+              alt={t('post.picture', { name: post.author.displayName })}
+            />
+          </div>
+        {/each}
+      </div>
       <AudienceChoice
         bind:value={visibility}
         {audiences}

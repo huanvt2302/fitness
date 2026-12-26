@@ -469,11 +469,12 @@ const waiting: PendingPost = {
 test('without a group, posting offers no group', async () => {
   await openFeed();
   await tap('Share a photo');
-  await page().findByRole('radio', { name: 'Friends' });
-  expect(page().queryByRole('radio', { name: 'One of my groups' })).toBeNull();
+  await tap('Who can see it: Only me');
+  // Three audiences and the way out.
+  expect((await dialog()).getAllByRole('button')).toHaveLength(4);
 });
 
-test('a post for a group needs the choice of the group', async () => {
+test('a post for a group is for the one that was chosen by its name', async () => {
   const app = await openFeed({
     group_list: () => lists({ groups: [card, { ...card, id: 'g2', name: 'Gym' }] }),
     media_pick: () => draft,
@@ -481,14 +482,12 @@ test('a post for a group needs the choice of the group', async () => {
   });
   await tap('Share a photo');
   await tap('Choose a photo');
-  await fireEvent.click(await page().findByRole('radio', { name: 'One of my groups' }));
-  expect(page().getByRole('radio', { name: 'Gym' })).not.toBeChecked();
-  expect(page().getByRole('radio', { name: 'Lake runners' })).not.toBeChecked();
-  await tap('Publish');
-  expect(await page().findByText('Choose a group.')).toBeInTheDocument();
-  expect(app.asked('post_publish')).toHaveLength(0);
-  await fireEvent.click(page().getByRole('radio', { name: 'Lake runners' }));
-  expect(page().getByText(/Everyone in "Lake runners" will see this post/)).toBeInTheDocument();
+  await tap('Who can see it: Only me');
+  await answer('Gym');
+  expect(await page().findByText(/Everyone in "Gym" will see this post/)).toBeInTheDocument();
+  await tap('Who can see it: Gym');
+  await answer('Lake runners');
+  expect(await page().findByText(/Everyone in "Lake runners" will see this post/)).toBeInTheDocument();
   await tap('Publish');
   await title('Feed');
   expect(app.asked('post_publish')).toEqual([
@@ -500,7 +499,7 @@ test('a post for a group needs the choice of the group', async () => {
 test('sharing from a group has chosen that group', async () => {
   await openGroup({ group_get: () => online() });
   await tap('Share a photo here');
-  await title('Share a photo');
+  await title('New post');
   expect(await page().findByText(/Everyone in "Lake runners" will see this post/)).toBeInTheDocument();
 });
 

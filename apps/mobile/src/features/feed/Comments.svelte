@@ -3,15 +3,16 @@
 
   import { Action } from '../../lib/action.svelte';
   import Avatar from '../../lib/components/Avatar.svelte';
-  import Button from '../../lib/components/Button.svelte';
   import ErrorBox from '../../lib/components/ErrorBox.svelte';
   import Field from '../../lib/components/Field.svelte';
   import Form from '../../lib/components/Form.svelte';
+  import Icon from '../../lib/components/Icon.svelte';
   import IconButton from '../../lib/components/IconButton.svelte';
   import PagerEnd from '../../lib/components/PagerEnd.svelte';
   import Section from '../../lib/components/Section.svelte';
+  import Spinner from '../../lib/components/Spinner.svelte';
   import { fieldText } from '../../lib/errors';
-  import { formatTime, t } from '../../lib/i18n';
+  import { formatAgo, t } from '../../lib/i18n';
   import { call, type Comment } from '../../lib/ipc';
   import { me } from '../../lib/me.svelte';
   import { notice } from '../../lib/notice.svelte';
@@ -83,7 +84,7 @@
   });
   onMount(() => {
     void pager.reload();
-    // Needed only to leave out reporting oneself.
+    // For the picture beside the field, and to leave out reporting oneself.
     if (!me.profile) void me.load().catch(() => undefined);
   });
 </script>
@@ -97,9 +98,11 @@
       <li class="flex gap-3">
         <Avatar user={comment.author} size={36} />
         <div class="min-w-0 flex-1">
-          <p class="font-bold">{name}</p>
+          <p class="flex flex-wrap items-baseline gap-x-2">
+            <span class="font-semibold">{name}</span>
+            <span class="text-sm text-muted">{formatAgo(comment.createdAtMs)}</span>
+          </p>
           <p class="whitespace-pre-line">{comment.body}</p>
-          <p class="text-sm text-muted">{formatTime(comment.createdAtMs)}</p>
         </div>
         <IconButton
           icon="more"
@@ -116,7 +119,26 @@
     <PagerEnd {pager} />
   {/if}
   <Form action={sending} shown={['body']} onsubmit={send}>
-    <Field label={t('comments.label')} bind:value={body} error={fieldText(sending.error, 'body')} multiline />
-    <Button kind="primary" type="submit" busy={sending.busy}>{t('comments.send')}</Button>
+    <div class="flex items-end gap-2 card p-1.5 pl-3">
+      {#if me.profile}<span class="pb-2"><Avatar user={me.profile} size={32} /></span>{/if}
+      <div class="min-w-0 flex-1">
+        <Field
+          label={t('comments.label')}
+          placeholder={t('comments.write')}
+          bind:value={body}
+          error={fieldText(sending.error, 'body')}
+          bare
+        />
+      </div>
+      <button
+        type="submit"
+        class="flex size-12 shrink-0 press items-center justify-center rounded-full bg-primary text-on-primary"
+        aria-label={t('comments.send')}
+        aria-disabled={sending.busy || undefined}
+        onclick={(event) => sending.busy && event.preventDefault()}
+      >
+        {#if sending.busy}<Spinner />{:else}<Icon name="send" />{/if}
+      </button>
+    </div>
   </Form>
 </Section>

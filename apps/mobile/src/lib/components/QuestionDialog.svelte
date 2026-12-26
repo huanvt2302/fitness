@@ -6,6 +6,7 @@
   import { moves } from '../motion';
   import { router, type Question } from '../router.svelte';
   import Button from './Button.svelte';
+  import Icon from './Icon.svelte';
 
   let { question }: { question: Question } = $props();
   const id = $props.id();
@@ -86,9 +87,29 @@
     {/if}
     <div class="flex flex-col gap-3">
       {#each question.choices as choice (choice.value)}
-        <Button kind={choice.danger ? 'danger' : 'secondary'} onclick={() => router.answer(choice.value)}>
-          {choice.label}
-        </Button>
+        {#if choice.chosen !== undefined}
+          <button
+            type="button"
+            aria-pressed={choice.chosen}
+            aria-label={choice.label}
+            aria-describedby={choice.hint ? `${id}-${choice.value}` : undefined}
+            class="flex min-h-14 press items-center gap-3 rounded-tile px-4 py-2 text-left {choice.chosen
+              ? 'bg-accent-soft text-accent-ink'
+              : 'bg-soft'}"
+            onclick={() => router.answer(choice.value)}
+          >
+            <span class="min-w-0 flex-1">
+              <span class="block font-semibold">{choice.label}</span>
+              {#if choice.hint}<span id="{id}-{choice.value}" class="block text-sm">{choice.hint}</span>{/if}
+            </span>
+            {#if choice.chosen}<Icon name="done" />{/if}
+          </button>
+        {:else}<Button
+            kind={choice.danger ? 'danger' : 'secondary'}
+            onclick={() => router.answer(choice.value)}
+          >
+            {choice.label}
+          </Button>{/if}
       {/each}
       <Button kind="quiet" onclick={() => router.answer()}>{t('app.cancel')}</Button>
     </div>

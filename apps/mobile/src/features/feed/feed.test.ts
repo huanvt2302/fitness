@@ -545,8 +545,13 @@ test('composing starts with the default audience, names it in words and publishe
     'src',
     'http://media.localhost/draft/d1',
   );
-  await fireEvent.click(page().getByRole('radio', { name: 'Only me' }));
-  expect(page().getByText('Only you will see this post.')).toBeInTheDocument();
+  await tap('Who can see it: Friends');
+  expect((await dialog()).getByRole('button', { name: 'Friends' })).toHaveAttribute('aria-pressed', 'true');
+  await answer('Cancel');
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  await tap('Who can see it: Friends');
+  await answer('Only me');
+  expect(await page().findByText('Only you will see this post.')).toBeInTheDocument();
   await type('Caption (optional)', 'Morning run');
   const publish = await button('Publish');
   await Promise.all([fireEvent.click(publish), fireEvent.click(publish)]);

@@ -1,14 +1,17 @@
 <script lang="ts">
-  import { untrack } from 'svelte';
+  import { onMount, untrack } from 'svelte';
 
   import { Action } from '../../lib/action.svelte';
+  import Avatar from '../../lib/components/Avatar.svelte';
   import Button from '../../lib/components/Button.svelte';
   import Empty from '../../lib/components/Empty.svelte';
+  import Icon from '../../lib/components/Icon.svelte';
   import IconButton from '../../lib/components/IconButton.svelte';
   import SavedNote from '../../lib/components/SavedNote.svelte';
   import Screen from '../../lib/components/Screen.svelte';
   import { t } from '../../lib/i18n';
   import { call, type Post } from '../../lib/ipc';
+  import { me } from '../../lib/me.svelte';
   import { notice } from '../../lib/notice.svelte';
   import { Pager } from '../../lib/pager.svelte';
   import { people } from '../../lib/people.svelte';
@@ -61,6 +64,10 @@
     else void loadPending();
   }
 
+  // Only for the picture beside the invitation to write.
+  onMount(() => {
+    if (!me.profile) void me.load().catch(() => undefined);
+  });
   $effect(() => {
     void [posts.version, people.version];
     untrack(refresh);
@@ -83,9 +90,15 @@
     />
     <IconButton icon="refresh" label={t('app.refresh')} busy={pager.busy} onclick={refresh} />
   {/snippet}
-  <Button kind="primary" icon="photo" onclick={() => router.push({ name: 'compose' })}>
-    {t('compose.open')}
-  </Button>
+  <button
+    type="button"
+    class="flex min-h-16 w-full press items-center gap-3 card px-4 py-2 text-left"
+    onclick={() => void router.push({ name: 'compose' })}
+  >
+    {#if me.profile}<Avatar user={me.profile} />{/if}
+    <span class="min-w-0 flex-1 text-muted">{t('compose.open')}</span>
+    <span class="text-accent-ink"><Icon name="photo" /></span>
+  </button>
   <SavedNote {savedAtMs} />
   <PendingPosts />
   {#if empty}

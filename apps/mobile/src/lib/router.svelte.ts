@@ -83,7 +83,14 @@ export type FitnessRoute =
   | ({ name: 'plan-edit'; id: string | null; rest?: boolean } & PlanStart)
   | { name: 'plan-move'; workout: PlannedWorkout };
 
-export type Choice = { value: string; label: string; danger?: boolean };
+export type Choice = {
+  value: string;
+  label: string;
+  danger?: boolean;
+  hint?: string;
+  /** For a choice between values: whether it is the one of now. */
+  chosen?: boolean;
+};
 export type Question = { title: string; text: string[]; choices: Choice[] };
 
 class Dialog {

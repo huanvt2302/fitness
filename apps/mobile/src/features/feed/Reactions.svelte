@@ -29,7 +29,7 @@
   }
 </script>
 
-<div role="group" aria-label={t('reaction.label')} class="flex flex-wrap gap-2">
+<div role="group" aria-label={t('reaction.label')} class="flex flex-wrap">
   {#each kinds as kind (kind)}
     {const mine = $derived(chosen === kind)}
     <button
@@ -37,12 +37,12 @@
       aria-pressed={mine}
       aria-label="{t(`reaction.${kind}`)}, {count(kind)}"
       title={t(`reaction.${kind}`)}
-      class="flex min-h-12 min-w-14 shrink-0 grow items-center justify-center gap-1.5 press rounded-full px-2 {mine
-        ? 'bg-accent-soft font-semibold text-accent-ink ring-2 ring-accent'
-        : 'bg-soft text-muted'}"
+      class="flex min-h-12 min-w-12 shrink-0 press items-center justify-center gap-1.5 rounded-full px-2 {mine
+        ? 'bg-accent-soft font-semibold text-accent-ink'
+        : 'font-medium'}"
       onclick={() => void choose(kind)}
     >
-      <Icon name={kind} size={22} filled={mine && kind !== 'STRONG'} />
+      <Icon name={kind} size={24} filled={mine && kind !== 'STRONG'} />
       {#if count(kind)}<span>{count(kind)}</span>{/if}
     </button>
   {/each}

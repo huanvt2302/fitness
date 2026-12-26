@@ -1,6 +1,17 @@
 import { afterEach, expect, test } from 'vitest';
 
-import { isMessageKey, messages, parts, pickLocale, plural, t, translateKey, useLanguage } from '.';
+import {
+  formatAgo,
+  formatTime,
+  isMessageKey,
+  messages,
+  parts,
+  pickLocale,
+  plural,
+  t,
+  translateKey,
+  useLanguage,
+} from '.';
 import { describe } from '../errors';
 import type { IpcError } from '../ipc';
 import { FIELD_ERRORS } from '../ipc/bindings';
@@ -80,4 +91,20 @@ test('every error that Rust can name has a text', () => {
     (pair) => !isMessageKey(`field.${pair}`),
   );
   expect(without.sort()).toEqual(general.sort());
+});
+
+test('a time is told as how long ago for a week, then as a date', () => {
+  const now = Date.UTC(2026, 11, 26, 9);
+  const minutes = (count: number) => formatAgo(now - count * 60_000, now);
+  expect(minutes(0.5)).toBe('now');
+  expect(minutes(5)).toBe('5 min. ago');
+  expect(minutes(150)).toBe('2 hr. ago');
+  expect(minutes(24 * 60)).toBe('yesterday');
+  expect(minutes(6 * 24 * 60)).toBe('6 days ago');
+  expect(minutes(7 * 24 * 60)).toBe(formatTime(now - 7 * 24 * 60 * 60_000));
+  // The clock of the phone can be behind.
+  expect(minutes(-2)).toBe('now');
+  expect(minutes(-10)).toBe(formatTime(now + 10 * 60_000));
+  useLanguage('VI');
+  expect(minutes(150)).toBe('2 giờ trước');
 });

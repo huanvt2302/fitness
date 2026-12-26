@@ -587,7 +587,7 @@ async function openCompose() {
   await tab('Feed');
   await title('Feed');
   await tap('Share a photo');
-  await page().findByRole('radio', { name: 'Only me' });
+  await page().findByRole('button', { name: /^Who can see it/ });
 }
 
 test('an older slow choice that arrives after a newer one changes nothing and is reported', async () => {
@@ -663,14 +663,14 @@ test('a new post starts with only me while another default is being saved', asyn
   goBack();
   await title('Profile');
   await openCompose();
-  expect(page().getByRole('radio', { name: 'Only me' })).toBeChecked();
+  expect(page().getByRole('button', { name: 'Who can see it: Only me' })).toBeInTheDocument();
   goBack();
   await title('Feed');
   // Also when the first of the two choices is saved and the last one is not.
   slow[0]?.arrive(null);
   await waitFor(() => expect(sent).toBe(2));
   await openCompose();
-  expect(page().getByRole('radio', { name: 'Only me' })).toBeChecked();
+  expect(page().getByRole('button', { name: 'Who can see it: Only me' })).toBeInTheDocument();
   slow[1]?.arrive(null);
   await waitFor(() => expect(shared.now.defaultVisibility).toBe('ONLY_ME'));
 });
@@ -678,7 +678,7 @@ test('a new post starts with only me while another default is being saved', asyn
 test('a new post starts with only me when the default is only known from the phone', async () => {
   await open('SIGNED_IN', { profile_me: () => own({ defaultVisibility: 'FRIENDS' }, 1_700_000_000_000) });
   await openCompose();
-  expect(page().getByRole('radio', { name: 'Only me' })).toBeChecked();
+  expect(page().getByRole('button', { name: 'Who can see it: Only me' })).toBeInTheDocument();
 });
 
 test('a choice whose answer is lost after the person left the settings is reported', async () => {
@@ -737,7 +737,7 @@ test('while a choice may still be on its way, nothing is shown as certain and a 
     profile_me: () => own({ defaultVisibility: 'FRIENDS' }, null, false),
   });
   await openCompose();
-  expect(page().getByRole('radio', { name: 'Only me' })).toBeChecked();
+  expect(page().getByRole('button', { name: 'Who can see it: Only me' })).toBeInTheDocument();
   goBack();
   await title('Feed');
   await tab('Profile');
