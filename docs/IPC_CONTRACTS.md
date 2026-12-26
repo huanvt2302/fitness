@@ -116,6 +116,7 @@ Commands of later phases, with their types in the designs:
 | Notifications, Journey, widget | `notification_list`, `notification_unread`, `notification_seen`, `journey_get`, `journey_read_photos`, `widget_status`, `widget_update`, `widget_add` | Phase 6 |
 | Year recap, training details | `recap_get`, `training_get` | [Phase 7](../specs/phase-7-design.md#types) |
 | Personal values and ready-made plans | `personal_get`, `personal_save`, `program_list` | [F25](../specs/024-personalization/plan.md) |
+| Companion | `companion_get`, `companion_seen` | [F26](../specs/025-companion/plan.md) |
 | AI coach | `coach_get`, `coach_service`, `coach_agree`, `coach_withdraw`, `coach_ask_plan`, `coach_save_plan`, `coach_end_plan`, `coach_review_get`, `coach_review_ask`, `coach_review_use` | [Phase 8](../specs/phase-8-design.md) |
 
 The interface never receives a latitude or longitude. `run_route` gives a drawing in units of its own.

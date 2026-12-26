@@ -3,6 +3,7 @@ import { activity } from './activity';
 import { auth } from './auth';
 import { coach } from './coach';
 import { common } from './common';
+import { companion } from './companion';
 import { data } from './data';
 import { fields } from './fields';
 import { friends } from './friends';
@@ -37,6 +38,7 @@ export const parts = {
   training,
   coach,
   personal,
+  companion,
 };
 
 const en = {
@@ -58,6 +60,7 @@ const en = {
   ...training.en,
   ...coach.en,
   ...personal.en,
+  ...companion.en,
 };
 
 export type MessageKey = keyof typeof en;
@@ -81,6 +84,7 @@ const vi: Record<MessageKey, string> = {
   ...training.vi,
   ...coach.vi,
   ...personal.vi,
+  ...companion.vi,
 };
 
 export const messages = { en, vi };
@@ -118,11 +122,12 @@ type Counted =
   | 'groups.waiting'
   | 'challenge.imported'
   | 'challenge.noDistance'
-  | 'training.runs';
+  | 'training.runs'
+  | 'companion.next';
 
-export function plural(key: Counted, count: number): string {
+export function plural(key: Counted, count: number, values: Record<string, string> = {}): string {
   const form = new Intl.PluralRules(locale).select(count) === 'one' ? 'one' : 'other';
-  return t(`${key}.${form}`, { count });
+  return t(`${key}.${form}`, { ...values, count });
 }
 
 /** Keys that come from Rust are checked at run time. */

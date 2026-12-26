@@ -507,6 +507,10 @@ export type CoachView = { agreement: CoachAgreement | null, profile: CoachProfil
 export type CoachWorkoutReview = { sent: CoachReviewBody, review: CoachReview | null, canUse: boolean, isUsed: boolean, };
 export type BmiClass = "UNDER" | "NORMAL" | "OVER" | "HIGH";
 export type ProgramKey = "GENTLE" | "START" | "BUILD" | "STRENGTH" | "CIRCUIT";
+export type Species = "SQUIRREL" | "FOX" | "RACCOON" | "BEAR" | "WOLF" | "TIGER" | "DRAGON";
+export type CompanionForm = { species: Species, stage: number, level: number, };
+export type Companion = { level: number, days: number, daysNeeded: number, path: Array<CompanionForm>, form: CompanionForm, next: CompanionForm | null, isNew: boolean, };
+export type CompanionSeenRequest = { species: Species, stage: number, };
 export type DayKind = "FULL_A" | "FULL_B" | "UPPER" | "LOWER";
 export type PersonalStep = "GOALS" | "LEVEL" | "BODY" | "MUSCLES" | "ACTIVITIES" | "EQUIPMENT" | "SCHEDULE" | "REMINDER" | "HEALTH" | "RESULT";
 export type PersonalProfile = { age: number | null, heightCm: number | null, weightG: number | null, level: CoachLevel | null, goals: Array<CoachGoal>, muscles: Array<MuscleGroup>, activities: Array<ActivityType>, equipment: CoachEquipment | null, minutes: number | null, weekdays: Array<number>, workoutTime: string | null, reminderMinutes: number | null, };
@@ -656,6 +660,8 @@ export type Commands = {
   personal_get: { request: null; response: PersonalView };
   personal_save: { request: PersonalSaveRequest; response: PersonalView };
   program_list: { request: null; response: Array<Program> };
+  companion_get: { request: null; response: Companion };
+  companion_seen: { request: CompanionSeenRequest; response: Companion };
   coach_get: { request: null; response: CoachView };
   coach_service: { request: null; response: AiStatus };
   coach_agree: { request: CoachAgreeRequest; response: CoachView };

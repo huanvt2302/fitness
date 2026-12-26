@@ -29,6 +29,8 @@ Status: F01 to F20 and two ideas of F21 are built, and their automated tests pas
 | F23 | UI Redesign | P1 | All screens | M | 9 | Built, not accepted. Tried on an emulator |
 | F24 | Administration Website | P1 | F22 | S | 9 | Built, not accepted. Tried in a browser against local services |
 | F25 | Personalization and Ready-made Plans | P1 | F06, F09, F22 | M | 10 | Built, not accepted. Tried on an emulator |
+| F26 | Companion | P2 | F08, F25 | S | 11 | Built, not accepted. Tried on an emulator |
+| F27 | Exercise Pictures | P1 | F09 | S | 11 | Built, not accepted. Tried on an emulator |
 
 ## Parts that ship across phases
 
@@ -39,15 +41,15 @@ Status: F01 to F20 and two ideas of F21 are built, and their automated tests pas
 
 ## F21 contents
 
-Reasons are in the [design of Phase 7](../specs/phase-7-design.md#decision-for-each-idea). They are recommendations that were followed while the owner was away, and each can be reopened by the owner. The owner did so with the AI fitness assistant, which is now F22.
+Reasons are in the [design of Phase 7](../specs/phase-7-design.md#decision-for-each-idea). They are recommendations that were followed while the owner was away, and each can be reopened by the owner. The owner did so with the AI fitness assistant, which is now F22, and with virtual pets, which are now F26.
 
 | Idea | Decision |
 |---|---|
 | Annual recap | Built, on the phone, without sharing |
 | Advanced training analytics | A small part built: sets by muscle group, weight lifted, running pace, best 1, 5 and 10 km |
 | Advanced widgets, Wear OS app | Later |
-| Direct Garmin API, virtual pets, premium themes, subscriptions, public event discovery, real-time group sessions | Not planned |
+| Direct Garmin API, premium themes, subscriptions, public event discovery, real-time group sessions | Not planned |
 
 ## Specification folders
 
-`001` to `006` belong to Phases 0 and 1. `007` to `011` are Phase 2, `012` Phase 3 (F10, F11), `013` Phase 4, `014` Phase 5, `015` to `019` Phase 6, `020` Phase 7, `021` Phase 8, `022` and `023` Phase 9, `024` Phase 10. Each phase has one shared design, `specs/phase-<n>-design.md`.
+`001` to `006` belong to Phases 0 and 1. `007` to `011` are Phase 2, `012` Phase 3 (F10, F11), `013` Phase 4, `014` Phase 5, `015` to `019` Phase 6, `020` Phase 7, `021` Phase 8, `022` and `023` Phase 9, `024` Phase 10, `025` Phase 11. Each phase has one shared design, `specs/phase-<n>-design.md`.

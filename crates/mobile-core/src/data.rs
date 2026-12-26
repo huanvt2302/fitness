@@ -52,9 +52,10 @@ async fn overview(storage: &Storage) -> Result<DataOverview, CoreError> {
 }
 
 /// Deleting an activity, plan, routine or habit also deletes everything below it.
-const DELETE_ALL: [&str; 15] = [
+const DELETE_ALL: [&str; 16] = [
     "DELETE FROM coach_consent",
     "DELETE FROM personal_profile",
+    "DELETE FROM companion",
     "DELETE FROM coach_plan",
     "DELETE FROM coach_days",
     "DELETE FROM activity_sessions",

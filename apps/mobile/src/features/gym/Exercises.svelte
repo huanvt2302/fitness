@@ -13,6 +13,7 @@
   import { router } from '../../lib/router.svelte';
   import { exerciseName } from '../../lib/values';
   import ExerciseForm from './ExerciseForm.svelte';
+  import ExerciseThumb from './ExerciseThumb.svelte';
   import { MUSCLES } from './muscles';
 
   /** `pick`: the screen closes with the chosen exercise. */
@@ -78,6 +79,7 @@
                 class="flex min-h-12 w-full items-center gap-3 px-4 py-3 text-left font-medium active:bg-accent-soft"
                 onclick={() => choose(exercise)}
               >
+                {#if !exercise.isCustom}<ExerciseThumb name={exercise.name} />{/if}
                 <span class="min-w-0 flex-1">
                   {exerciseName(exercise)}
                   {#if exercise.isCustom}

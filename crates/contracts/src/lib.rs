@@ -31,6 +31,7 @@ macro_rules! requests {
 }
 
 pub mod coach;
+pub mod companion;
 pub mod data;
 pub mod errors;
 pub mod fitness;
@@ -43,6 +44,7 @@ pub mod training;
 pub mod typescript;
 
 pub use coach::*;
+pub use companion::*;
 pub use data::*;
 pub use fitness::*;
 pub use groups::*;

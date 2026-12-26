@@ -176,6 +176,8 @@ pub fn run() {
             fitness_commands::personal_get,
             fitness_commands::personal_save,
             fitness_commands::program_list,
+            fitness_commands::companion_get,
+            fitness_commands::companion_seen,
             fitness_commands::coach_get,
             fitness_commands::coach_agree,
             fitness_commands::coach_withdraw,

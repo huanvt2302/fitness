@@ -17,6 +17,7 @@ Status: all phases are built. On 2026-12-25 the owner approved Phases 0 and 1, a
 | 8. AI coaching | F22 | The owner has made a plan and had workouts reviewed with a real AI service |
 | 9. UI redesign and administration website | F23, F24 | The owner has used the new look on their phone and accepts it, and has set up the AI on the website |
 | 10. Personalization | F25 | The owner has gone through the steps on their phone and trained with a plan from them |
+| 11. Companion and exercise pictures | F26, F27 | The owner has seen the animal grow on their phone, and accepts the pictures |
 
 | Phase | Built | Missing for the exit condition |
 |---|---|---|

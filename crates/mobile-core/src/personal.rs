@@ -9,7 +9,7 @@ use serde::{Serialize, de::DeserializeOwned};
 use sqlx::SqliteConnection;
 
 use crate::{
-    CoreError, Now, Storage,
+    CoreError, Now, Storage, companion,
     text::{choice, read_choice, time},
 };
 
@@ -156,7 +156,7 @@ pub(crate) fn frame(profile: &PersonalProfile) -> (Vec<u8>, Equipment, u32) {
     (weekdays, equipment.into(), profile.minutes.unwrap_or(MINUTES))
 }
 
-fn bmi(profile: &PersonalProfile) -> Option<u32> {
+pub(crate) fn bmi(profile: &PersonalProfile) -> Option<u32> {
     personal::bmi_tenths(profile.height_cm?, profile.weight_g?)
 }
 
@@ -186,7 +186,10 @@ pub async fn personal_save(
     let year = i32::from(now.today().year());
     let birth_year = profile.age.and_then(|age| Some(year - i32::try_from(age).ok()?));
     let stored = Stored { profile, birth_year, step: Some(step), is_finished };
-    store(&mut *storage.writer().acquire().await?, now.wall_ms, &stored).await?;
+    let mut tx = storage.writer().begin().await?;
+    store(&mut tx, now.wall_ms, &stored).await?;
+    companion::keep_class(&mut tx, bmi(&stored.profile)).await?;
+    tx.commit().await?;
     personal_get(storage, now).await
 }
 

@@ -6,6 +6,7 @@
   import Session from './activity/Session.svelte';
   import TimerStart from './activity/TimerStart.svelte';
   import CoachNew from './coach/CoachNew.svelte';
+  import CompanionScreen from './companion/CompanionScreen.svelte';
   import DataScreen from './data/DataScreen.svelte';
   import ExportScreen from './data/ExportScreen.svelte';
   import ImportScreen from './data/ImportScreen.svelte';
@@ -58,6 +59,7 @@
     queue={route.queue}
     total={route.total}
   />
+{:else if route.name === 'companion'}<CompanionScreen />
 {:else if route.name === 'programs'}<Programs />
 {:else if route.name === 'program'}<ProgramView key={route.key} />
 {:else if route.name === 'run'}<RunScreen occurrence={route.occurrence} />

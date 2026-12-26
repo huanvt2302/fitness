@@ -43,6 +43,7 @@ The blur of `shadow-card` stays below 12 px. With 16 px and more, WebView 145 on
 | `LinkRows`, `IconTile` | A list of ways to go on |
 | `Button`, `IconButton`, `Tabs`, `Switch`, `Choices`, `Field`, `Select` | Input |
 | `Cards` | Large choices with a picture, one or several. Real inputs, so TalkBack and a keyboard work. `BodyMap` draws the muscles; the same choices stand below it |
+| `ExerciseMotion`, `ExerciseThumb` | Start and end of a built-in exercise. The motion can be paused, and without animations both stand side by side. Pictures lie on white, also in the dark theme |
 | `QuestionDialog` | The sheet for questions and menus, opened through the router |
 | `Empty`, `ErrorBox`, `NoticeBar`, `Loaded` | States |
 

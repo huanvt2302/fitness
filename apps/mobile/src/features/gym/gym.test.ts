@@ -181,8 +181,7 @@ test('the history of an exercise shows records and a chart that can be read as a
   await tap(/Barbell bench press/);
   await title('Barbell bench press');
   expect(await page().findByText('5 × 80 kg, Jan 4, 2027')).toBeInTheDocument();
-  const chart = page().getByRole('img');
-  expect(chart).toHaveAccessibleName(/January 6, 2027: Not available. Highest: 80 kg/);
+  const chart = page().getByRole('img', { name: /January 6, 2027: Not available. Highest: 80 kg/ });
   expect(chart.querySelectorAll('rect')).toHaveLength(1);
   expect(page().getByRole('table', { hidden: true })).toHaveTextContent('Not available');
 });

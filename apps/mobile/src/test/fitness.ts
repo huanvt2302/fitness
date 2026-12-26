@@ -1,5 +1,6 @@
 import { today } from '../lib/dates';
 import type {
+  Companion,
   CoachReview,
   PersonalProfile,
   PersonalView,
@@ -144,6 +145,21 @@ export const personalView = (changes: Partial<PersonalView> = {}): PersonalView 
   isFinished: true,
   bmi: { tenths: 224, class: 'NORMAL' },
   missing: [],
+  ...changes,
+});
+
+export const companion = (changes: Partial<Companion> = {}): Companion => ({
+  level: 2,
+  days: 1,
+  daysNeeded: 2,
+  path: [
+    { species: 'FOX', stage: 1, level: 1 },
+    { species: 'FOX', stage: 2, level: 4 },
+    { species: 'WOLF', stage: 1, level: 13 },
+  ],
+  form: { species: 'FOX', stage: 1, level: 1 },
+  next: { species: 'FOX', stage: 2, level: 4 },
+  isNew: false,
   ...changes,
 });
 

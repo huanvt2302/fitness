@@ -7,6 +7,8 @@
   import { call, type GymSet, type GymWorkout, type WorkoutExercise } from '../../lib/ipc';
   import { router } from '../../lib/router.svelte';
   import { exerciseName, setText, writeThousands } from '../../lib/values';
+  import ExerciseMotion from './ExerciseMotion.svelte';
+  import { positions } from './pictures';
   import SetForm from './SetForm.svelte';
 
   type Props = {
@@ -24,6 +26,9 @@
     reps: suggestedReps === null ? '' : String(suggestedReps),
     weight: writeThousands(suggestedWeightG),
   });
+  const hasPictures = $derived(
+    !exercise.exercise.isCustom && positions(exercise.exercise.name) !== undefined,
+  );
   let next = $state(untrack(() => suggestion(exercise)));
   let opened = $state<string>();
   let old = $state({ reps: '', weight: '' });
@@ -69,6 +74,12 @@
     <p class="text-sm text-muted">
       {t('gym.target', { sets: exercise.targetSets, reps: plural('gym.set.reps', exercise.targetReps) })}
     </p>
+  {/if}
+  {#if hasPictures}
+    <details>
+      <summary class="flex min-h-12 items-center font-medium text-accent-ink">{t('motion.show')}</summary>
+      <ExerciseMotion name={exercise.exercise.name} label={name} />
+    </details>
   {/if}
   <ol class="flex flex-col">
     {#each exercise.sets as set, i (set.id)}

@@ -140,6 +140,8 @@ const COMMANDS: &[&str] = &[
     "personal_get",
     "personal_save",
     "program_list",
+    "companion_get",
+    "companion_seen",
     "coach_get",
     "coach_agree",
     "coach_withdraw",

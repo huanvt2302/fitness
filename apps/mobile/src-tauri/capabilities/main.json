@@ -148,6 +148,8 @@
     "allow-personal-get",
     "allow-personal-save",
     "allow-program-list",
+    "allow-companion-get",
+    "allow-companion-seen",
     "allow-coach-get",
     "allow-coach-agree",
     "allow-coach-withdraw",

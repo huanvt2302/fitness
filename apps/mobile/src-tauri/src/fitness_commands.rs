@@ -2,7 +2,7 @@
 
 use fitness_contracts::*;
 use fitness_mobile_core::{
-    MobileCore, activities, coach, goals, gym, personal, plans, progress, reminders, training,
+    MobileCore, activities, coach, companion, goals, gym, personal, plans, progress, reminders, training,
     workouts::{self, session_current as open_session},
 };
 use tauri::{AppHandle, State};
@@ -75,6 +75,8 @@ forward! {
     personal_get => personal() -> PersonalView;
     personal_save => personal(request: PersonalSaveRequest) -> PersonalView;
     program_list => personal() -> Vec<Program>;
+    companion_get => companion() -> Companion;
+    companion_seen => companion(request: CompanionSeenRequest) -> Companion;
 
     coach_get => coach() -> CoachView;
     coach_agree => coach(request: CoachAgreeRequest) -> CoachView;

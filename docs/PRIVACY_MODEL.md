@@ -12,6 +12,7 @@ Status: describes what is built. AI coaching (Phase 8) is on the server since 20
 | Workouts, sets, notes, goals, habits, plans | Personal | Yes | Never, apart from the next two rows | No |
 | Number shared in a challenge | Sensitive | Counted from one's own records, without imported ones | One whole number, after the person has seen and confirmed it. Deleted when taken back and 30 days after the challenge | Members of the group |
 | Age, height, weight, experience, goals, target muscles, favorite activities, equipment, days, time and reminder ([F25](../specs/024-personalization/spec.md)) | Sensitive | Yes, with the year of birth instead of the age | Never, except the next row | No |
+| Animal of the companion, with the range of the BMI ([F26](../specs/025-companion/spec.md)) | Sensitive | Yes | Never | No |
 | Height, weight, goal, target muscles, one gym workout at a time, for the AI coach | Sensitive | Yes | Passed on to the AI service after an agreement. Not stored and not logged. Only the number of requests and tokens for each person and day, for 60 days | With the AI service that the screen names. See [AI coach](#ai-coach) |
 | Groups, challenges, events and answers | Personal | Copy for reading without a connection | Yes | Members of the group |
 | Notifications inside the app | Personal | No | Who, what kind and when, without text. 90 days | No |

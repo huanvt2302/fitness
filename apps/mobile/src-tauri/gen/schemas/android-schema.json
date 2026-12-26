@@ -363,6 +363,18 @@
           "markdownDescription": "Enables the comment_list command without any pre-configured scope."
         },
         {
+          "description": "Enables the companion_get command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-companion-get",
+          "markdownDescription": "Enables the companion_get command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the companion_seen command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-companion-seen",
+          "markdownDescription": "Enables the companion_seen command without any pre-configured scope."
+        },
+        {
           "description": "Enables the data_delete_local command without any pre-configured scope.",
           "type": "string",
           "const": "allow-data-delete-local",
@@ -1291,6 +1303,18 @@
           "type": "string",
           "const": "deny-comment-list",
           "markdownDescription": "Denies the comment_list command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the companion_get command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-companion-get",
+          "markdownDescription": "Denies the companion_get command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the companion_seen command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-companion-seen",
+          "markdownDescription": "Denies the companion_seen command without any pre-configured scope."
         },
         {
           "description": "Denies the data_delete_local command without any pre-configured scope.",

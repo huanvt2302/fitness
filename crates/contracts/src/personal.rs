@@ -30,6 +30,7 @@ macro_rules! shown {
 same! {
     CoachGoal => Goal { Fitness, Muscle, Strength, LoseWeight }
     CoachLevel => Level { Beginner, Intermediate, Advanced }
+    BmiClass => BmiClass { Under, Normal, Over, High }
 }
 shown! {
     BmiClass { Under, Normal, Over, High }

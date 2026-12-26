@@ -53,7 +53,8 @@ export type FitnessRoute =
         | 'training'
         | 'coach-new'
         | 'personal'
-        | 'programs';
+        | 'programs'
+        | 'companion';
     }
   | { name: 'run'; occurrence?: OccurrenceRef }
   | { name: 'runs' | 'run-battery' | 'health' | 'data' | 'data-export' | 'data-import' | 'problems' }

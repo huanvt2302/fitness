@@ -86,7 +86,21 @@
   --ease-soft: cubic-bezier(0.2, 0.8, 0.2, 1);
   --animate-screen: screen-in 220ms var(--ease-soft);
   --animate-step: step-in 260ms var(--ease-soft);
+  --animate-pose: pose 2.8s ease-in-out infinite;
   --animate-float: float-in 280ms var(--ease-soft);
+}
+
+/* The end position of an exercise fades in over the start position. */
+@keyframes pose {
+  0%,
+  40%,
+  100% {
+    opacity: 0;
+  }
+  50%,
+  90% {
+    opacity: 1;
+  }
 }
 
 @keyframes screen-in {

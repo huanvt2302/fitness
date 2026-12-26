@@ -19,6 +19,7 @@
   import { run } from '../../lib/run.svelte';
   import { clock } from '../../lib/values';
   import Bell from '../notifications/Bell.svelte';
+  import CompanionCard from '../companion/CompanionCard.svelte';
   import { progress } from '../personal/steps';
   import PlannedRow from '../plan/PlannedRow.svelte';
   import { goalText, weekShare } from '../progress/goals';
@@ -43,6 +44,7 @@
     call('activity_list', { fromDate: '1970-01-01', toDate: '9999-12-31', cursor: null }),
   );
   const personal = new Source(() => call('personal_get'));
+  const companion = new Source(() => call('companion_get'));
   const isOpen = $derived(Boolean(open.value ?? run.open));
 
   const gym = () =>
@@ -122,6 +124,9 @@
     </Loaded>
   </Section>
 
+  <Loaded source={companion}>
+    {#snippet children(companion)}<CompanionCard {companion} />{/snippet}
+  </Loaded>
   <LinkRows rows={forYou} />
 
   <Section title={t('activity.today')}>

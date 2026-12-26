@@ -14,6 +14,7 @@
   import { router } from '../../lib/router.svelte';
   import { exerciseName, kilograms, setText } from '../../lib/values';
   import ExerciseForm from './ExerciseForm.svelte';
+  import ExerciseMotion from './ExerciseMotion.svelte';
 
   let { id }: { id: string } = $props();
   const source = new Source(() => call('exercise_history', { id }));
@@ -51,6 +52,9 @@
   <Loaded {source}>
     {#snippet children(history)}
       <p class="text-muted">{t(`muscle.${history.exercise.muscleGroup}`)}</p>
+      {#if !history.exercise.isCustom}
+        <ExerciseMotion name={history.exercise.name} label={exerciseName(history.exercise)} />
+      {/if}
       {#if history.points.length}
         <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 card p-4">
           {#if history.heaviest}
