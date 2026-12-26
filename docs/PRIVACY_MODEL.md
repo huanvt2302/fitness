@@ -94,7 +94,7 @@ Reminders on the lock screen show a neutral text. There are no push messages. Ne
 | Delete the route of a run | Time, distance and kilometres stay |
 | Delete all fitness records | Everything recorded on this phone. Health Connect is disconnected, otherwise it would bring 30 days back. Account, posts and settings stay |
 | Leave a group | Own photos there become "Only me". Own numbers, answers, challenges and events there are deleted |
-| Home screen widget | Shows nothing personal until a line is turned on |
+| Home screen widget | Shows the animal and the weeks in a row until this is turned off, and the week and the next workout only after they are turned on. After signing out it shows nothing personal |
 | Delete a post | Leaves feeds at once. A job erases files, caption, comments and reactions, at the latest within 30 days |
 | Delete all content | Posts, comments and reactions leave at once and are erased in the same way. Profile, friends and fitness records stay. Posts waiting on a second phone may still be sent |
 | Delete account | Gone for everyone at once. Files, content and the sign-in user are erased by jobs, the profile 24 hours later, all within 30 days. After the server accepts, the local database with all workouts and health records on this phone is deleted and cannot be recovered. Records on other phones are not removed |

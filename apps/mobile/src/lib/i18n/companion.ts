@@ -3,6 +3,14 @@ const en = {
   'companion.level': 'Level {level}',
   'companion.week': 'This week: {days} of {needed} training days',
   'companion.week.done': 'This week counts. See you next week!',
+  'companion.streak.none': 'No streak at the moment',
+  'companion.streak.one': '{count} good week in a row',
+  'companion.streak.other': '{count} good weeks in a row',
+  'companion.colors': 'Colors of your streak',
+  'companion.colors.about':
+    'The background here and on the home screen changes with the good weeks in a row. After a week with fewer than two training days a new streak begins. Your level and your animal stay.',
+  'companion.colors.from.one': '{count} week',
+  'companion.colors.from.other': '{count} weeks',
   'companion.new': 'Has grown',
   'companion.next.one': 'One more good week until: {name}',
   'companion.next.other': '{count} more good weeks until: {name}',
@@ -11,7 +19,7 @@ const en = {
   'companion.now': 'Now',
   'companion.from': 'From level {level}',
   'companion.rules':
-    'Train on two different days in a week and you reach the next level. More days are fine, but earn nothing more. A week without training takes nothing away.',
+    'Train on two different days in a week and you reach the next level. More days are fine, but earn nothing more. A week without training takes no level away.',
   'companion.private':
     'The first animal follows the BMI that you entered. Everything here stays on this phone, and nobody else sees it.',
   'companion.art': 'Pictures made by AI (ChatGPT).',
@@ -49,6 +57,14 @@ const vi: Record<keyof typeof en, string> = {
   'companion.level': 'Cấp {level}',
   'companion.week': 'Tuần này: {days} trên {needed} ngày tập',
   'companion.week.done': 'Tuần này đã đạt. Hẹn bạn tuần sau!',
+  'companion.streak.none': 'Hiện chưa có chuỗi tuần',
+  'companion.streak.one': 'Chuỗi {count} tuần',
+  'companion.streak.other': 'Chuỗi {count} tuần',
+  'companion.colors': 'Màu theo chuỗi tuần tập',
+  'companion.colors.about':
+    'Màu nền ở đây và trên màn hình chính đổi theo số tuần đạt liên tiếp. Tuần nào tập chưa đủ 2 ngày thì chuỗi bắt đầu lại. Cấp độ và con vật vẫn giữ nguyên.',
+  'companion.colors.from.one': '{count} tuần',
+  'companion.colors.from.other': '{count} tuần',
   'companion.new': 'Vừa tiến hóa',
   'companion.next.one': 'Còn 1 tuần đạt nữa sẽ thành: {name}',
   'companion.next.other': 'Còn {count} tuần đạt nữa sẽ thành: {name}',
@@ -57,7 +73,7 @@ const vi: Record<keyof typeof en, string> = {
   'companion.now': 'Hiện tại',
   'companion.from': 'Từ cấp {level}',
   'companion.rules':
-    'Mỗi tuần tập vào 2 ngày khác nhau là lên 1 cấp. Tập nhiều ngày hơn cũng tốt nhưng không được thêm cấp. Tuần nghỉ không bị trừ gì cả.',
+    'Mỗi tuần tập vào 2 ngày khác nhau là lên 1 cấp. Tập nhiều ngày hơn cũng tốt nhưng không được thêm cấp. Tuần nghỉ không bị trừ cấp.',
   'companion.private':
     'Con vật đầu tiên dựa trên BMI bạn đã nhập. Mọi thứ ở đây chỉ nằm trên điện thoại này, không ai khác thấy.',
   'companion.art': 'Hình do AI tạo (ChatGPT).',

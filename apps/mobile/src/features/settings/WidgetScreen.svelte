@@ -32,6 +32,13 @@
     {const { settings, canAdd, placed } = $derived(status)}
     <p>{t('widget.seen')}</p>
     <Switch
+      label={t('widget.companion')}
+      hint={t('widget.companion.hint')}
+      on={settings.showCompanion}
+      busy={action.busy}
+      onchange={(showCompanion) => void update({ ...settings, showCompanion })}
+    />
+    <Switch
       label={t('widget.week')}
       hint={t('widget.week.hint')}
       on={settings.showWeek}
@@ -45,7 +52,9 @@
       busy={action.busy}
       onchange={(showPlan) => void update({ ...settings, showPlan })}
     />
-    {#if !settings.showWeek && !settings.showPlan}<p class="text-muted">{t('widget.off')}</p>{/if}
+    {#if !settings.showCompanion && !settings.showWeek && !settings.showPlan}<p class="text-muted">
+        {t('widget.off')}
+      </p>{/if}
     {#if placed}
       <p role="status" class="font-semibold">{t('widget.placed')}</p>
     {:else if canAdd}

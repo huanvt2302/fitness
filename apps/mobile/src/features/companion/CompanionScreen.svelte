@@ -5,7 +5,7 @@
   import { fitness, Source } from '../../lib/fitness.svelte';
   import { plural, t } from '../../lib/i18n';
   import { call } from '../../lib/ipc';
-  import { formName, picture, weekText } from './forms';
+  import { backdrop, formName, picture, streakText, weekText } from './forms';
 
   const source = new Source(() => call('companion_get'));
 
@@ -33,11 +33,13 @@
         <img
           src={picture(form)}
           alt=""
-          class="aspect-square w-full max-w-64 animate-screen rounded-3xl bg-white object-contain"
+          class="aspect-square w-full max-w-64 animate-screen rounded-3xl object-contain"
+          style={backdrop(companion.color)}
         />
         <p class="mt-2 text-xl font-bold tracking-tight">{formName(form)}</p>
         <p class="metric">{t('companion.level', { level: companion.level })}</p>
-        <p class="font-medium">{weekText(companion)}</p>
+        <p class="font-semibold">{streakText(companion)}</p>
+        <p>{weekText(companion)}</p>
         <p class="text-sm">
           {next
             ? plural('companion.next', next.level - companion.level, { name: formName(next) })
@@ -45,6 +47,23 @@
         </p>
       </div>
       <p class="text-muted">{t('companion.rules')}</p>
+      <Section title={t('companion.colors')}>
+        <p class="text-muted">{t('companion.colors.about')}</p>
+        <ol class="grid grid-cols-[repeat(auto-fit,minmax(min(3.25rem,100%),1fr))] gap-2">
+          {#each companion.colors as weeks, index (weeks)}
+            <li class="flex flex-col items-center gap-1 text-center text-sm">
+              <span
+                class="h-12 w-full rounded-2xl {index + 1 === companion.color
+                  ? 'ring-2 ring-accent ring-offset-2 ring-offset-ground'
+                  : ''}"
+                style={backdrop(index + 1)}
+              ></span>
+              <span>{plural('companion.colors.from', weeks)}</span>
+              {#if index + 1 === companion.color}<span class="font-semibold">{t('companion.now')}</span>{/if}
+            </li>
+          {/each}
+        </ol>
+      </Section>
       <Section title={t('companion.path')}>
         <ol class="grid grid-cols-[repeat(auto-fill,minmax(min(9rem,100%),1fr))] gap-3">
           {#each companion.path as step (step.level)}
@@ -56,8 +75,7 @@
               <img
                 src={picture(step)}
                 alt=""
-                class="aspect-square w-full max-w-32 rounded-2xl bg-white object-contain {step.level >
-                form.level
+                class="aspect-square w-full max-w-32 rounded-2xl object-contain {step.level > form.level
                   ? 'opacity-40 grayscale'
                   : ''}"
               />

@@ -153,6 +153,9 @@ export const companion = (changes: Partial<Companion> = {}): Companion => ({
   level: 2,
   days: 1,
   daysNeeded: 2,
+  streak: 0,
+  color: 0,
+  colors: [1, 2, 4, 8, 12],
   path: [
     { species: 'FOX', stage: 1, level: 1 },
     { species: 'FOX', stage: 2, level: 4 },

@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use jiff::civil::Date;
+use jiff::{ToSpan, civil::Date};
 
 use crate::{personal::BmiClass, progress::week_start};
 
@@ -58,16 +58,41 @@ pub fn kept_class(kept: Option<BmiClass>, now: Option<BmiClass>) -> Option<BmiCl
     }
 }
 
-/// How many weeks had workouts on enough days, and the days of the week of `today`.
+/// Good weeks in a row at which the color of the companion changes.
+pub const COLORS: [u32; 5] = [1, 2, 4, 8, 12];
+
+/// `good`: how many weeks had workouts on enough days. `days`: of the week of `today`. `streak`: good weeks in a row.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Weeks {
+    pub good: u32,
+    pub days: u32,
+    pub streak: u32,
+}
+
+/// 0 without a streak, then 1 to 5.
 #[must_use]
-pub fn weeks(dates: impl IntoIterator<Item = Date>, today: Date) -> (u32, u32) {
+pub fn color(streak: u32) -> u8 {
+    (1..).zip(COLORS).filter(|(_, from)| *from <= streak).last().map_or(0, |(color, _)| color)
+}
+
+/// The week of `today` adds to the streak, and cannot end it before it is over.
+#[must_use]
+pub fn weeks(dates: impl IntoIterator<Item = Date>, today: Date) -> Weeks {
     let mut weeks: BTreeMap<Date, BTreeSet<Date>> = BTreeMap::new();
     for date in dates {
         weeks.entry(week_start(date)).or_default().insert(date);
     }
     let count = |days: &BTreeSet<Date>| u32::try_from(days.len()).unwrap_or(u32::MAX);
-    let good = weeks.values().filter(|days| count(days) >= DAYS).count();
-    (u32::try_from(good).unwrap_or(u32::MAX), weeks.get(&week_start(today)).map_or(0, count))
+    let is_good = |week: &Date| weeks.get(week).is_some_and(|days| count(days) >= DAYS);
+    let good = weeks.keys().filter(|week| is_good(week)).count();
+    let this_week = week_start(today);
+    let before = this_week.series(-7.days()).skip(1).take_while(is_good).count();
+    let streak = before + usize::from(is_good(&this_week));
+    Weeks {
+        good: u32::try_from(good).unwrap_or(u32::MAX),
+        days: weeks.get(&this_week).map_or(0, count),
+        streak: u32::try_from(streak).unwrap_or(u32::MAX),
+    }
 }
 
 #[must_use]
@@ -100,12 +125,37 @@ mod tests {
     #[test]
     fn a_week_counts_once_from_the_second_day_on() {
         let today = date(2027, 1, 6);
-        assert_eq!(weeks([], today), (0, 0));
+        let weeks = |dates: Vec<Date>| {
+            let Weeks { good, days, .. } = super::weeks(dates, today);
+            (good, days)
+        };
+        assert_eq!(weeks(vec![]), (0, 0));
         // Two workouts on one day are one day. Sunday belongs to the week before.
-        assert_eq!(weeks([today, today, date(2027, 1, 3)], today), (0, 1));
-        assert_eq!(weeks([date(2027, 1, 4), today], today), (1, 2));
+        assert_eq!(weeks(vec![today, today, date(2027, 1, 3)]), (0, 1));
+        assert_eq!(weeks(vec![date(2027, 1, 4), today]), (1, 2));
         let every_day = (4..=10).map(|day| date(2027, 1, day));
-        assert_eq!(weeks(every_day.chain([date(2026, 12, 1), date(2026, 12, 6)]), today), (2, 7));
+        assert_eq!(weeks(every_day.chain([date(2026, 12, 1), date(2026, 12, 6)]).collect()), (2, 7));
+    }
+
+    #[test]
+    fn a_streak_ends_only_when_a_week_is_over() {
+        // Two days in each of the weeks from 7, 14 and 21 December and 4 January.
+        let good = |monday: Date| [monday, monday.saturating_add(3.days())];
+        let three: Vec<Date> = [7, 14, 21].into_iter().flat_map(|day| good(date(2026, 12, day))).collect();
+        let streak =
+            |more: &[Date], today| weeks(three.iter().copied().chain(more.iter().copied()), today).streak;
+        assert_eq!(streak(&[], date(2026, 12, 27)), 3);
+        assert_eq!(streak(&[], date(2027, 1, 3)), 3, "the week can still become a good one");
+        assert_eq!(streak(&good(date(2026, 12, 28)), date(2026, 12, 31)), 4);
+        assert_eq!(streak(&[date(2026, 12, 28)], date(2027, 1, 4)), 0, "one day was not enough");
+        assert_eq!(streak(&good(date(2027, 1, 4)), date(2027, 1, 10)), 1);
+        assert_eq!(weeks([], date(2027, 1, 4)).streak, 0);
+    }
+
+    #[test]
+    fn a_longer_streak_has_another_color() {
+        let colors: Vec<u8> = [0, 1, 2, 3, 4, 7, 8, 11, 12, 500].into_iter().map(color).collect();
+        assert_eq!(colors, [0, 1, 2, 2, 3, 3, 4, 4, 5, 5]);
     }
 
     #[test]

@@ -5,4 +5,19 @@
     <color name="widget_ink">#16181a</color>
     <color name="widget_accent">#0f766e</color>
     <color name="widget_track">#dcf5ec</color>
+    <!-- Weeks in a row, in light and dark. Text on the first four is white, on the last one black. -->
+    <color name="streak_1_from">#15803d</color>
+    <color name="streak_1_to">#14532d</color>
+    <color name="streak_2_from">#2563eb</color>
+    <color name="streak_2_to">#1e3a8a</color>
+    <color name="streak_3_from">#7c3aed</color>
+    <color name="streak_3_to">#4c1d95</color>
+    <color name="streak_4_from">#be185d</color>
+    <color name="streak_4_to">#831843</color>
+    <color name="streak_5_from">#fcd34d</color>
+    <color name="streak_5_to">#f59e0b</color>
+    <color name="streak_light">#ffffff</color>
+    <color name="streak_dark">#16181a</color>
+    <color name="streak_track_light">#4dffffff</color>
+    <color name="streak_track_dark">#4016181a</color>
 </resources>

@@ -107,7 +107,11 @@ const handlers = {
     nextBefore: null,
     photosReadAtMs: 0,
   }),
-  widget_status: () => ({ settings: { showWeek: true, showPlan: false }, canAdd: true, placed: 0 }),
+  widget_status: () => ({
+    settings: { showCompanion: true, showWeek: true, showPlan: false },
+    canAdd: true,
+    placed: 0,
+  }),
   profile_get: () => ({ ...person('FRIEND', true), bio: 'Runs', preferredActivities: [] }),
   friends_list: () => ({ items: [person('FRIEND', true)], nextCursor: 'more' }),
   friends_search: () => [person('NONE')],

@@ -25,7 +25,7 @@
     <string name="rest_over">Hết giờ nghỉ</string>
     <string name="health_rationale_title">FitnessCircle dùng dữ liệu sức khỏe thế nào</string>
     <string name="health_rationale_text">FitnessCircle đọc các buổi tập, quãng đường, nhịp tim và số bước mà bạn cho phép, để hiển thị lịch sử và tiến bộ của riêng bạn. Ứng dụng chỉ đọc và không ghi gì vào Health Connect. Dữ liệu chỉ nằm trên điện thoại này và không bao giờ được gửi lên máy chủ. Dữ liệu không dùng cho quảng cáo. Bạn có thể tắt từng quyền bất cứ lúc nào trong Health Connect.</string>
-    <string name="widget_description">Tuần này và buổi tập tới</string>
+    <string name="widget_description">Bạn đồng hành, chuỗi tuần tập và tuần này</string>
     <string name="widget_open">Mở ứng dụng</string>
     <plurals name="widget_week">
         <item quantity="other">Tuần này %1$d buổi · %2$d phút</item>
@@ -33,4 +33,18 @@
     <string name="widget_goal">%1$d trên %2$d</string>
     <string name="widget_plan">%1$s, %2$s · %3$s</string>
     <string name="widget_no_plan">Chưa có lịch tập</string>
+    <!-- In the widget list. -->
+    <string name="widget_example">Chuỗi 3 tuần</string>
+    <string name="widget_streak_none">Bắt đầu chuỗi mới</string>
+    <plurals name="widget_streak">
+        <item quantity="other">Chuỗi %1$d tuần</item>
+    </plurals>
+    <string name="widget_week_done">Tuần này đã đạt</string>
+    <plurals name="widget_keep">
+        <item quantity="other">Tập thêm %1$d ngày để giữ chuỗi</item>
+    </plurals>
+    <plurals name="widget_days_left">
+        <item quantity="other">Tập thêm %1$d ngày là đạt tuần này</item>
+    </plurals>
+    <string name="widget_level">Bạn đồng hành, cấp %1$d</string>
 </resources>

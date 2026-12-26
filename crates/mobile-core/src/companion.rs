@@ -41,8 +41,8 @@ pub async fn companion_get(storage: &Storage, now: &Now) -> Result<Companion, Co
     .fetch_all(&mut *tx)
     .await?;
     let dates = dates.iter().map(|date| stored_date(date)).collect::<Result<Vec<_>, _>>()?;
-    let (good_weeks, days) = companion::weeks(dates, now.today());
-    let level = companion::level(good_weeks);
+    let weeks = companion::weeks(dates, now.today());
+    let level = companion::level(weeks.good);
     let path: Vec<CompanionForm> = companion::path(class)
         .into_iter()
         .map(|form| CompanionForm { species: form.species.into(), stage: form.stage, level: form.level })
@@ -64,8 +64,11 @@ pub async fn companion_get(storage: &Storage, now: &Now) -> Result<Companion, Co
     };
     Ok(Companion {
         level,
-        days,
+        days: weeks.days,
         days_needed: companion::DAYS,
+        streak: weeks.streak,
+        color: companion::color(weeks.streak),
+        colors: companion::COLORS.to_vec(),
         form,
         next: path.get(current + 1).cloned(),
         path,

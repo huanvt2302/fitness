@@ -213,7 +213,7 @@ pub struct Journey {
 
 // Widget (F17)
 
-request!(WidgetSettings { show_week: bool, show_plan: bool });
+request!(WidgetSettings { show_companion: bool, show_week: bool, show_plan: bool });
 dto!(WidgetStatus {
     settings: WidgetSettings,
     /// This home screen lets the app offer the widget.

@@ -38,6 +38,30 @@ test('a new form is news until it was looked at', async () => {
   await waitFor(() => expect(asked('companion_seen')).toEqual([{ species: 'FOX', stage: 2 }]));
 });
 
+test('the color follows the weeks in a row, and the screen explains it', async () => {
+  await open('SIGNED_IN', { companion_get: () => companion({ streak: 5, color: 3 }) });
+  const card = await page().findByRole('button', { name: /Baby fox · Level 2/ });
+  expect(card).toHaveTextContent('5 good weeks in a row');
+  expect(card.querySelector('img')?.getAttribute('style')).toContain('--streak-3');
+  await tap(/Baby fox · Level 2/);
+  await title('Your companion');
+  expect(await page().findByText('5 good weeks in a row')).toBeInTheDocument();
+  const steps = page().getByText('4 weeks').closest('ol')?.querySelectorAll('li') ?? [];
+  expect([...steps].map((step) => step.textContent.trim().replace(/\s+/g, ' '))).toEqual([
+    '1 week',
+    '2 weeks',
+    '4 weeks Now',
+    '8 weeks',
+    '12 weeks',
+  ]);
+});
+
+test('without a streak the card does not speak of it', async () => {
+  await open('SIGNED_IN');
+  const card = await page().findByRole('button', { name: /Baby fox · Level 2/ });
+  expect(card).not.toHaveTextContent(/streak|in a row/);
+});
+
 test('every animal has its pictures', () => {
   const species: Species[] = ['SQUIRREL', 'FOX', 'RACCOON', 'BEAR', 'WOLF', 'TIGER', 'DRAGON'];
   for (const one of species)

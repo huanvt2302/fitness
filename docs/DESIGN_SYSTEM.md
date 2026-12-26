@@ -22,6 +22,7 @@ How the interface looks and which parts to use. The values live in [`app.css`](.
 | `primary`, `on-primary` | Main button, chosen tab |
 | `accent`, `accent-soft`, `accent-ink` | Progress and switches; chosen rows and icon tiles; links and icons |
 | `bar` | Earlier values of a chart |
+| `--streak-0` to `--streak-5` | Behind the companion, by the weeks in a row. The widget has the same colors. No text lies on them in the app |
 | `danger…` | Errors and deleting |
 | `rounded-card` 24 px, `rounded-tile` 20 px, `rounded-control` 16 px | Cards; inner boxes; fields. Buttons are pills |
 | `shadow-card`, `shadow-float` | Cards; what floats: navigation, notices, sheet |

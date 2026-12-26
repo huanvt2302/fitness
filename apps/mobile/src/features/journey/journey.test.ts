@@ -66,8 +66,8 @@ test('an empty journey says what will come', async () => {
   expect(await page().findByText('Your first workout or photo will appear here.')).toBeInTheDocument();
 });
 
-test('the widget shows nothing until the person turns a line on', async () => {
-  let settings: WidgetSettings = { showWeek: false, showPlan: false };
+test('the widget shows week and plan only after the person turned them on', async () => {
+  let settings: WidgetSettings = { showCompanion: false, showWeek: false, showPlan: false };
   const status = () => ({ settings, canAdd: true, placed: 0 });
   const app = await open('SIGNED_IN', {
     widget_status: status,
@@ -79,13 +79,13 @@ test('the widget shows nothing until the person turns a line on', async () => {
   await fireEvent.click(page().getByRole('switch', { name: 'Show this week' }));
   await waitFor(() => expect(page().getByRole('switch', { name: 'Show this week' })).toBeChecked());
   expect(page().getByRole('switch', { name: 'Show the next workout' })).not.toBeChecked();
-  expect(app.asked('widget_update')).toEqual([{ showWeek: true, showPlan: false }]);
+  expect(app.asked('widget_update')).toEqual([{ showCompanion: false, showWeek: true, showPlan: false }]);
   await tap('Add to home screen');
   await waitFor(() => expect(app.asked('widget_add')).toHaveLength(1));
 });
 
 test('a home screen that cannot add the widget gets words instead of a button', async () => {
-  const settings = { showWeek: true, showPlan: true };
+  const settings = { showCompanion: true, showWeek: true, showPlan: true };
   const app = await open('SIGNED_IN', { widget_status: () => ({ settings, canAdd: false, placed: 0 }) });
   await router.push({ name: 'widget' });
   expect(await page().findByText(/^Press and hold an empty place/)).toBeInTheDocument();

@@ -213,8 +213,12 @@ mod tests {
         let alarms = list["ok"]["alarms"].as_array().unwrap();
         assert!(alarms.len() >= 13 && list["ok"]["refreshDaily"] == true, "{list}");
 
-        assert_eq!(answer(read_widget(&core, "UTC")), r#"{"ok":{"widget":null}}"#);
-        let choice = serde_json::from_value(json!({ "showWeek": true, "showPlan": true })).unwrap();
+        let shown = read(answer(read_widget(&core, "UTC")));
+        let companion =
+            json!({ "species": "FOX", "stage": 1, "level": 1, "streak": 0, "color": 0, "daysLeft": 1 });
+        assert_eq!(shown["ok"]["widget"], json!({ "companion": companion, "week": null, "plan": null }));
+        let choice = json!({ "showCompanion": false, "showWeek": true, "showPlan": true });
+        let choice = serde_json::from_value(choice).unwrap();
         tauri::async_runtime::block_on(widget::update(&account.storage, &choice)).unwrap();
         let shown = read(answer(read_widget(&core, "Asia/Ho_Chi_Minh")));
         assert_eq!(shown["ok"]["widget"]["week"], json!({ "workouts": 1, "minutes": 0, "goal": null }));

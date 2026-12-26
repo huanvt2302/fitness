@@ -22,6 +22,13 @@
   --bar: #658f87;
   --glow-from: #d2f6e7;
   --glow-to: #c3ecec;
+  /* Weeks in a row, as on the widget (plugins/android-platform, colors.xml). No text lies on them. */
+  --streak-0: var(--soft);
+  --streak-1: linear-gradient(135deg, #15803d, #14532d);
+  --streak-2: linear-gradient(135deg, #2563eb, #1e3a8a);
+  --streak-3: linear-gradient(135deg, #7c3aed, #4c1d95);
+  --streak-4: linear-gradient(135deg, #be185d, #831843);
+  --streak-5: linear-gradient(135deg, #fcd34d, #f59e0b);
   --danger: #b3261e;
   --on-danger: #ffffff;
   --danger-soft: #fbe8e6;

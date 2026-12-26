@@ -304,7 +304,7 @@ Foreign keys are on. The tables, by the migration that made or last changed them
 | Saved file | `data_exports`: when the last file was saved | 0007 |
 | Unsent posts | `pending_uploads`. The picture is a file in the app's private folder | 0002, 0008 |
 | Copies from the server | `social_cache`, `copy_clock`, `saved_pictures`, `own_posts` (one's own posts, for Journey) | 0002, 0003, 0008 |
-| Home screen widget | `widget_settings`: which lines are shown | 0008 |
+| Home screen widget | `widget_settings`: whether the companion, the week and the next workout are shown. Without a row only the companion | 0008, 0013 |
 
 The year recap and the training details are calculated at each opening and stored nowhere.
 

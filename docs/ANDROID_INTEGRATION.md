@@ -112,7 +112,8 @@ The 50% value was tested with invented records. It has not been tried with a rea
 
 ## Home screen widget
 
-- It shows only the name of the app until the person turns on a line, and again after signing out or when something fails.
+- It shows the companion and the streak until the person turns them off, and other lines only after they were turned on. After signing out or when something fails it shows only the name of the app.
+- Its arrangement follows the size that the home screen tells ([F29](../specs/027-streak-widget/spec.md)).
 - It renews itself once an hour and after a change in the app, without alarm, network or extra library.
 - Newer phones do not offer it on the lock screen.
 

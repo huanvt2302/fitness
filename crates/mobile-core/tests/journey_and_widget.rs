@@ -2,13 +2,13 @@
 mod common;
 
 use common::{HOME, Phone, at, fake::Fault, fake::post, refusal, req, storage, user};
-use fitness_contracts::{Journey, MilestoneKind};
+use fitness_contracts::{Journey, MilestoneKind, Species};
 use fitness_domain::{ActivityType, DataSource, NewActivity};
 use fitness_mobile_core::{
     Storage, goals,
     journey::journey_get,
     plans,
-    widget::{self, WidgetWorkout},
+    widget::{self, WidgetCompanion, WidgetWorkout},
 };
 use serde_json::{Value, json};
 use tempfile::TempDir;
@@ -137,13 +137,29 @@ async fn the_widget_shows_only_what_was_turned_on() {
     add(&store, "2027-01-10", ActivityType::Gym, None).await;
     add(&store, "2027-01-11", ActivityType::Gym, None).await;
     add(&store, "2027-01-15", ActivityType::Running, None).await;
-    assert_eq!(widget::view(&store, &now).await.unwrap(), None);
+    // Without a choice only the companion. This week counts, and the streak lasts until the end of the next one.
+    let first = widget::view(&store, &now).await.unwrap().unwrap();
+    assert!(first.week.is_none() && first.plan.is_none());
+    let companion = |level, streak, color, days_left| {
+        Some(WidgetCompanion { species: Species::Fox, stage: 1, level, streak, color, days_left })
+    };
+    assert_eq!(first.companion, companion(2, 1, 1, 0));
+    assert_eq!(
+        widget::view(&store, &at("2027-01-18T08:00", HOME)).await.unwrap().unwrap().companion,
+        companion(2, 1, 1, 2)
+    );
+    assert_eq!(
+        widget::view(&store, &at("2027-01-25T08:00", HOME)).await.unwrap().unwrap().companion,
+        companion(2, 0, 0, 2)
+    );
     let turn = async |week: bool, plan: bool| {
-        widget::update(&store, &req(json!({ "showWeek": week, "showPlan": plan }))).await.unwrap();
+        widget::update(&store, &req(json!({ "showCompanion": false, "showWeek": week, "showPlan": plan })))
+            .await
+            .unwrap();
         widget::view(&store, &now).await.unwrap()
     };
     let week = turn(true, false).await.unwrap();
-    assert!(week.plan.is_none());
+    assert!(week.plan.is_none() && week.companion.is_none());
     let week = week.week.unwrap();
     assert_eq!((week.workouts, week.minutes, week.goal), (2, 60, None));
     let goal = |paused: bool| req(json!({ "kind": "WEEKLY_WORKOUTS", "target": 4, "paused": paused }));

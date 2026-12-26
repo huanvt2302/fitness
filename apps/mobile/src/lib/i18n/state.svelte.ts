@@ -123,7 +123,9 @@ type Counted =
   | 'challenge.imported'
   | 'challenge.noDistance'
   | 'training.runs'
-  | 'companion.next';
+  | 'companion.next'
+  | 'companion.streak'
+  | 'companion.colors.from';
 
 export function plural(key: Counted, count: number, values: Record<string, string> = {}): string {
   const form = new Intl.PluralRules(locale).select(count) === 'one' ? 'one' : 'other';

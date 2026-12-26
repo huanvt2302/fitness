@@ -46,6 +46,9 @@ async fn weeks_with_two_days_raise_the_level_and_the_animal_grows() {
     let view = companion_get(storage, &now).await.unwrap();
     assert_eq!((view.level, view.days, animal(&view), view.is_new), (4, 2, (Species::Fox, 2), true));
 
+    // Two good weeks came before, but nothing was done in the week of 25 January.
+    assert_eq!((view.streak, view.color, view.colors.as_slice()), (1, 1, [1, 2, 4, 8, 12].as_slice()));
+
     let seen = companion_seen(storage, &now, req(json!({ "species": "FOX", "stage": 2 }))).await.unwrap();
     assert!(!seen.is_new);
     let wrong = companion_seen(storage, &now, req(json!({ "species": "FOX", "stage": 4 }))).await;

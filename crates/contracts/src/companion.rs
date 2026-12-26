@@ -21,11 +21,15 @@ dto!(
     CompanionForm { species: Species, stage: u8, level: u32 }
 );
 dto!(
+    /// `streak`: good weeks in a row. `color`: 0 without one, then 1 to 5, from the weeks in `colors` on.
     /// `path`: all forms in order. `form`: the one of now. `is_new`: it changed since it was looked at.
     Companion {
         level: u32,
         days: u32,
         days_needed: u32,
+        streak: u32,
+        color: u8,
+        colors: Vec<u32>,
         path: Vec<CompanionForm>,
         form: CompanionForm,
         next: Option<CompanionForm>,

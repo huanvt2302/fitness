@@ -73,7 +73,7 @@ forward! {
     habit_check => goals(request: HabitCheckRequest) -> Goals;
 
     personal_get => personal() -> PersonalView;
-    personal_save => personal(request: PersonalSaveRequest) -> PersonalView;
+    personal_save => personal(request: PersonalSaveRequest) -> PersonalView, then refresh_widget;
     program_list => personal() -> Vec<Program>;
     companion_get => companion() -> Companion;
     companion_seen => companion(request: CompanionSeenRequest) -> Companion;

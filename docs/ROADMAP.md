@@ -19,6 +19,7 @@ Status: all phases are built. On 2026-12-25 the owner approved Phases 0 and 1, a
 | 10. Personalization | F25 | The owner has gone through the steps on their phone and trained with a plan from them |
 | 11. Companion and exercise pictures | F26, F27 | The owner has seen the animal grow on their phone, and accepts the pictures |
 | 12. Women and men, simpler screens | F28 | The owner finds their way on their phone, and accepts the pictures |
+| 13. Companion on the home screen | F29 | The owner has the widget on their phone and has seen it change its color |
 
 | Phase | Built | Missing for the exit condition |
 |---|---|---|

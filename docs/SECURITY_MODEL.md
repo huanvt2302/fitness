@@ -107,7 +107,7 @@ Every endpoint is tested as nine viewers: author, close friend, friend, pending 
 | A saved file is changed or made to harm | Number and size of entries are limited while reading, every value is checked like typed input, and the file is applied completely or not at all |
 | Another app reads the saved file | Not prevented. The file is not encrypted, and the screen says so |
 | A route in a screenshot shows where someone lives | The first view leaves out 200 m around start and end |
-| The widget shows private things to people nearby | Only chosen lines, never names or photos of others |
+| The widget shows private things to people nearby | Week and plan only when chosen, the companion until it is turned off, never names or photos of others |
 | A library with a known fault | `cargo deny`, `pnpm audit` and `scripts/check-android-libraries.sh`, also in CI |
 | Leaked build secrets | No secrets in the repository; signing keys outside it |
 
