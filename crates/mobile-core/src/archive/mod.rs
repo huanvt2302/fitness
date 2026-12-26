@@ -6,6 +6,7 @@ mod coach;
 mod collect;
 mod format;
 mod gpx;
+mod personal;
 mod read;
 mod restore;
 mod social;

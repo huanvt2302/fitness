@@ -7,6 +7,7 @@ pub mod fitness;
 pub mod gym;
 pub mod health;
 pub mod journey;
+pub mod personal;
 pub mod progress;
 pub mod schedule;
 pub mod social;

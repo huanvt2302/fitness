@@ -1,7 +1,8 @@
 //! The content of the saved file. Later versions may only add fields, with `#[serde(default)]`.
 
 use fitness_contracts::{
-    ActivityKind, CoachProfile, CoachReview, DataCounts, GoalKind, MuscleGroup, OccurrenceRef, SourceKind,
+    ActivityKind, CoachProfile, CoachReview, DataCounts, GoalKind, MuscleGroup, OccurrenceRef,
+    PersonalProfile, PersonalStep, SourceKind,
 };
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
@@ -40,6 +41,9 @@ rows! {
         // Since 0.8. Missing when the coach was never used, so that an older app can read the file.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         coach: Option<CoachRow>,
+        // Since 0.9.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        personal: Option<PersonalRow>,
     }
     ActivityRow {
         id: Uuid,
@@ -159,6 +163,14 @@ rows! {
         days: Vec<String>,
     }
     StepsRow { local_date: String, steps: i64, updated_at_ms: i64 }
+    // The profile has no age.
+    PersonalRow {
+        birth_year: Option<i32>,
+        profile: PersonalProfile,
+        step: Option<PersonalStep>,
+        is_finished: bool,
+    }
+    // `profile`: only in files of 0.8. Later it is in `personal`.
     CoachRow { profile: Option<CoachProfile>, plan: Option<CoachPlanRow>, workouts: Vec<CoachWorkoutRow> }
     CoachPlanRow {
         summary: String,

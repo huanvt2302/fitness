@@ -12,6 +12,7 @@ use fitness_mobile_core::{
     CoreError, MobileCore, Now, Storage, coach,
     coach::{coach_agree, coach_end_plan, coach_get, coach_review_get, coach_review_use, coach_save_plan},
     gym::{exercise_list, exercise_save, gym_exercise_add, gym_set_save, routine_archive, routine_list},
+    personal::personal_save,
     plans::{plan_get, schedule_get, schedule_save},
     workouts::{gym_start, session_finish},
 };
@@ -26,6 +27,15 @@ fn monday() -> Now {
 fn profile() -> Value {
     json!({ "heightCm": 171, "weightG": 65_500, "goal": "MUSCLE", "level": "BEGINNER", "equipment": "GYM",
         "minutes": 45, "weekdays": [1, 4] })
+}
+
+/// The same values as the steps of the interface save them.
+async fn told(storage: &Storage, now: &Now) {
+    let profile = json!({ "age": 36, "heightCm": 171, "weightG": 65_500, "level": "BEGINNER",
+        "goals": ["MUSCLE", "FITNESS"], "muscles": [], "activities": ["GYM"], "equipment": "GYM", "minutes": 45,
+        "weekdays": [1, 4], "workoutTime": "18:00", "reminderMinutes": 30 });
+    let request = json!({ "profile": profile, "step": "RESULT", "isFinished": true });
+    personal_save(storage, now, req(request)).await.unwrap();
 }
 
 fn exercise(key: &str) -> Value {
@@ -50,7 +60,7 @@ async fn agree(storage: &Storage) {
 }
 
 fn ask() -> CoachAskPlanRequest {
-    req(json!({ "profile": profile(), "language": "VI" }))
+    req(json!({ "language": "VI" }))
 }
 
 fn save(start: &str, weeks: u32) -> CoachSavePlanRequest {
@@ -62,6 +72,7 @@ async fn planned() -> (Phone, MobileCore, CoachView) {
     let (phone, core) = Phone::signed_in().await;
     let storage = &core.account().unwrap().storage;
     agree(storage).await;
+    told(storage, &monday()).await;
     phone.server.reply("POST /ai/plan", 200, draft());
     let answer = core.coach_ask_plan(&monday(), ask()).await.unwrap();
     assert_eq!(answer.days.len(), 2);
@@ -108,10 +119,9 @@ async fn nothing_is_sent_without_an_agreement() {
     assert_eq!(view.agreement, None);
     assert_eq!(refusal(core.coach_ask_plan(&now, ask()).await), "coach/notAgreed");
     agree(storage).await;
-    let mut wrong = ask();
-    wrong.profile.height_cm = 40;
-    assert_eq!(refusal(core.coach_ask_plan(&now, wrong).await), "heightCm/outOfRange");
+    assert_eq!(refusal(core.coach_ask_plan(&now, ask()).await), "profile/incomplete");
     assert!(phone.server.seen("POST /ai").is_empty());
+    told(storage, &now).await;
 
     // Another service since then: the old agreement ends.
     phone.server.fault("POST /ai/plan", Fault::Problem(409, "CONFLICT", "ai", "serviceChanged"));
@@ -315,7 +325,7 @@ async fn a_restored_phone_knows_the_coach_but_has_no_agreement() {
 
     // An invented number, and a day whose routine is not in the file.
     for (pointer, value) in [
-        ("/coach/profile/heightCm", json!(20)),
+        ("/personal/profile/heightCm", json!(20)),
         ("/coach/plan/days/0/routineId", json!(Uuid::from_u128(77))),
         ("/coach/plan/startDate", json!("soon")),
     ] {
@@ -328,6 +338,7 @@ async fn a_restored_phone_knows_the_coach_but_has_no_agreement() {
     let mut older = files.clone();
     let mut content = data(&files);
     content.as_object_mut().unwrap().remove("coach");
+    content.as_object_mut().unwrap().remove("personal");
     older.insert("fitness/data.json".into(), serde_json::to_vec(&content).unwrap());
     assert!(open(&new, &older).await.is_ok(), "a file of an older version");
 }

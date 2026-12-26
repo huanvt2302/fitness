@@ -17,14 +17,13 @@ use uuid::Uuid;
 use crate::{
     Account, CoreError, MobileCore, Now, Storage,
     api::Call,
-    gym, plans,
-    text::{choice, clock, date, id, invalid, read_choice, stored_date, time},
+    gym, personal, plans,
+    text::{clock, date, id, invalid, stored_date, time},
 };
 
 /// "The last 28 days" of the screen and of a review.
 const DAYS: i32 = 28;
 const SHOWN_WORKOUTS: u32 = 5;
-const REMINDER_MINUTES: u32 = 30;
 const START_WITHIN_DAYS: i32 = 365;
 const MAX_MINUTES: i64 = 48 * 60;
 
@@ -40,57 +39,6 @@ async fn agreement(connection: &mut SqliteConnection) -> Result<Option<CoachAgre
 async fn agreed_service(connection: &mut SqliteConnection) -> Result<String, CoreError> {
     let agreement = agreement(connection).await?;
     Ok(agreement.ok_or(CoreError::ConflictIn("coach", "notAgreed"))?.service)
-}
-
-#[derive(sqlx::FromRow)]
-struct ProfileRow {
-    height_cm: u32,
-    weight_g: i64,
-    goal: String,
-    level: String,
-    equipment: String,
-    minutes: u32,
-    weekday_mask: u8,
-}
-
-pub(crate) async fn profile(connection: &mut SqliteConnection) -> Result<Option<CoachProfile>, CoreError> {
-    let row: Option<ProfileRow> = sqlx::query_as(
-        "SELECT height_cm, weight_g, goal, level, equipment, minutes, weekday_mask FROM coach_profile",
-    )
-    .fetch_optional(connection)
-    .await?;
-    row.map(|row| {
-        Ok(CoachProfile {
-            height_cm: row.height_cm,
-            weight_g: row.weight_g,
-            goal: read_choice(row.goal)?,
-            level: read_choice(row.level)?,
-            equipment: read_choice(row.equipment)?,
-            minutes: row.minutes,
-            weekdays: (1..=7).filter(|day| row.weekday_mask & (1 << (day - 1)) != 0).collect(),
-        })
-    })
-    .transpose()
-}
-
-pub(crate) async fn save_profile(
-    connection: &mut SqliteConnection,
-    now_ms: i64,
-    profile: &CoachProfile,
-) -> Result<(), CoreError> {
-    let mask = profile.weekdays.iter().fold(0_u8, |mask, day| mask | 1 << (day - 1));
-    sqlx::query("INSERT OR REPLACE INTO coach_profile VALUES (1, ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)")
-        .bind(profile.height_cm)
-        .bind(profile.weight_g)
-        .bind(choice(&profile.goal)?)
-        .bind(choice(&profile.level)?)
-        .bind(choice(&profile.equipment)?)
-        .bind(profile.minutes)
-        .bind(mask)
-        .bind(now_ms)
-        .execute(connection)
-        .await?;
-    Ok(())
 }
 
 async fn weights(connection: &mut SqliteConnection, routine: Uuid) -> Result<Vec<CoachWeight>, CoreError> {
@@ -176,7 +124,7 @@ async fn view(connection: &mut SqliteConnection, now: &Now) -> Result<CoachView,
         .collect::<Result<_, CoreError>>()?;
     Ok(CoachView {
         agreement: agreement(connection).await?,
-        profile: profile(connection).await?,
+        profile: personal::for_coach(&personal::profile(connection, now).await?),
         plan: plan(connection).await?,
         planned,
         done,
@@ -255,8 +203,9 @@ pub async fn coach_save_plan(
     };
     let end = start.saturating_add((weeks * 7 - 1).days());
     let mut tx = storage.writer().begin().await?;
-    let profile = profile(&mut tx).await?;
-    let Some((profile, draft)) = profile.and_then(|p| request.draft.tidy(&p).map(|draft| (p, draft))) else {
+    let profile = personal::profile(&mut tx, now).await?;
+    let (weekdays, equipment, minutes) = personal::frame(&profile);
+    let Some(draft) = request.draft.tidy(&weekdays, equipment, minutes) else {
         return invalid("draft", "invalid");
     };
     end_plan(&mut tx, now).await?;
@@ -291,8 +240,8 @@ pub async fn coach_save_plan(
             end_date: Some(end.to_string()),
             local_time: local_time.clone(),
             weekdays: vec![day.weekday],
-            planned_minutes: Some(profile.minutes),
-            reminder_minutes_before: Some(REMINDER_MINUTES),
+            planned_minutes: Some(minutes),
+            reminder_minutes_before: profile.reminder_minutes,
         };
         plans::save_schedule(&mut tx, now, schedule).await?;
         sqlx::query("INSERT INTO coach_days VALUES (?1, ?2, ?3)")
@@ -461,11 +410,13 @@ async fn body(
         });
     }
     let (planned, done) = kept_up(connection, now, stored_date(&day)?).await?;
+    // The target muscles are only for a plan.
+    let profile = personal::for_coach(&personal::profile(connection, now).await?);
     let minutes = (active_ms.unwrap_or(0) + 30_000) / 60_000;
     Ok(CoachReviewBody {
         service: agreement(connection).await?.map(|a| a.service).unwrap_or_default(),
         language,
-        profile: profile(connection).await?,
+        profile: profile.map(|profile| CoachProfile { muscles: None, ..profile }),
         minutes: u32::try_from(minutes.clamp(0, MAX_MINUTES)).unwrap_or(0),
         exercises,
         planned,
@@ -561,22 +512,22 @@ impl MobileCore {
         result
     }
 
-    /// The values are kept, so that they need not be entered again after a failure. The plan is not saved yet.
+    /// With the values from the steps of F25. The plan is not saved yet.
     pub async fn coach_ask_plan(
         &self,
         now: &Now,
         request: CoachAskPlanRequest,
     ) -> Result<CoachDraft, CoreError> {
-        let CoachAskPlanRequest { profile, language } = request;
-        profile.check()?;
         let account = self.signed_in().await?;
-        let mut tx = account.storage.writer().begin().await?;
-        let service = agreed_service(&mut tx).await?;
-        save_profile(&mut tx, now.wall_ms, &profile).await?;
-        tx.commit().await?;
-        let body = CoachPlanBody { service, language, profile };
+        let mut connection = account.storage.reader().acquire().await?;
+        let service = agreed_service(&mut connection).await?;
+        let profile = personal::for_coach(&personal::profile(&mut connection, now).await?);
+        drop(connection);
+        let profile = profile.ok_or(CoreError::ConflictIn("profile", "incomplete"))?;
+        let body = CoachPlanBody { service, language: request.language, profile };
         let draft: CoachDraft = self.ask_coach(&account, Call::post("/ai/plan").body(&body)?).await?;
-        draft.tidy(&body.profile).ok_or(CoreError::Unavailable("ai", "badAnswer"))
+        let CoachProfile { weekdays, equipment, minutes, .. } = body.profile;
+        draft.tidy(&weekdays, equipment.into(), minutes).ok_or(CoreError::Unavailable("ai", "badAnswer"))
     }
 
     pub async fn coach_review_ask(

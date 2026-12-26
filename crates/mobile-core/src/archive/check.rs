@@ -10,8 +10,8 @@ use fitness_contracts::{ActivityKind, SourceKind};
 use uuid::Uuid;
 
 use super::format::{
-    ActivityRow, Archive, CoachRow, ExerciseRow, GoalRow, HabitRow, OriginRow, PlanRow, RemindersRow,
-    RoutineRow, RunRow, StepsRow, WorkoutRow,
+    ActivityRow, Archive, CoachRow, ExerciseRow, GoalRow, HabitRow, OriginRow, PersonalRow, PlanRow,
+    RemindersRow, RoutineRow, RunRow, StepsRow, WorkoutRow,
 };
 use crate::text;
 
@@ -37,6 +37,7 @@ pub enum List {
     Reminders,
     DeletedImports,
     Coach,
+    Personal,
 }
 
 /// What an export does about a fault. When restoring, any fault makes the file useless.
@@ -207,6 +208,13 @@ fn reminders(row: &RemindersRow) -> bool {
     }
 }
 
+fn personal(row: &PersonalRow) -> bool {
+    row.profile.age.is_none()
+        && row.birth_year.is_none_or(|year| (1900..=2200).contains(&year))
+        && row.profile.workout_time.as_ref().is_none_or(|time| is_clock(time))
+        && row.profile.check().is_ok()
+}
+
 fn coach(row: &CoachRow) -> bool {
     let texts = |list: &[String]| list.len() <= 10 && all(list, |text| is_text(text, 0..=1000));
     row.profile.as_ref().is_none_or(|profile| profile.check().is_ok())
@@ -306,6 +314,9 @@ pub fn check(archive: &Archive, points: &Points, built_in: &HashSet<Uuid>) -> Ve
     }
     if archive.coach.as_ref().is_some_and(|row| !coach(row)) {
         check.add(List::Coach, 0, Repair::LeaveOut);
+    }
+    if archive.personal.as_ref().is_some_and(|row| !personal(row)) {
+        check.add(List::Personal, 0, Repair::LeaveOut);
     }
     check.once(List::Steps, archive.steps.iter().map(|row| row.local_date.as_str()).enumerate());
     let kinds: Vec<String> = archive.goals.iter().map(|goal| format!("{:?}", goal.kind)).collect();
@@ -415,6 +426,7 @@ fn leave_out(archive: &mut Archive, list: List, index: usize) {
         List::Reminders => archive.reminders = None,
         List::DeletedImports => drop(archive.deleted_imports.remove(index)),
         List::Coach => archive.coach = None,
+        List::Personal => archive.personal = None,
     }
 }
 

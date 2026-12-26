@@ -22,7 +22,8 @@ const PLAN: &str = "\
 Make a weekly gym plan. Give exactly one day for each entry of weekdays, in that order. Use only the listed \
 exercises, each at most once a day, big movements first. A set takes 45 seconds plus its rest; the sum of a day must \
 fit into minutes. Use 4 to 8 exercises, 2 to 5 sets, 5 to 20 repetitions and 45 to 180 seconds of rest. Train every \
-large muscle group in the week and avoid hard work for the same muscles on two days in a row.
+large muscle group in the week and avoid hard work for the same muscles on two days in a row. \
+Give the muscle groups in targetMuscles, if there are any, one or two more exercises in the week.
 name: a short name of the day. focus: one sentence on what the day trains and how it should feel. summary: 2 to 4 \
 sentences on why this plan fits the goal, level and time. progression: 2 to 3 sentences on how to choose the first \
 weights, with about 2 repetitions left in each set, and how to continue in the next weeks.";
@@ -82,6 +83,9 @@ pub fn plan_data(of: &CoachProfile) -> String {
     let days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
     data["weekdays"] =
         of.weekdays.iter().filter_map(|day| days.get(usize::from(*day).wrapping_sub(1))).copied().collect();
+    if let Some(muscles) = &of.muscles {
+        data["targetMuscles"] = json!(muscles);
+    }
     data["exercises"] = allowed(of).into();
     data.to_string()
 }
@@ -222,7 +226,11 @@ pub fn read_plan(value: Value, of: &CoachProfile) -> Option<CoachDraft> {
         exercises: day.exercises.into_iter().map(target).collect(),
     };
     let days = raw.days.into_iter().map(day).collect();
-    CoachDraft { summary: raw.summary, progression: raw.progression, days }.tidy(of)
+    CoachDraft { summary: raw.summary, progression: raw.progression, days }.tidy(
+        &of.weekdays,
+        of.equipment.into(),
+        of.minutes,
+    )
 }
 
 pub fn read_review(value: Value, of: &CoachReviewBody) -> Option<CoachReview> {

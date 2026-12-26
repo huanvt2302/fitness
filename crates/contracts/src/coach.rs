@@ -25,7 +25,7 @@ impl From<CoachEquipment> for coach::Equipment {
 }
 
 request!(
-    /// `weekdays`: 1 is Monday, in order.
+    /// `weekdays`: 1 is Monday, in order. `muscles`: to train more, only for a plan.
     CoachProfile {
         height_cm: u32,
         weight_g: i64,
@@ -34,11 +34,17 @@ request!(
         equipment: CoachEquipment,
         minutes: u32,
         weekdays: Vec<u8>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        muscles: Option<Vec<MuscleGroup>>,
     }
 );
 
 impl CoachProfile {
     pub fn check(&self) -> Result<(), ValidationError> {
+        if self.muscles.as_ref().is_some_and(|muscles| muscles.len() > 7) {
+            return Err(ValidationError { field: "muscles", reason: "invalid" });
+        }
         coach::check_profile(self.height_cm, self.weight_g, self.minutes, &self.weekdays)
     }
 }
@@ -89,15 +95,15 @@ request!(CoachDraft { summary: String, progression: String, days: Vec<CoachDayDr
 impl CoachDraft {
     /// Rules K2 to K5 and K7. `None` when nothing useful is left.
     #[must_use]
-    pub fn tidy(self, profile: &CoachProfile) -> Option<Self> {
-        if self.days.len() < profile.weekdays.len() {
+    pub fn tidy(self, weekdays: &[u8], equipment: coach::Equipment, minutes: u32) -> Option<Self> {
+        if self.days.len() < weekdays.len() {
             return None;
         }
-        let days = self.days.into_iter().zip(&profile.weekdays).map(|(day, weekday)| {
+        let days = self.days.into_iter().zip(weekdays).map(|(day, weekday)| {
             let mut exercises: Vec<CoachTarget> = Vec::new();
             for wanted in day.exercises {
                 let is_new = exercises.iter().all(|e| e.exercise != wanted.exercise);
-                if is_new && coach::fits(&wanted.exercise, profile.equipment.into()) {
+                if is_new && coach::fits(&wanted.exercise, equipment) {
                     let (sets, reps, rest_seconds) = coach::limit_target(
                         wanted.sets.into(),
                         wanted.reps.into(),
@@ -107,7 +113,7 @@ impl CoachDraft {
                 }
             }
             let times: Vec<(u32, u32)> = exercises.iter().map(|e| (e.sets, e.rest_seconds)).collect();
-            exercises.truncate(coach::exercises_that_fit(&times, profile.minutes));
+            exercises.truncate(coach::exercises_that_fit(&times, minutes));
             let name = coach::plain_text(&day.name, coach::MAX_NAME);
             let focus = coach::plain_text(&day.focus, coach::MAX_FOCUS);
             (!exercises.is_empty() && !name.is_empty()).then_some(CoachDayDraft {
@@ -178,7 +184,7 @@ impl CoachReview {
 // On the phone
 
 request!(CoachAgreeRequest { service: String, after_each_workout: bool });
-request!(CoachAskPlanRequest { profile: CoachProfile, language: CoachLanguage });
+request!(CoachAskPlanRequest { language: CoachLanguage });
 request!(
     /// `weeks`: 4, 8 or 12.
     CoachSavePlanRequest { draft: CoachDraft, start_date: String, local_time: String, weeks: u32 }

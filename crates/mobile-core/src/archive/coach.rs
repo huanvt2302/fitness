@@ -1,4 +1,4 @@
-//! The AI coach in the file: values, plan and reviews. The agreement belongs to one phone, so it is not saved.
+//! The AI coach in the file: plan and reviews. The agreement belongs to one phone, so it is not saved.
 
 use std::collections::HashSet;
 
@@ -7,7 +7,7 @@ use sqlx::SqliteConnection;
 use uuid::Uuid;
 
 use super::format::{Archive, CoachDayRow, CoachPlanRow, CoachRow, CoachWeightRow, CoachWorkoutRow};
-use crate::{CoreError, coach, text::id};
+use crate::{CoreError, text::id};
 
 /// Session, routine, review, and when it was made and used.
 type WorkoutParts = (String, Option<String>, Option<String>, Option<i64>, Option<i64>);
@@ -51,12 +51,8 @@ pub async fn collect(connection: &mut SqliteConnection) -> Result<Option<CoachRo
             review,
         });
     }
-    let profile = match coach::profile(connection).await {
-        Err(CoreError::Corrupt(_)) => None,
-        profile => profile?,
-    };
-    let row = CoachRow { profile, plan, workouts };
-    let is_empty = row.profile.is_none() && row.plan.is_none() && row.workouts.is_empty();
+    let row = CoachRow { profile: None, plan, workouts };
+    let is_empty = row.plan.is_none() && row.workouts.is_empty();
     Ok((!is_empty).then_some(row))
 }
 
@@ -100,13 +96,8 @@ pub fn linked(archive: &Archive, built_in: &HashSet<Uuid>) -> Option<CoachRow> {
     Some(coach)
 }
 
-/// What the phone has stays: its values, its plan and its reviews.
-pub async fn restore(tx: &mut SqliteConnection, row: &CoachRow, now_ms: i64) -> Result<(), CoreError> {
-    if let Some(profile) = &row.profile
-        && coach::profile(tx).await?.is_none()
-    {
-        coach::save_profile(tx, now_ms, profile).await?;
-    }
+/// What the phone has stays: its plan and its reviews.
+pub async fn restore(tx: &mut SqliteConnection, row: &CoachRow) -> Result<(), CoreError> {
     let has_plan: bool =
         sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM coach_plan)").fetch_one(&mut *tx).await?;
     if let Some(plan) = row.plan.as_ref().filter(|_| !has_plan) {

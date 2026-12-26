@@ -20,6 +20,7 @@ pub mod journey;
 mod jpeg;
 mod notifications;
 pub mod overlap;
+pub mod personal;
 mod pictures;
 pub mod plans;
 mod privacy;
