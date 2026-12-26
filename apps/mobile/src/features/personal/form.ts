@@ -6,6 +6,7 @@ import type {
   MuscleGroup,
   PersonalProfile,
   PersonalStep,
+  Sex,
 } from '../../lib/ipc';
 import { readNumber, readThousands, writeThousands } from '../../lib/values';
 
@@ -15,6 +16,7 @@ const text = (value: number | null) => (value === null ? '' : String(value));
 export type PersonalForm = {
   goals: CoachGoal[];
   level: CoachLevel[];
+  sex: Sex[];
   age: string;
   height: string;
   weight: string;
@@ -30,6 +32,7 @@ export type PersonalForm = {
 export const read = (of: PersonalProfile): PersonalForm => ({
   goals: of.goals,
   level: of.level ? [of.level] : [],
+  sex: of.sex ? [of.sex] : [],
   age: text(of.age),
   height: text(of.heightCm),
   weight: writeThousands(of.weightG),
@@ -51,6 +54,7 @@ export function changes(step: PersonalStep, form: PersonalForm): Partial<Persona
       return { level: form.level[0] ?? null };
     case 'BODY':
       return {
+        sex: form.sex[0] ?? null,
         age: readNumber(form.age, 'age'),
         heightCm: readNumber(form.height, 'heightCm'),
         weightG: readThousands(form.weight, 'bodyWeightG'),
@@ -74,6 +78,7 @@ export function changes(step: PersonalStep, form: PersonalForm): Partial<Persona
 }
 
 export const NOTHING: PersonalProfile = {
+  sex: null,
   age: null,
   heightCm: null,
   weightG: null,

@@ -1,5 +1,6 @@
 const en = {
   'progress.title': 'Progress',
+  'progress.note': 'Charts, records, goals and runs',
   'progress.show': 'Show',
   'progress.weeks': 'Weeks',
   'progress.months': 'Months',
@@ -52,6 +53,7 @@ const en = {
 
 const vi: Record<keyof typeof en, string> = {
   'progress.title': 'Tiến bộ',
+  'progress.note': 'Biểu đồ, kỷ lục, mục tiêu và lịch sử chạy',
   'progress.show': 'Xem theo',
   'progress.weeks': 'Tuần',
   'progress.months': 'Tháng',

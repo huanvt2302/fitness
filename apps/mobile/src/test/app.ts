@@ -336,11 +336,30 @@ export async function openFriends() {
   await tap('Friends');
   await title('Friends');
 }
-/** Opens one of the links on the training tab. */
+/** Opens a part of the settings. */
+export async function openSetting(name: string) {
+  await tab('Profile');
+  await tap('Settings');
+  await title('Settings');
+  // Some rows have a second line.
+  await tap(new RegExp(`^${name}`));
+  await title(name);
+}
+const BELOW: Record<string, string> = {
+  Routines: 'Plan',
+  Reminders: 'Plan',
+  'Ready-made plans': 'Plan',
+  'Goals and habits': 'Progress',
+  'Run history': 'Progress',
+};
+/** Opens one of the links on the training tab, or one on the screen behind it. */
 export async function openLink(name: string) {
   await tab('Training');
-  await tap(name);
-  await title(name);
+  for (const link of [BELOW[name], name]) {
+    if (!link) continue;
+    await tap(new RegExp(`^${link}`));
+    await title(link);
+  }
 }
 export const choose = async (label: string, value: string) =>
   void (await fireEvent.change(await page().findByLabelText(label), { target: { value } }));

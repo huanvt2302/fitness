@@ -27,7 +27,7 @@
     weight: writeThousands(suggestedWeightG),
   });
   const hasPictures = $derived(
-    !exercise.exercise.isCustom && positions(exercise.exercise.name) !== undefined,
+    !exercise.exercise.isCustom && positions(exercise.exercise.name, null) !== undefined,
   );
   let next = $state(untrack(() => suggestion(exercise)));
   let opened = $state<string>();

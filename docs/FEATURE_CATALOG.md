@@ -31,6 +31,7 @@ Status: F01 to F20 and two ideas of F21 are built, and their automated tests pas
 | F25 | Personalization and Ready-made Plans | P1 | F06, F09, F22 | M | 10 | Built, not accepted. Tried on an emulator |
 | F26 | Companion | P2 | F08, F25 | S | 11 | Built, not accepted. Tried on an emulator |
 | F27 | Exercise Pictures | P1 | F09 | S | 11 | Built, not accepted. Tried on an emulator |
+| F28 | Women and Men, Simpler Screens | P1 | F25, F27 | S | 12 | Built, not accepted. Tried on an emulator |
 
 ## Parts that ship across phases
 

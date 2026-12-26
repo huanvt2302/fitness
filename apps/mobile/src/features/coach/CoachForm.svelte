@@ -17,7 +17,7 @@
 
   const action = new Action();
   let draft = $state.raw<CoachDraft>();
-  const values = $derived({ ...personal.profile, age: null });
+  const values = $derived({ ...personal.profile, age: null, sex: null });
 
   const ask = () =>
     action.run(async () => void (draft = await call('coach_ask_plan', { language: currentLanguage() })));

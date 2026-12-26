@@ -21,7 +21,9 @@
   import EditProfile from './features/profile/EditProfile.svelte';
   import Profile from './features/profile/Profile.svelte';
   import AppearanceScreen from './features/settings/AppearanceScreen.svelte';
+  import AccountScreen from './features/settings/AccountScreen.svelte';
   import DeleteData from './features/settings/DeleteData.svelte';
+  import PrivacyScreen from './features/settings/PrivacyScreen.svelte';
   import ProblemsScreen from './features/data/ProblemsScreen.svelte';
   import ScreenFailed from './features/data/ScreenFailed.svelte';
   import RunBar from './features/run/RunBar.svelte';
@@ -30,6 +32,8 @@
   import NoticeBar from './lib/components/NoticeBar.svelte';
   import QuestionDialog from './lib/components/QuestionDialog.svelte';
   import TabBar from './lib/components/TabBar.svelte';
+  import { figure } from './lib/figure.svelte';
+  import { fitness } from './lib/fitness.svelte';
   import { health } from './lib/health.svelte';
   import { call, type SessionState } from './lib/ipc';
   import { notice } from './lib/notice.svelte';
@@ -42,6 +46,12 @@
     run.watch();
     void health.automatic();
     if (state === 'SIGNED_IN') void welcome();
+  });
+
+  /** The pictures follow every change of the values, also one that a file brought. */
+  $effect(() => {
+    void fitness.version;
+    if (state === 'SIGNED_IN') void figure.load();
   });
 
   /** The personal steps open once by themselves. Without an answer, the training screen offers them. */
@@ -110,6 +120,8 @@
         {:else if route.name === 'people'}<PeopleScreen filter={route.filter} />
         {:else if route.name === 'edit-profile'}<EditProfile />
         {:else if route.name === 'settings'}<Settings />
+        {:else if route.name === 'privacy'}<PrivacyScreen />
+        {:else if route.name === 'account'}<AccountScreen />
         {:else if route.name === 'delete'}<DeleteData what={route.what} />
         {:else if isGroupRoute(route)}<GroupsScreen {route} />
         {:else}<FitnessScreen {route} />

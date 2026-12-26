@@ -48,7 +48,7 @@ test('every animal has its pictures', () => {
 test('an exercise shows both positions, and the movement can be paused', async () => {
   const history = { exercise: bench, points: [], heaviest: null, mostReps: null };
   await open('SIGNED_IN', { exercise_list: () => [bench, own], exercise_history: () => history });
-  await tap('Exercises');
+  await tap(/^Exercises/);
   await title('Exercises');
   await tap(/bench press/i);
   const end = await page().findByRole('img', { name: /end position/ });
@@ -63,7 +63,24 @@ test('an exercise shows both positions, and the movement can be paused', async (
 test('every built-in exercise has its pictures', () => {
   const names = Object.keys(gym.en).filter((key) => key.startsWith('exercise.'));
   expect(names).toHaveLength(40);
-  expect(names.filter((key) => !positions(key.replace('exercise.', '')))).toEqual([]);
+  for (const sex of ['FEMALE', 'MALE', null] as const)
+    expect(
+      names.filter((key) => !positions(key.replace('exercise.', ''), sex)),
+      `${sex}`,
+    ).toEqual([]);
 });
 
-test('own exercises have no pictures', () => expect(positions(own.name)).toBeUndefined());
+test('own exercises have no pictures', () => expect(positions(own.name, null)).toBeUndefined());
+
+test('the pictures follow the choice in the personal values', () => {
+  expect(positions('push-up', 'FEMALE')).not.toEqual(positions('push-up', 'MALE'));
+  // Without a choice both appear, and one exercise always has the same person.
+  const names = Object.keys(gym.en)
+    .filter((key) => key.startsWith('exercise.'))
+    .map((key) => key.replace('exercise.', ''));
+  const women = names.filter(
+    (name) => positions(name, 'FEMALE') && positions(name, null)?.end === positions(name, 'FEMALE')?.end,
+  );
+  expect(women.length).toBeGreaterThan(12);
+  expect(women.length).toBeLessThan(28);
+});

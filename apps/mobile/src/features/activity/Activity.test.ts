@@ -1,17 +1,19 @@
 import { afterEach, expect, test } from 'vitest';
 
+import { waitFor } from '@testing-library/svelte';
 import { closeApp, fail, open, page, tab, tap } from '../../test/app';
 import { activity } from '../../test/fitness';
 
 afterEach(closeApp);
 
 test('without records, every part of the tab says so', async () => {
-  await open('SIGNED_IN');
+  const app = await open('SIGNED_IN');
   await tab('Training');
   expect(await page().findByText('Nothing planned today')).toBeInTheDocument();
   expect(await page().findByText('0 workouts')).toBeInTheDocument();
-  expect(await page().findByText('No activities yet')).toBeInTheDocument();
-  expect(page().getByText(/stored only on this phone/)).toBeInTheDocument();
+  // Nothing to list, so there is no empty list either.
+  await waitFor(() => expect(app.asked('activity_list')).toHaveLength(1));
+  expect(page().queryByText('Recent activities')).toBeNull();
 });
 
 test('one part that cannot be read leaves the others, and can be tried again', async () => {

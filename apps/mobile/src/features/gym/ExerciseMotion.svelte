@@ -1,11 +1,12 @@
 <script lang="ts">
   import Button from '../../lib/components/Button.svelte';
   import { t } from '../../lib/i18n';
+  import { figure } from '../../lib/figure.svelte';
   import { positions } from './pictures';
 
   /** `name`: the key of a built-in exercise. `label`: as the person reads it. */
   let { name, label }: { name: string; label: string } = $props();
-  const files = $derived(positions(name));
+  const files = $derived(positions(name, figure.sex));
   let paused = $state(false);
 </script>
 

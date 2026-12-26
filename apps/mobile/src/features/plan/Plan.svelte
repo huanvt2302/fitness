@@ -1,13 +1,15 @@
 <script lang="ts">
   import Button from '../../lib/components/Button.svelte';
+  import Empty from '../../lib/components/Empty.svelte';
   import IconButton from '../../lib/components/IconButton.svelte';
   import Loaded from '../../lib/components/Loaded.svelte';
+  import LinkRows from '../../lib/components/LinkRows.svelte';
   import Screen from '../../lib/components/Screen.svelte';
   import Tabs from '../../lib/components/Tabs.svelte';
   import { addDays, addMonths, firstOfMonth, monday, today } from '../../lib/dates';
   import { Source } from '../../lib/fitness.svelte';
   import { formatDay, t } from '../../lib/i18n';
-  import { call } from '../../lib/ipc';
+  import { call, type PlanDay as PlanDayOf } from '../../lib/ipc';
   import { router } from '../../lib/router.svelte';
   import { openSession } from '../activity/open';
   import MonthGrid from './MonthGrid.svelte';
@@ -25,6 +27,9 @@
   const plan = new Source(() => call('plan_get', { fromDate: from, toDate: to }));
   const open = new Source(openSession);
   const reminders = new Source(() => call('reminder_status'));
+
+  /** The week names only days with something on them. */
+  const isPlanned = (item: PlanDayOf) => item.workouts.length > 0 || item.restScheduleId !== null;
 
   const step = (count: number) =>
     void (day = view === 'week' ? addDays(day, count * 7) : addMonths(day, count));
@@ -61,8 +66,10 @@
           <PlanDay day={item} today={shown.today} blocked={Boolean(open.value)} />
         {/each}
       {:else}
-        {#each shown.days as item (item.date)}
+        {#each shown.days.filter(isPlanned) as item (item.date)}
           <PlanDay day={item} today={shown.today} blocked={Boolean(open.value)} />
+        {:else}
+          <Empty text={t('plan.empty.week')} />
         {/each}
       {/if}
     {/snippet}
@@ -74,8 +81,17 @@
   >
     {t('plan.add')}
   </Button>
-  <Button icon="list" onclick={() => void router.push({ name: 'programs' })}>{t('program.title')}</Button>
-  <Button onclick={() => void router.push({ name: 'plan-edit', id: null, date: start, rest: true })}>
+  <Button
+    kind="quiet"
+    onclick={() => void router.push({ name: 'plan-edit', id: null, date: start, rest: true })}
+  >
     {t('plan.addRest')}
   </Button>
+  <LinkRows
+    rows={[
+      { label: t('program.title'), note: t('program.note'), icon: 'star', route: { name: 'programs' } },
+      { label: t('gym.routines'), icon: 'list', route: { name: 'routines' } },
+      { label: t('reminders.title'), icon: 'bell', route: { name: 'reminders' } },
+    ]}
+  />
 </Screen>

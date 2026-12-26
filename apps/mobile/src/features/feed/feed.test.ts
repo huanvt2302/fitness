@@ -868,6 +868,7 @@ test('a default audience that is not confirmed is not used for a new post', asyn
   });
   await tab('Profile');
   await tap('Settings');
+  await tap('Privacy');
   await waitFor(() => expect(page().getByRole('radio', { name: 'Friends' })).toBeChecked());
   app.replace({
     profile_update: () => fail('OFFLINE'),
@@ -875,6 +876,8 @@ test('a default audience that is not confirmed is not used for a new post', asyn
   });
   await fireEvent.click(page().getByRole('radio', { name: 'Only me' }));
   await page().findByRole('alert');
+  goBack();
+  await title('Settings');
   goBack();
   await title('Profile');
   await tab('Feed');

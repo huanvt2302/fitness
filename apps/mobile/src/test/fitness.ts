@@ -123,6 +123,7 @@ export const healthStatus = (changes: Partial<HealthStatus> = {}): HealthStatus 
 });
 
 export const personalProfile = (changes: Partial<PersonalProfile> = {}): PersonalProfile => ({
+  sex: 'FEMALE',
   age: 36,
   heightCm: 171,
   weightG: 65_500,

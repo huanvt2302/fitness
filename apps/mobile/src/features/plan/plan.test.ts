@@ -120,6 +120,12 @@ test('the month says in words what each day holds', async () => {
     },
   });
   await openLink('Plan');
+  // The week names only the days with something on them.
+  expect(await page().findByText('Leg day')).toBeInTheDocument();
+  expect(page().queryByText('Nothing planned')).toBeNull();
+  await tap('Next');
+  expect(await page().findByText('Nothing planned in this week')).toBeInTheDocument();
+  await tap('Today');
   await tap('Month');
   const day = await page().findByRole('button', { name: /Today, 1 planned, 1 done$/ });
   expect(day).toHaveAttribute('aria-pressed', 'true');

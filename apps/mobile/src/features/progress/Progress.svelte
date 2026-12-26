@@ -85,10 +85,15 @@
           }))}
         />
         <BarChart title={t('progress.minutes')} bars={bars(periods, asked, minutes)} />
-        <BarChart
-          title={t('progress.distance')}
-          bars={bars(periods, asked, ({ distanceM }) => ({ value: distanceM, text: kilometres(distanceM) }))}
-        />
+        {#if periods.some(({ distanceM }) => distanceM)}
+          <BarChart
+            title={t('progress.distance')}
+            bars={bars(periods, asked, ({ distanceM }) => ({
+              value: distanceM,
+              text: kilometres(distanceM),
+            }))}
+          />
+        {/if}
         {#if unknown}
           <p class="text-sm text-muted">{t('progress.noDistance', { count: unknown })}</p>
         {/if}
@@ -133,6 +138,8 @@
   </Loaded>
   <LinkRows
     rows={[
+      { label: t('goals.title'), icon: 'target', route: { name: 'goals' } },
+      { label: t('run.history'), icon: 'activity', route: { name: 'runs' } },
       { label: t('recap.title'), icon: 'calendar', route: { name: 'recap' } },
       { label: t('training.title'), icon: 'chart', route: { name: 'training' } },
     ]}

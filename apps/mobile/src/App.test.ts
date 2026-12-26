@@ -153,7 +153,7 @@ test('a session that ends while a screen closes still leaves only the first scre
   const app = await openWatched('SIGNED_IN');
   await tab('Profile');
   await tap('Settings');
-  await title('Settings');
+  await tap(/^Account/);
   await tap('Delete my content');
   await title('Delete my content');
   app.change('SIGNED_OUT');
@@ -195,6 +195,7 @@ test('a change that Rust reports before the answer to its command counts once', 
   });
   await tab('Profile');
   await tap('Settings');
+  await tap(/^Account/);
   await tap('Sign out');
   await answer('Sign out');
   await waitFor(() => expect(app.asked('auth_sign_out')).toHaveLength(1));

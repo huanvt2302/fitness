@@ -271,6 +271,7 @@ pub fn bindings() -> String {
         CompanionSeenRequest,
         DayKind,
         PersonalStep,
+        Sex,
         PersonalProfile,
         PersonalSaveRequest,
         Bmi,

@@ -4,7 +4,7 @@
   import Button from '../../lib/components/Button.svelte';
   import Empty from '../../lib/components/Empty.svelte';
   import ErrorBox from '../../lib/components/ErrorBox.svelte';
-  import Icon, { type IconName } from '../../lib/components/Icon.svelte';
+  import Icon from '../../lib/components/Icon.svelte';
   import LinkRows from '../../lib/components/LinkRows.svelte';
   import Loaded from '../../lib/components/Loaded.svelte';
   import Ring from '../../lib/components/Ring.svelte';
@@ -15,7 +15,7 @@
   import { Source } from '../../lib/fitness.svelte';
   import { plural, t } from '../../lib/i18n';
   import { call } from '../../lib/ipc';
-  import { router, type Route } from '../../lib/router.svelte';
+  import { router } from '../../lib/router.svelte';
   import { run } from '../../lib/run.svelte';
   import { clock } from '../../lib/values';
   import Bell from '../notifications/Bell.svelte';
@@ -53,18 +53,10 @@
       await router.push({ name: 'session' });
     });
 
-  const forYou = $derived.by(() => {
+  /** Only until all steps were seen. */
+  const unfinished = $derived.by(() => {
     const view = personal.value;
-    const programs = {
-      label: t('program.title'),
-      note: t('program.note'),
-      icon: 'list' as const,
-      route: { name: 'programs' as const },
-    };
-    if (!view || view.isFinished) return [programs];
-    const step = view.step ?? 'GOALS';
-    const steps = { label: t('personal.title'), note: progress(step), icon: 'target' as const };
-    return [{ ...steps, route: { name: 'personalize' as const, step } }, programs];
+    return view && !view.isFinished ? (view.step ?? 'GOALS') : undefined;
   });
   /** The favorite way to train is the large one. */
   const ways = $derived.by(() => {
@@ -87,18 +79,6 @@
     const first = all.find(({ type }) => type === liked) ?? all[2];
     return [first, ...all.filter((way) => way !== first)];
   });
-
-  const links: { label: string; icon: IconName; route: Route }[] = $derived([
-    { label: t('plan.title'), icon: 'calendar', route: { name: 'plan' } },
-    { label: t('gym.routines'), icon: 'list', route: { name: 'routines' } },
-    { label: t('gym.exercises'), icon: 'STRONG', route: { name: 'exercises' } },
-    { label: t('progress.title'), icon: 'chart', route: { name: 'progress' } },
-    { label: t('journey.title'), icon: 'photo', route: { name: 'journey' } },
-    { label: t('goals.title'), icon: 'target', route: { name: 'goals' } },
-    { label: t('reminders.title'), icon: 'bell', route: { name: 'reminders' } },
-    { label: t('run.history'), icon: 'activity', route: { name: 'runs' } },
-    { label: t('health.title'), icon: 'HEART', route: { name: 'health' } },
-  ]);
 </script>
 
 <Screen title={t('activity.title')} back={false}>
@@ -106,6 +86,79 @@
   <ErrorBox error={run.watching.error} retry={run.watch} busy={run.watching.busy} />
   <ErrorBox error={open.error} retry={open.reload} busy={open.busy} />
   {#if isOpen}<OpenNow run={run.open} open={open.value ?? null} />{/if}
+
+  {#if unfinished}
+    <LinkRows
+      rows={[
+        {
+          label: t('personal.title'),
+          note: progress(unfinished),
+          icon: 'target',
+          route: { name: 'personalize', step: unfinished },
+        },
+      ]}
+    />
+  {/if}
+
+  <Section title={t('activity.today')}>
+    <Loaded source={plan}>
+      {#snippet children(day)}
+        {#if day.restScheduleId}<p class="card p-4 font-medium">{t('plan.rest')}</p>{/if}
+        {#if day.workouts.length}
+          <ul class="flex flex-col gap-3">
+            {#each day.workouts as workout (workout.occurrence.scheduleId + workout.occurrence.originalDate)}
+              <PlannedRow {workout} today={day.date} blocked={isOpen} />
+            {/each}
+          </ul>
+        {:else if !day.restScheduleId}
+          <Empty text={t('plan.empty.today')}>
+            <Button icon="list" onclick={() => void router.push({ name: 'programs' })}>
+              {t('program.choose')}
+            </Button>
+            <Button kind="quiet" onclick={() => void router.push({ name: 'plan-edit', id: null })}>
+              {t('plan.make')}
+            </Button>
+          </Empty>
+        {/if}
+      {/snippet}
+    </Loaded>
+  </Section>
+
+  <Section title={t('activity.begin')}>
+    <ErrorBox error={starting.error} />
+    {#if isOpen}
+      <p>{t('activity.finishFirst')}</p>
+    {:else}
+      {const [favorite, ...others] = $derived(ways)}
+      {#if favorite}
+        <Bento>
+          <Tile
+            main
+            icon={favorite.icon}
+            label={favorite.label}
+            busy={favorite.type === 'GYM' && starting.busy}
+            onclick={favorite.onclick}
+          />
+        </Bento>
+      {/if}
+      <details class="group">
+        <summary class="flex min-h-12 items-center gap-1 font-medium text-accent-ink">
+          {t('activity.otherWays')}
+          <span class="rotate-90 group-open:-rotate-90"><Icon name="next" size={20} /></span>
+        </summary>
+        <div class="flex flex-col gap-3 pt-2">
+          {#each others as { type, icon, label, onclick } (type)}
+            <Button {icon} busy={type === 'GYM' && starting.busy} onclick={() => void onclick()}>
+              {label}
+            </Button>
+          {/each}
+          <Button icon="done" onclick={() => void router.push({ name: 'activity-edit', id: null })}>
+            {t('activity.addPast')}
+          </Button>
+        </div>
+      </details>
+    {/if}
+  </Section>
 
   <Section title={t('activity.thisWeek')}>
     <Loaded source={week}>
@@ -123,72 +176,35 @@
       {/snippet}
     </Loaded>
   </Section>
-
   <Loaded source={companion}>
     {#snippet children(companion)}<CompanionCard {companion} />{/snippet}
   </Loaded>
-  <LinkRows rows={forYou} />
 
-  <Section title={t('activity.today')}>
-    <Loaded source={plan}>
-      {#snippet children(day)}
-        {#if day.restScheduleId}<p class="card p-4 font-medium">{t('plan.rest')}</p>{/if}
-        {#if day.workouts.length}
-          <ul class="flex flex-col gap-3">
-            {#each day.workouts as workout (workout.occurrence.scheduleId + workout.occurrence.originalDate)}
-              <PlannedRow {workout} today={day.date} blocked={isOpen} />
-            {/each}
-          </ul>
-        {:else if !day.restScheduleId}
-          <Empty text={t('plan.empty.today')}>
-            <Button icon="calendar" onclick={() => void router.push({ name: 'plan-edit', id: null })}>
-              {t('plan.make')}
-            </Button>
-          </Empty>
-        {/if}
-      {/snippet}
-    </Loaded>
-  </Section>
+  <LinkRows
+    rows={[
+      { label: t('plan.title'), note: t('plan.note'), icon: 'calendar', route: { name: 'plan' } },
+      {
+        label: t('gym.exercises'),
+        note: t('gym.exercises.note'),
+        icon: 'STRONG',
+        route: { name: 'exercises' },
+      },
+      { label: t('progress.title'), note: t('progress.note'), icon: 'chart', route: { name: 'progress' } },
+    ]}
+  />
 
-  <Section title={t('activity.begin')}>
-    <ErrorBox error={starting.error} />
-    {#if isOpen}
-      <p>{t('activity.finishFirst')}</p>
-    {:else}
-      <Bento>
-        {#each ways as { type, icon, label, onclick }, i (type)}
-          <Tile main={i === 0} {icon} {label} busy={type === 'GYM' && starting.busy} {onclick} />
-        {/each}
-      </Bento>
-    {/if}
-    <Button onclick={() => void router.push({ name: 'activity-edit', id: null })}>
-      {t('activity.addPast')}
-    </Button>
-  </Section>
-
-  <Section title={t('activity.recent')}>
-    <Loaded source={recent}>
-      {#snippet children({ items })}
-        {#if items.length}
+  {#if recent.error || recent.value?.items.length}
+    <Section title={t('activity.recent')}>
+      <Loaded source={recent}>
+        {#snippet children({ items })}
           <ul class="overflow-hidden card">
-            {#each items.slice(0, 5) as activity (activity.id)}<ActivityRow {activity} />{/each}
+            {#each items.slice(0, 3) as activity (activity.id)}<ActivityRow {activity} />{/each}
           </ul>
           <Button kind="quiet" onclick={() => void router.push({ name: 'activities' })}>
             {t('activity.all')}
           </Button>
-        {:else}
-          <Empty text={t('activity.none')} />
-        {/if}
-      {/snippet}
-    </Loaded>
-  </Section>
-
-  <Section title={t('activity.links')}>
-    <Bento>
-      {#each links as { label, icon, route } (label)}
-        <Tile {label} {icon} onclick={() => router.push(route)} />
-      {/each}
-    </Bento>
-  </Section>
-  <p class="text-sm text-muted">{t('activity.local')}</p>
+        {/snippet}
+      </Loaded>
+    </Section>
+  {/if}
 </Screen>

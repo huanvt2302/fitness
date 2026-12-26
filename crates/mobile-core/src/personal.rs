@@ -40,6 +40,7 @@ struct Row {
     reminder_minutes: Option<u32>,
     step: Option<String>,
     is_finished: bool,
+    sex: Option<String>,
 }
 
 fn list<T: Serialize>(values: &[T]) -> Result<String, CoreError> {
@@ -61,6 +62,7 @@ pub(crate) async fn stored(
     let age = row.birth_year.and_then(|born| u32::try_from(year.saturating_sub(born)).ok());
     Ok(Some(Stored {
         profile: PersonalProfile {
+            sex: row.sex.map(read_choice).transpose()?,
             age: age.map(|age| age.clamp(*personal::AGE.start(), *personal::AGE.end())),
             height_cm: row.height_cm,
             weight_g: row.weight_g,
@@ -97,7 +99,7 @@ pub(crate) async fn store(
     let mask = profile.weekdays.iter().fold(0_u8, |mask, day| mask | 1 << (day - 1));
     sqlx::query(
         "INSERT OR REPLACE INTO personal_profile
-         VALUES (1, ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)",
+         VALUES (1, ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16)",
     )
     .bind(stored.birth_year)
     .bind(profile.height_cm)
@@ -114,6 +116,7 @@ pub(crate) async fn store(
     .bind(stored.step.as_ref().map(choice).transpose()?)
     .bind(stored.is_finished)
     .bind(now_ms)
+    .bind(profile.sex.as_ref().map(choice).transpose()?)
     .execute(connection)
     .await?;
     Ok(())

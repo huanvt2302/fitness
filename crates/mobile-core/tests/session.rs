@@ -47,7 +47,7 @@ async fn a_person_signs_in_and_stays_signed_in_offline() {
     for _ in 0..3 {
         let core = phone.start().await;
         let status = core.app_status("1").await.unwrap();
-        assert_eq!((status.session, status.schema_version), (SessionState::SignedIn, Some(11)));
+        assert_eq!((status.session, status.schema_version), (SessionState::SignedIn, Some(12)));
         let profile = core.my_profile().await.unwrap();
         assert_eq!((profile.profile.username.as_str(), profile.saved_at_ms), ("an", Some(common::NOW)));
     }

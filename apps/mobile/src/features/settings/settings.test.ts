@@ -11,6 +11,7 @@ import {
   goBack,
   later,
   open,
+  openSetting,
   own,
   page,
   post,
@@ -28,12 +29,15 @@ import { notice } from '../../lib/notice.svelte';
 
 afterEach(closeApp);
 
-async function openSettings(handlers: Parameters<typeof open>[1] = {}) {
+async function openPrivacy(handlers: Parameters<typeof open>[1] = {}) {
   const app = await open('SIGNED_IN', handlers);
-  await tab('Profile');
-  await tap('Settings');
-  await title('Settings');
+  await openSetting('Privacy');
   await page().findByRole('switch');
+  return app;
+}
+async function openAccount(handlers: Parameters<typeof open>[1] = {}) {
+  const app = await open('SIGNED_IN', handlers);
+  await openSetting('Account');
   return app;
 }
 
@@ -52,11 +56,12 @@ test('language and theme change at once, also before signing in', async () => {
 });
 
 test('no message stays in the old language', async () => {
-  await openSettings();
+  await open('SIGNED_IN');
+  await openSetting('Language and theme');
   notice.show('Picture saved.');
   expect(await screen.findByText('Picture saved.')).toBeInTheDocument();
   await fireEvent.click(page().getByRole('radio', { name: 'Tiếng Việt' }));
-  await title('Cài đặt');
+  await title('Ngôn ngữ và giao diện');
   await waitFor(() => expect(screen.queryByText('Picture saved.')).toBeNull());
 });
 
@@ -71,7 +76,7 @@ test('a choice that could not be saved goes back', async () => {
 });
 
 test('privacy choices show what the server confirmed', async () => {
-  const app = await openSettings({ profile_update: () => fail('OFFLINE') });
+  const app = await openPrivacy({ profile_update: () => fail('OFFLINE') });
   const find = page().getByRole('switch', { name: 'Let people find me' });
   await fireEvent.click(find);
   expect(await page().findByRole('alert')).toHaveTextContent('You are offline');
@@ -98,7 +103,7 @@ test('the default audience follows what the server says later', async () => {
   await tab('Profile');
   await page().findByText('@an.example');
   app.replace({ profile_me: () => fresh.answer });
-  await tap('Settings');
+  await openSetting('Privacy');
   expect(await page().findByRole('radio', { name: 'Only me' })).toBeChecked();
   fresh.arrive(own({ defaultVisibility: 'FRIENDS' }));
   await waitFor(() => expect(page().getByRole('radio', { name: 'Friends' })).toBeChecked());
@@ -117,7 +122,7 @@ test('a profile that was read before a change does not undo it', async () => {
   await tab('Profile');
   await page().findByText('@an.example');
   app.replace({ profile_me: () => old.answer });
-  await tap('Settings');
+  await openSetting('Privacy');
   const close = await page().findByRole('radio', { name: 'Close friends' });
   await fireEvent.click(close);
   await waitFor(() => expect(app.asked('profile_update')).toHaveLength(1));
@@ -129,7 +134,7 @@ test('a profile that was read before a change does not undo it', async () => {
 test('the limits of removing access are named in both languages without a connection', async () => {
   await open('SIGNED_IN', { profile_me: () => fail('OFFLINE') });
   await tab('Profile');
-  await tap('Settings');
+  await openSetting('Privacy');
   for (const text of [
     'screenshots',
     'copies that someone saved',
@@ -138,14 +143,18 @@ test('the limits of removing access are named in both languages without a connec
   ]) {
     expect(await page().findByText(text)).toBeInTheDocument();
   }
-  await fireEvent.click(page().getByRole('radio', { name: 'Tiếng Việt' }));
+  goBack();
+  await tap('Language and theme');
+  await fireEvent.click(await page().findByRole('radio', { name: 'Tiếng Việt' }));
+  goBack();
+  await tap('Quyền riêng tư');
   for (const text of ['ảnh chụp màn hình', 'bản sao người khác đã lưu', /60 giây/, /không có mạng.*7 ngày/]) {
     expect(await page().findByText(text)).toBeInTheDocument();
   }
 });
 
 test('deleting the account warns about the records on the phone, asks, and signs out', async () => {
-  const app = await openSettings({ account_delete: () => true });
+  const app = await openAccount({ account_delete: () => true });
   await tap('Delete my account');
   const warning = 'All workouts and health records on this phone are deleted and cannot be recovered.';
   expect(await page().findByText(warning)).toBeInTheDocument();
@@ -170,7 +179,7 @@ test.each([
     /may have been accepted.*asks again by itself/,
   ],
 ])('the account stays after %s', async (_, handler, text) => {
-  await openSettings({ account_delete: handler });
+  await openAccount({ account_delete: handler });
   await tap('Delete my account');
   await tap('Delete account');
   await answer('Delete account');
@@ -179,18 +188,18 @@ test.each([
 });
 
 test('deleting content keeps the account', async () => {
-  const app = await openSettings({ account_delete_content: () => true });
+  const app = await openAccount({ account_delete_content: () => true });
   await tap('Delete my content');
   expect(await page().findByText(/Your profile, profile picture, friends/)).toBeInTheDocument();
   await tap('Delete content');
   await answer('Delete content');
-  await title('Settings');
+  await title('Account');
   expect(await screen.findByText('Your content is deleted.')).toBeInTheDocument();
   expect(app.asked('account_delete_content')).toHaveLength(1);
 });
 
 test('a lost answer about content asks the person to try again', async () => {
-  await openSettings({ account_delete_content: () => fail('OFFLINE', ['content', 'maybeDeleted']) });
+  await openAccount({ account_delete_content: () => fail('OFFLINE', ['content', 'maybeDeleted']) });
   await tap('Delete my content');
   await tap('Delete content');
   await answer('Delete content');
@@ -200,17 +209,17 @@ test('a lost answer about content asks the person to try again', async () => {
 
 test('content that is deleted after the person left the screen closes nothing else', async () => {
   const done = later<boolean>();
-  const app = await openSettings({ account_delete_content: () => done.answer });
+  const app = await openAccount({ account_delete_content: () => done.answer });
   await tap('Delete my content');
   await tap('Delete content');
   await answer('Delete content');
   await waitFor(() => expect(app.asked('account_delete_content')).toHaveLength(1));
   goBack();
-  await title('Settings');
+  await title('Account');
   done.arrive(true);
   expect(await screen.findByText('Your content is deleted.')).toBeInTheDocument();
   await new Promise((resolve) => setTimeout(resolve, 20));
-  await title('Settings');
+  await title('Account');
 });
 
 test('the profile is edited; an error keeps the text', async () => {
@@ -335,7 +344,7 @@ const checked = () =>
 
 test('a wider default whose answer was lost is shown as the server has it', async () => {
   let real = profile;
-  await openSettings({
+  await openPrivacy({
     profile_me: () => own(real),
     profile_update: ({ defaultVisibility }) => {
       real = { ...real, defaultVisibility: defaultVisibility ?? real.defaultVisibility };
@@ -352,7 +361,7 @@ test.each([
   ['only the copy on the phone', () => own({}, 1_700_000_000_000)],
   ['an error', () => fail('INTERNAL')],
 ])('after a lost answer and %s, no privacy choice is shown as certain', async (_, read) => {
-  const app = await openSettings();
+  const app = await openPrivacy();
   app.replace({ profile_update: () => fail('OFFLINE'), profile_me: read });
   await fireEvent.click(page().getByRole('radio', { name: 'Friends' }));
   expect(await page().findByText(/current privacy choices are not known/)).toBeInTheDocument();
@@ -372,7 +381,7 @@ test.each([
 });
 
 test('while the default is unknown, choosing it again is possible and settles it', async () => {
-  const app = await openSettings();
+  const app = await openPrivacy();
   app.replace({ profile_update: () => fail('OFFLINE'), profile_me: () => own({}, 1) });
   await fireEvent.click(page().getByRole('radio', { name: 'Friends' }));
   await page().findByRole('alert');
@@ -401,7 +410,7 @@ test('a change of something else does not make unknown choices look certain', as
 });
 
 test('a refused change does not make the choices unknown', async () => {
-  const app = await openSettings({ profile_update: () => fail('RATE_LIMITED') });
+  const app = await openPrivacy({ profile_update: () => fail('RATE_LIMITED') });
   const asked = app.asked('profile_me').length;
   await fireEvent.click(page().getByRole('radio', { name: 'Friends' }));
   await page().findByRole('alert');
@@ -414,7 +423,7 @@ test('when the choices cannot be read again, the ones from before are not shown 
   await tab('Profile');
   await page().findByText('@an.example');
   app.replace({ profile_me: () => fail('INTERNAL') });
-  await tap('Settings');
+  await openSetting('Privacy');
   expect(await page().findByText(/are not known/)).toBeInTheDocument();
   expect(checked()).toHaveLength(0);
 });
@@ -425,7 +434,7 @@ test('an older reading of the profile that arrives late does not replace a newer
   await tab('Profile');
   await waitFor(() => expect(app.asked('profile_me')).toHaveLength(1));
   app.replace({ profile_me: () => own({ defaultVisibility: 'FRIENDS' }) });
-  await tap('Settings');
+  await openSetting('Privacy');
   const friends = await page().findByRole('radio', { name: 'Friends' });
   expect(friends).toBeChecked();
   old.arrive(own());
@@ -435,15 +444,17 @@ test('an older reading of the profile that arrives late does not replace a newer
 
 test('two changes whose answers cross end with what the server has', async () => {
   const first = later<MyProfile>();
-  const app = await openSettings({ profile_update: () => first.answer });
+  const app = await openPrivacy({ profile_update: () => first.answer });
   await fireEvent.click(page().getByRole('switch'));
   await waitFor(() => expect(app.asked('profile_update')).toHaveLength(1));
   const now: Partial<MyProfile> = { searchable: false, defaultVisibility: 'FRIENDS' };
   app.replace({ profile_update: () => ({ ...profile, ...now }), profile_me: () => own(now) });
   // On one visit the second choice waits for the first one. A new visit does not wait.
   goBack();
+  await title('Settings');
+  goBack();
   await title('Profile');
-  await tap('Settings');
+  await openSetting('Privacy');
   await fireEvent.click(await page().findByRole('radio', { name: 'Friends' }));
   await waitFor(() => expect(app.asked('profile_update')).toHaveLength(2));
   await new Promise((resolve) => setTimeout(resolve, 20));
@@ -454,7 +465,7 @@ test('two changes whose answers cross end with what the server has', async () =>
 });
 
 test('the error of an earlier choice does not cover the result of the next one', async () => {
-  const app = await openSettings({ profile_update: () => fail('RATE_LIMITED') });
+  const app = await openPrivacy({ profile_update: () => fail('RATE_LIMITED') });
   await fireEvent.click(page().getByRole('switch'));
   await page().findByRole('alert');
   app.replace({ profile_update: () => ({ ...profile, defaultVisibility: 'FRIENDS' }) });
@@ -465,7 +476,7 @@ test('the error of an earlier choice does not cover the result of the next one',
 
 test('a change that is answered after signing out does not bring the profile back', async () => {
   const late = later<MyProfile>();
-  const app = await openSettings({ profile_update: () => late.answer });
+  const app = await openPrivacy({ profile_update: () => late.answer });
   await fireEvent.click(page().getByRole('switch'));
   await waitFor(() => expect(app.asked('profile_update')).toHaveLength(1));
   me.reset();
@@ -582,15 +593,17 @@ async function openCompose() {
 test('an older slow choice that arrives after a newer one changes nothing and is reported', async () => {
   const { shared, handlers } = sharedProfile();
   const slow = later<null>();
-  const app = await openSettings({
+  const app = await openPrivacy({
     ...handlers,
     profile_update: (request) => slow.answer.then(() => shared.change(request)),
   });
   await choose('Friends');
   goBack();
+  await title('Settings');
+  goBack();
   await title('Profile');
   app.replace(handlers);
-  await tap('Settings');
+  await openSetting('Privacy');
   await choose('Friends');
   await choose('Only me');
   await waitFor(() => expect(shared.now.privacyRevision).toBe(3));
@@ -602,7 +615,7 @@ test('an older slow choice that arrives after a newer one changes nothing and is
 
 test('a choice about an outdated profile is not sent again, and the current one is shown', async () => {
   const { shared, handlers } = sharedProfile({ defaultVisibility: 'CLOSE_FRIENDS' });
-  const app = await openSettings(handlers);
+  const app = await openPrivacy(handlers);
   shared.elsewhere({ defaultVisibility: 'ONLY_ME' });
   await choose('Friends');
   expect(await page().findByRole('alert')).toHaveTextContent(/changed in the meantime/);
@@ -619,7 +632,7 @@ test('a choice about an outdated profile is not sent again, and the current one 
 test('two different choices one after the other are both saved', async () => {
   const { shared, handlers } = sharedProfile();
   const slow = later<null>();
-  const app = await openSettings({
+  const app = await openPrivacy({
     ...handlers,
     profile_update: (request) => slow.answer.then(() => shared.change(request)),
   });
@@ -636,7 +649,7 @@ test('a new post starts with only me while another default is being saved', asyn
   const { shared, handlers } = sharedProfile({ defaultVisibility: 'FRIENDS' });
   const slow = [later<null>(), later<null>()];
   let sent = 0;
-  await openSettings({
+  await openPrivacy({
     ...handlers,
     profile_update: async (request) => {
       await slow[sent++]?.answer;
@@ -645,6 +658,8 @@ test('a new post starts with only me while another default is being saved', asyn
   });
   await choose('Close friends');
   await choose('Only me');
+  goBack();
+  await title('Settings');
   goBack();
   await title('Profile');
   await openCompose();
@@ -668,9 +683,11 @@ test('a new post starts with only me when the default is only known from the pho
 
 test('a choice whose answer is lost after the person left the settings is reported', async () => {
   const slow = later<null>();
-  const app = await openSettings({ profile_update: () => slow.answer.then(() => fail('OFFLINE')) });
+  const app = await openPrivacy({ profile_update: () => slow.answer.then(() => fail('OFFLINE')) });
   await choose('Friends');
   await waitFor(() => expect(app.asked('profile_update')).toHaveLength(1));
+  goBack();
+  await title('Settings');
   goBack();
   await title('Profile');
   slow.arrive(null);
@@ -724,7 +741,7 @@ test('while a choice may still be on its way, nothing is shown as certain and a 
   goBack();
   await title('Feed');
   await tab('Profile');
-  await tap('Settings');
+  await openSetting('Privacy');
   expect(await page().findByText(/current privacy choices are not known/)).toBeInTheDocument();
   expect(checked()).toHaveLength(0);
   app.replace({ profile_me: () => own({ defaultVisibility: 'FRIENDS' }) });
@@ -735,12 +752,14 @@ test('while a choice may still be on its way, nothing is shown as certain and a 
 test('a new name does not cancel a slow choice of a smaller audience', async () => {
   const { shared, handlers } = sharedProfile({ defaultVisibility: 'FRIENDS' });
   const slow = later<null>();
-  const app = await openSettings({
+  const app = await openPrivacy({
     ...handlers,
     profile_update: (request) => slow.answer.then(() => shared.change(request)),
   });
   await choose('Only me');
   await waitFor(() => expect(app.asked('profile_update')).toHaveLength(1));
+  goBack();
+  await title('Settings');
   goBack();
   await title('Profile');
   app.replace(handlers);
@@ -759,7 +778,7 @@ test('a new name does not cancel a slow choice of a smaller audience', async () 
 test('a quick correction to only me counts, whatever became of the wider choice before it', async () => {
   const { shared, handlers } = sharedProfile();
   const slow = later<null>();
-  const app = await openSettings({
+  const app = await openPrivacy({
     ...handlers,
     profile_update: async (request) => {
       await slow.answer;
@@ -778,12 +797,13 @@ test('a quick correction to only me counts, whatever became of the wider choice 
 
 test('settings that are opened again show no old value while a choice is still being saved', async () => {
   const slow = later<MyProfile>();
-  const app = await openSettings({ profile_update: () => slow.answer });
+  const app = await openPrivacy({ profile_update: () => slow.answer });
   await fireEvent.click(page().getByRole('radio', { name: 'Friends' }));
   goBack();
-  await title('Profile');
-  await tap('Settings');
   await title('Settings');
+  goBack();
+  await title('Profile');
+  await openSetting('Privacy');
   expect(await page().findByRole('radio', { name: 'Only me' })).not.toBeChecked();
   const saved: MyProfile = { ...profile, defaultVisibility: 'FRIENDS', privacyRevision: 2 };
   app.replace({ profile_me: () => own(saved) });

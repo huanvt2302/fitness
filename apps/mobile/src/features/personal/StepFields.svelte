@@ -55,6 +55,13 @@
     bind:value={form.level}
   />
 {:else if step === 'BODY'}
+  <Cards
+    single
+    label={t('personal.sex')}
+    options={(['FEMALE', 'MALE'] as const).map((value) => ({ value, label: t(`personal.sex.${value}`) }))}
+    bind:value={form.sex}
+  />
+  <p class="text-sm text-muted">{t('personal.sex.why')}</p>
   <div class="flex flex-col gap-5 card p-5">
     <Field label={t('personal.age')} bind:value={form.age} error={error('age')} inputmode="numeric" />
     <Field label={t('coach.height')} bind:value={form.height} error={error('heightCm')} inputmode="numeric" />

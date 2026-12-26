@@ -47,6 +47,7 @@
     {#snippet children(overview)}
       {const counts = $derived(overview.counts)}
       <Section title={t('data.onPhone')}>
+        <p>{t('activity.local')}</p>
         {#if isEmpty(counts)}<Empty text={t('data.empty')} />{/if}
         <LinkRows
           rows={[

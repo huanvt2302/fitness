@@ -1,9 +1,10 @@
 <script lang="ts">
+  import { figure } from '../../lib/figure.svelte';
   import { positions } from './pictures';
 
   /** The key of a built-in exercise. The name stands beside the picture. */
   let { name }: { name: string } = $props();
-  const files = $derived(positions(name));
+  const files = $derived(positions(name, figure.sex));
 </script>
 
 {#if files}

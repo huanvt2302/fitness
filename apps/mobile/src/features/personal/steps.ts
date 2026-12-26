@@ -33,6 +33,7 @@ export function summary(step: PersonalStep, of: PersonalProfile): string {
     GOALS: () => of.goals.map((goal) => t(`coach.goal.${goal}`)),
     LEVEL: () => [of.level && t(`coach.level.${of.level}`)],
     BODY: () => [
+      of.sex && t(`personal.sex.${of.sex}`),
       of.age === null ? null : t('personal.age.value', { age: of.age }),
       of.heightCm === null ? null : `${formatNumber(of.heightCm)} cm`,
       of.weightG === null ? null : kilograms(of.weightG),

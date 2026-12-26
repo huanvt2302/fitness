@@ -305,6 +305,7 @@ test('a blocked person can be reported from the list', async () => {
   await open('SIGNED_IN', { friends_list: only('BLOCKED', person('BLOCKED')) });
   await tab('Profile');
   await tap('Settings');
+  await tap('Privacy');
   await tap('Blocked people');
   await tap('Report');
   await title('Report');
@@ -323,6 +324,7 @@ test('blocked people are listed without a picture and unblocked after a question
   });
   await tab('Profile');
   await tap('Settings');
+  await tap('Privacy');
   await tap('Blocked people');
   expect(await page().findByText('Binh Example')).toBeInTheDocument();
   expect(document.querySelector('[data-current] img')).toBeNull();

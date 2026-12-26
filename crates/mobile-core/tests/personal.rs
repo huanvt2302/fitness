@@ -22,7 +22,7 @@ fn monday() -> Now {
 }
 
 fn profile() -> Value {
-    json!({ "age": 36, "heightCm": 171, "weightG": 78_000, "level": "INTERMEDIATE", "goals": ["LOSE_WEIGHT"],
+    json!({ "sex": "FEMALE", "age": 36, "heightCm": 171, "weightG": 78_000, "level": "INTERMEDIATE", "goals": ["LOSE_WEIGHT"],
         "muscles": ["ARMS", "CORE"], "activities": ["RUNNING", "GYM"], "equipment": "DUMBBELLS", "minutes": 30,
         "weekdays": [2, 6], "workoutTime": "06:30", "reminderMinutes": 60 })
 }

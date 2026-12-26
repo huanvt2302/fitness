@@ -297,6 +297,7 @@ Foreign keys are on. The tables, by the migration that made or last changed them
 | AI coach | `coach_consent`, `coach_plan`, `coach_days`, `coach_weights`, `coach_workouts`. A ready-made plan is kept here too | 0009 |
 | What the person told about themselves | `personal_profile`: one row, every value optional, the year of birth instead of the age. It took over the values of `coach_profile` | 0010 |
 | Companion | `companion`: the range of the BMI that was closest to normal, and the last form that was looked at. The level is counted from the activities | 0011 |
+| Whom the pictures show | `personal_profile.sex`: optional, only chooses the pictures | 0012 |
 | Goals and habits | `fitness_goals`: a changed goal closes the old row and adds a new one. `habits`, `habit_days` | 0004 |
 | Health Connect | `health_connection`, `imported_health_records` (without the values themselves), `daily_steps` | 0005, 0007 |
 | Runs | `running_sessions`, `route_points`, `run_splits`. Splits stay when a route is deleted | 0001, 0006 |

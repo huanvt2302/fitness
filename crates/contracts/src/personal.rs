@@ -57,10 +57,16 @@ choice!(
     PersonalStep { Goals, Level, Body, Muscles, Activities, Equipment, Schedule, Reminder, Health, Result }
 );
 
+choice!(
+    /// Only chooses the pictures of the exercises. No plan depends on it.
+    Sex { Female, Male }
+);
+
 request!(
     /// Everything can be left out. The first goal is the main one. `weekdays`: 1 is Monday, in order.
     /// `reminder_minutes`: before a workout, null for no reminder.
     PersonalProfile {
+        sex: Option<Sex>,
         age: Option<u32>,
         height_cm: Option<u32>,
         weight_g: Option<i64>,
@@ -79,6 +85,7 @@ request!(
 impl Default for PersonalProfile {
     fn default() -> Self {
         Self {
+            sex: None,
             age: None,
             height_cm: None,
             weight_g: None,

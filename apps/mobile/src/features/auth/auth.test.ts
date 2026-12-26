@@ -169,6 +169,7 @@ test('signing out names the unsent posts and what stays', async () => {
   });
   await tab('Profile');
   await tap('Settings');
+  await tap(/^Account/);
   await tap('Sign out');
   const question = await dialog();
   expect(question.getByText('2 posts have not been sent yet. They will be deleted.')).toBeInTheDocument();

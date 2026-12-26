@@ -11,7 +11,7 @@ import {
   fail,
   later,
   open,
-  openLink,
+  openSetting,
   page,
   tab,
   tap,
@@ -35,7 +35,7 @@ test('every type has its purpose before the question, and connecting imports', a
     health_request_permissions: () => (status = connected({ lastSyncMs: null })),
     health_sync: () => ({ ...none, added: 2, removed: 1, skipped: 3 }),
   });
-  await openLink('Health Connect');
+  await openSetting('Health Connect');
   const connect = await button('Connect');
   const purposes = page().getAllByText(/^(Exercise|Distance|Heart rate|Steps): /);
   expect(purposes).toHaveLength(4);
@@ -56,7 +56,7 @@ test('without any permission the way to Health Connect is shown', async () => {
     health_status: () => healthStatus(),
     health_request_permissions: () => healthStatus({ granted: ['DISTANCE'] }),
   });
-  await openLink('Health Connect');
+  await openSetting('Health Connect');
   await tap('Connect');
   expect(await page().findByText(/^Nothing was allowed/)).toBeInTheDocument();
   expect(page().getByText(/Allow Exercise too/)).toBeInTheDocument();
@@ -73,7 +73,7 @@ test('a phone without Health Connect or with an old one says what to do', async 
     health_status: () => status,
     health_open: () => fail('CAPABILITY_UNAVAILABLE', ['healthConnect', 'noStore']),
   });
-  await openLink('Health Connect');
+  await openSetting('Health Connect');
   expect(await page().findByText(/not available on this phone. You can still add/)).toBeInTheDocument();
   missing('Connect');
   // What was imported before can still be deleted.
@@ -97,7 +97,7 @@ test('sources, steps and what is allowed are shown', async () => {
       }),
     health_steps: () => [{ localDate: today(), steps: 12_345 }],
   });
-  await openLink('Health Connect');
+  await openSetting('Health Connect');
   expect(await page().findByText('Test Watch (Watch) · 1 workout')).toBeInTheDocument();
   expect(page().getByText('3 workouts')).toBeInTheDocument();
   expect(await page().findByText('12,345')).toBeInTheDocument();
@@ -111,7 +111,7 @@ test('a withdrawn permission is said, and disconnecting stays possible', async (
   await open('SIGNED_IN', {
     health_status: () => healthStatus({ link: 'NEEDS_PERMISSION', importedSessions: 1 }),
   });
-  await openLink('Health Connect');
+  await openSetting('Health Connect');
   expect(await page().findByText('Permission is off. Nothing new is imported.')).toBeInTheDocument();
   for (const name of ['Allow again', 'Open Health Connect', 'Disconnect']) {
     expect(await button(name)).toBeInTheDocument();
@@ -125,7 +125,7 @@ test('disconnecting asks what happens to the imported data, and deleting asks on
     health_status: () => status,
     health_disconnect: () => (status = healthStatus()),
   });
-  await openLink('Health Connect');
+  await openSetting('Health Connect');
   await tap('Disconnect');
   await answer('Delete imported data');
   await waitFor(async () =>
@@ -165,7 +165,7 @@ test('opening the app imports quietly, but not while Android asks', async () => 
   // An error of an automatic import is no alert.
   expect(screen.queryByRole('alert')).toBeNull();
 
-  await openLink('Health Connect');
+  await openSetting('Health Connect');
   await tap('Connect');
   await comeBack();
   expect(automatic()).toBe(before);
@@ -179,7 +179,7 @@ test('a tapped import waits for the one that already runs', async () => {
     health_status: () => connected(),
     health_sync: (request) => (request.automatic ? first.answer : none),
   });
-  await openLink('Health Connect');
+  await openSetting('Health Connect');
   await tap('Import now');
   expect(app.asked('health_sync')).toEqual([{ automatic: true }]);
   first.arrive(null);

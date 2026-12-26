@@ -54,7 +54,7 @@ async function openData(handlers: Handlers = {}) {
   await tab('Profile');
   await tap('Settings');
   await title('Settings');
-  await tap('See, save, restore or delete');
+  await tap(/^Your data/);
   await title('Your data');
   return app;
 }
@@ -246,7 +246,8 @@ test('the privacy policy opens in the browser only when this build has one', asy
   });
   await tab('Profile');
   await tap('Settings');
-  await title('Settings');
+  await tap(/^Account/);
+  await title('Account');
   await tap(/Privacy policy/);
   expect(await page().findByText('This phone has no browser.')).toBeInTheDocument();
   expect(app.asked('phone_page_open')).toEqual([{ page: 'POLICY' }]);
@@ -256,6 +257,7 @@ test('the privacy policy opens in the browser only when this build has one', asy
   });
   await tab('Profile');
   await tap('Settings');
-  await title('Settings');
+  await tap(/^Account/);
+  await title('Account');
   expect(page().queryByRole('button', { name: /Privacy policy/ })).toBeNull();
 });

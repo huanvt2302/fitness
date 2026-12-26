@@ -284,6 +284,8 @@ const routes: { [Name in Route['name']]: Extract<Route, { name: Name }> | Route 
   personal: { name: 'personal' },
   personalize: { name: 'personalize', step: 'MUSCLES' },
   programs: { name: 'programs' },
+  privacy: { name: 'privacy' },
+  account: { name: 'account' },
   companion: { name: 'companion' },
   program: { name: 'program', key: 'BUILD' },
   run: { name: 'run' },

@@ -16,7 +16,18 @@ export type TabName = 'activity' | 'coach' | 'feed' | 'profile';
 type Named<Name, Values = unknown> = Name extends string ? { name: Name } & Values : never;
 
 export type Route =
-  | Named<TabName | 'friends' | 'search' | 'invite' | 'edit-profile' | 'settings' | 'appearance' | 'terms'>
+  | Named<
+      | TabName
+      | 'friends'
+      | 'search'
+      | 'invite'
+      | 'edit-profile'
+      | 'settings'
+      | 'privacy'
+      | 'account'
+      | 'appearance'
+      | 'terms'
+    >
   | Named<'post' | 'edit-post' | 'person', { id: string }>
   | { name: 'people'; filter: Exclude<PeopleFilter, 'FRIENDS' | 'RECEIVED'> }
   | { name: 'report'; kind: ReportTarget; id: string }

@@ -4,7 +4,7 @@ import { afterEach, expect, test } from 'vitest';
 import { today } from '../../lib/dates';
 import type { PersonalSaveRequest, PersonalView } from '../../lib/ipc';
 import { router } from '../../lib/router.svelte';
-import { button, closeApp, fail, goBack, open, page, tab, tap, title, type } from '../../test/app';
+import { button, closeApp, fail, goBack, open, openLink, page, tab, tap, title, type } from '../../test/app';
 import { coached, coachView, healthStatus, personalProfile, personalView } from '../../test/fitness';
 import { NOTHING } from './form';
 
@@ -43,6 +43,7 @@ test('the steps open once by themselves, are saved one by one and end with a pla
   await tap('Continue');
 
   await title('About your body');
+  await pick('radio', 'Female');
   await type('Height in cm', '171');
   await type('Weight in kg', '65,5');
   await tap('Continue');
@@ -74,6 +75,7 @@ test('the steps open once by themselves, are saved one by one and end with a pla
   await title('You are ready');
   expect(state.view.isFinished).toBe(true);
   expect(state.view.profile).toEqual({
+    sex: 'FEMALE',
     age: null,
     heightCm: 171,
     weightG: 65_500,
@@ -145,17 +147,17 @@ test('every value can be changed and removed in the settings', async () => {
   await tap('Settings');
   await tap(/^About your training/);
   await title('About your training');
-  await tap(/^Age, height and weight\s*36 years, 171 cm, 65.5 kg/);
+  await tap(/^Your body\s*Female, 36 years, 171 cm, 65.5 kg/);
   await title('About your body');
   expect(page().queryByText(/^Step/)).toBeNull();
   await waitFor(() => expect(page().getByLabelText('Weight in kg')).toHaveValue('65.5'));
   await type('Weight in kg', '70');
   await tap('Save');
   await title('About your training');
-  await tap(/^Age, height and weight\s*36 years, 171 cm, 70 kg/);
+  await tap(/^Your body\s*Female, 36 years, 171 cm, 70 kg/);
   await tap('Remove these values');
   await title('About your training');
-  await button(/^Age, height and weight\s*Not entered/);
+  await button(/^Your body\s*Not entered/);
   // The rest, and that the steps are finished, stays.
   expect(state.view).toMatchObject({ isFinished: true, step: 'RESULT', profile: { goals: ['MUSCLE'] } });
 });
@@ -165,9 +167,7 @@ test('a ready-made plan is shown before it is saved', async () => {
     coach_get: () => coachView(coached),
     coach_save_plan: () => coachView(coached),
   });
-  await tab('Training');
-  await tap(/^Ready-made plans/);
-  await title('Ready-made plans');
+  await openLink('Ready-made plans');
   expect(await page().findByText('22.4')).toBeInTheDocument();
   expect(page().getAllByText('Normal weight').length).toBeGreaterThan(0);
   await tap(/^Suggested for you Build muscle/);
@@ -190,8 +190,7 @@ test('a ready-made plan is shown before it is saved', async () => {
 
 test('without height and weight there are plans too', async () => {
   await start(personalView({ bmi: null }));
-  await tap(/^Ready-made plans/);
-  await title('Ready-made plans');
+  await openLink('Ready-made plans');
   await button(/^Gentle start/);
   await tap('Enter height and weight');
   await title('About your body');
