@@ -19,4 +19,8 @@ Eleven tests used the old list of audiences. They now use the sheet and check th
 
 ## Not tried
 
-- The owner's phone, TalkBack, the camera in the new layout, a group in the sheet on the emulator (covered by tests).
+- TalkBack, the camera in the new layout, a group in the sheet on the emulator (covered by tests).
+
+## Installation
+
+2026-12-26, at the owner's request: version 0.12.0 (12000), with the features of 027 and 028, over 0.11.0 on the owner's phone at 18:20 (UTC+7). The server needed no update. The app was not opened or tested there by the developer.
