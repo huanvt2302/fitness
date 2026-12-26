@@ -1,6 +1,5 @@
 import { today } from '../lib/dates';
 import type {
-  AiSettings,
   CoachReview,
   ActiveSession,
   Activity,
@@ -180,18 +179,3 @@ export const coachReview: CoachReview = {
     { exercise: 'back-squat', sets: 4, reps: 8, restSeconds: 120, weightG: 62_500, reason: 'It went well' },
   ],
 };
-
-const use = { requests: 3, people: 1, inputTokens: 4000, outputTokens: 900 };
-export const aiSettings = (changes: Partial<AiSettings> = {}): AiSettings => ({
-  hasSecret: true,
-  isOn: true,
-  provider: 'GOOGLE',
-  address: '',
-  model: 'model-a',
-  keyEnd: '7890',
-  isKeyReadable: true,
-  dailyLimit: 10,
-  today: use,
-  month: use,
-  ...changes,
-});

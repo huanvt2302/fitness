@@ -850,6 +850,7 @@ async fn removed_comments_stay_removed_after_a_restore(db: PgPool) {
         limits: Arc::default(),
         turns: Arc::default(),
         contact: None,
+        admin_site: None,
         ai: no_ai(),
     };
     reports::run(&operator, &["resolve".into(), report.to_string(), "remove".into()]).await.unwrap();

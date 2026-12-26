@@ -15,7 +15,7 @@ Status: all phases are built. On 2026-12-25 the owner approved Phases 0 and 1, a
 | 6. Social engagement | F16 to F20 | Chosen from beta feedback |
 | 7. Expansion | F21 | Individual decisions |
 | 8. AI coaching | F22 | The owner has made a plan and had workouts reviewed with a real AI service |
-| 9. UI redesign | F23 | The owner has used the new look on their phone and accepts it |
+| 9. UI redesign and administration website | F23, F24 | The owner has used the new look on their phone and accepts it, and has set up the AI on the website |
 
 | Phase | Built | Missing for the exit condition |
 |---|---|---|

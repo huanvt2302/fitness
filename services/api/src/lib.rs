@@ -1,6 +1,7 @@
 //! FitnessCircle API. Holds social data only; personal fitness records stay on phones.
 
 pub mod account;
+pub mod admin_site;
 pub mod ai;
 pub mod auth;
 pub mod challenges;
@@ -39,6 +40,8 @@ pub struct App {
     /// The address on the public pages. Without it they do not exist.
     pub contact: Option<Arc<str>>,
     pub ai: Arc<ai::Ai>,
+    /// Without it the administration website does not exist.
+    pub admin_site: Option<Arc<admin_site::AdminSite>>,
 }
 
 pub fn router(app: App) -> Router {
@@ -70,7 +73,8 @@ pub fn router(app: App) -> Router {
                 .merge(events::routes())
                 .merge(notifications::routes())
                 .merge(ai::routes())
-                .merge(pages::routes()),
+                .merge(pages::routes())
+                .merge(admin_site::routes()),
         )
         .fallback(|| async { error::ApiError::NotFound })
         .with_state(app)

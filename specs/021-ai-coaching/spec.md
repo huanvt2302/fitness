@@ -44,6 +44,8 @@ An is a signed-in person. Huan is an administrator. Tests use an invented AI ser
 
 ### User Story 3 - Set up the AI (Priority: P1)
 
+Moved from the app to the [administration website](../023-admin-website/spec.md) on 2026-12-26.
+
 **Independent Test**: Use an administrator and another person against an invented service.
 
 1. **Given** Huan is an administrator, **When** Huan opens Settings, **Then** "AI administration" is there. An does not see it, and the server answers 404 to An.

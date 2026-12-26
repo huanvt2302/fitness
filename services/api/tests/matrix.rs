@@ -171,6 +171,9 @@ const ENTRIES: &[Entry] = &[
     each("GET", "/pages/delete-account", nothing, "200 200 200 200 200 200 200 200 200 200 200 200 200"),
     // A draft until a lawyer has read it.
     each("GET", "/pages/privacy", nothing, "404 404 404 404 404 404 404 404 404 404 404 404 404"),
+    each("GET", "/pages/admin", nothing, "200 200 200 200 200 200 200 200 200 200 200 200 200"),
+    each("GET", "/pages/admin/app.js", nothing, "200 200 200 200 200 200 200 200 200 200 200 200 200"),
+    each("GET", "/pages/admin/app.css", nothing, "200 200 200 200 200 200 200 200 200 200 200 200 200"),
     each("GET", "/me/export?part=COMMENTS", nothing, OWN_200),
     each("GET", "/me", nothing, "200 200 200 200 200 200 200 200 200 200 401 404 409"),
     each("POST", "/me", |w, _| json!({ "username": w.name, "displayName": w.name, "adultConfirmed": true, "termsVersion": TERMS_VERSION }),

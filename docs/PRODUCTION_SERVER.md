@@ -98,6 +98,7 @@ They are environment variables from `.env`. A partly filled group stops the star
 | `CONTACT_EMAIL` (from Phase 5) | The address that the pages for account deletion and privacy name. The API does not start with something that is not one plain address | Both pages answer 404 |
 | `DELETION_LOG` | File for accepted deletions, see below | After a restore, deleted data comes back. The API warns when it starts |
 | `AI_SECRET` (from Phase 8) | 32 random bytes in Base64, made with `openssl rand -base64 32`. Encrypts the key of the AI service in the database. Keep it out of the backups of the database. After a change the key of the AI service must be entered again | The AI coach is off, and the administration says why |
+| `GOOGLE_CLIENT_ID` (from 0.8.1) | The web client ID that the app is built with. Turns on the administration website. The API does not start with something that is not a plain ID, or without `AUTH_ISSUER` | The website answers 404 |
 
 `DELETION_LOG` needs a volume of its own, and has one here:
 
@@ -123,16 +124,16 @@ There is no message when a new report arrives. Someone must look regularly (D10)
 
 ## AI coach (from Phase 8)
 
-1. Put `AI_SECRET` into `.env` and restart the API.
+1. Put `AI_SECRET` and `GOOGLE_CLIENT_ID` into `.env` and restart the API. In Google Cloud, add the address of the API, such as `https://fitness-api.fluxion.vn`, to the JavaScript origins of this web client.
 2. Make a person an administrator. The ID is the one of the profile:
 
 | Command | Effect |
 |---|---|
-| `docker compose exec api /fitness-api grant-admin <user-id>` | This person sees "AI administration" in the settings of the app |
+| `docker compose exec api /fitness-api grant-admin <user-id>` | This person can enter the administration website |
 | `docker compose exec api /fitness-api revoke-admin <user-id>` | Takes it back at once |
 | `docker compose exec api /fitness-api list-admins` | Lists the IDs |
 
-3. The administrator chooses the service, enters its key and a model in the app, tests it and switches it on. The key never belongs into a chat, a file or `.env`.
+3. The administrator opens `/api/v1/pages/admin`, signs in with the Google account of the app, chooses the service, enters its key and a model, tests it and switches it on. The key never belongs into a chat, a file or `.env`.
 4. Set a spending limit at the service. The app limits requests for each person and day, not money.
 
 ## Delete an account on request by email (from Phase 5)

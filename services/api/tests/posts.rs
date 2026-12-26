@@ -749,6 +749,7 @@ fn operator(db: &PgPool) -> App {
         limits: Arc::default(),
         turns: Arc::default(),
         contact: None,
+        admin_site: None,
         ai: no_ai(),
     }
 }

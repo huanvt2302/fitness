@@ -83,9 +83,10 @@ Every endpoint is tested as nine viewers: author, close friend, friend, pending 
 
 ## AI service
 
-- The key of the service is entered in the app by an administrator, sent once over HTTPS, encrypted with AES-256-GCM and bound to its service and address. It is never sent back: the screen gets its last four characters. A new address or service needs the key again, so an administrator's session cannot send a saved key to another place.
+- The key of the service is entered on the administration website by an administrator, sent once over HTTPS, encrypted with AES-256-GCM and bound to its service and address. It is never sent back: the screen gets its last four characters. A new address or service needs the key again, so an administrator's session cannot send a saved key to another place.
 - `AI_SECRET` exists only in the environment of the API. A copy of the database alone does not reveal the key.
 - Administrators are made only on the server. Others get the answer of a missing page.
+- The website is three public files without any setting in them. A content security policy lets it run only its own script and Google's sign-in. The access token stays in the memory of the page for at most an hour, the refresh token is dropped, and every request is checked like one from a phone. Google's script sets its own cookie there.
 - An address must be HTTPS with a public name. Redirects are not followed, an answer may have 1 MB, and four requests run at the same time. A public name can still point to an inner address; only an administrator can enter one.
 - The answer of a model is untrusted. Server and phone each correct it to known exercises and fixed limits, and show texts as plain text. No text typed by a person is sent, so nobody can give the model instructions.
 - Requests and answers are not logged. `ai_logs.rs` searches the log for values and key.

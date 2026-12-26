@@ -11,7 +11,7 @@ The specification is in [021-ai-coaching](021-ai-coaching/spec.md). Where they d
 | C1 | The phone asks the FitnessCircle server, and the server asks the provider | The key must not be in the app, where anyone could read it. The owner can change the provider without a new app |
 | C2 | The server supports Google (Gemini), Anthropic (Claude), OpenAI, and any service that speaks the OpenAI protocol at an HTTPS address | The owner asked for a choice. One adapter for each protocol, with the HTTP client that the API already has. No SDK is added |
 | C3 | Model names are not in the code. The admin screen loads them from the provider | They change every few months |
-| C4 | The administration is a screen in the app, shown only to administrators. An operator command on the server makes someone an administrator | No second website and no second sign-in. The app cannot make anyone an administrator |
+| C4 | Replaced on 2026-12-26 by the [administration website](./023-admin-website/spec.md). Before: the administration is a screen in the app, shown only to administrators. An operator command on the server makes someone an administrator | No second website and no second sign-in. The app cannot make anyone an administrator |
 | C5 | The key is encrypted (AES-256-GCM) with `AI_SECRET` from the server's environment. It is never sent back, only its last four characters are | A database backup alone does not reveal it |
 | C6 | The key is used only with the provider and address it was entered for. Changing either one needs the key again | Otherwise a stolen administrator's phone could send the key to another address |
 | C7 | The person agrees before anything is sent. The agreement names the service. Another service needs a new agreement, which the phone and the server both check | Constitution, principle IV |
@@ -70,7 +70,7 @@ Migration `0009_coach.sql`: `coach_consent`, `coach_profile`, `coach_plan`, `coa
 | Fitness → AI coach | Agreement, then the plan with the next weights, planned and done workouts in 28 days, and the last reviews |
 | Coach → New plan | The form, what is sent, the proposed plan, start date, time and weeks |
 | A finished gym workout | The review, what is sent, and "Use these targets" |
-| Settings → AI administration | Provider, address, key, model, daily limit, on or off, test, use |
+| Administration website, before in the app | Provider, address, key, model, daily limit, on or off, test, use |
 
 Everything already saved can be read offline. Asking needs a connection.
 

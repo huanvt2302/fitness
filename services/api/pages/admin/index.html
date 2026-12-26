@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>FitnessCircle</title>
+    <link rel="stylesheet" href="/api/v1/pages/admin/app.css" />
+    <script type="module" src="/api/v1/pages/admin/app.js"></script>
+  </head>
+  <body data-client="{client}" data-auth="{auth}">
+    <header>
+      <div>
+        <p class="brand">FitnessCircle</p>
+        <h1 data-t="title"></h1>
+      </div>
+      <div class="row">
+        <button type="button" id="language" class="quiet"></button>
+        <button
+          type="button"
+          id="leave"
+          class="quiet"
+          data-t="signOut"
+          hidden
+        ></button>
+      </div>
+    </header>
+    <main>
+      <noscript
+        ><p class="card">
+          Trang này cần JavaScript. This page needs JavaScript.
+        </p></noscript
+      >
+      <section id="welcome" class="card" hidden>
+        <h2 data-t="signIn"></h2>
+        <p data-t="signIn.about"></p>
+        <div id="google"></div>
+        <p id="welcome-status" role="status"></p>
+        <p id="welcome-error" class="error" role="alert"></p>
+      </section>
+      <div id="admin" hidden>
+        <p id="no-secret" class="card error" data-t="noSecret" hidden></p>
+        <form id="form" class="card" novalidate>
+          <h2 data-t="ai"></h2>
+          <p id="state" class="state"></p>
+          <p class="note" data-t="about"></p>
+          <label for="provider" data-t="provider"></label>
+          <select id="provider">
+            <option value="GOOGLE">Google (Gemini)</option>
+            <option value="ANTHROPIC">Anthropic (Claude)</option>
+            <option value="OPENAI">OpenAI</option>
+            <option value="COMPATIBLE" data-t="provider.COMPATIBLE"></option>
+          </select>
+          <p id="paid" class="note" data-t="paid"></p>
+          <div id="address-part">
+            <label for="address" data-t="address"></label>
+            <input
+              id="address"
+              type="url"
+              spellcheck="false"
+              autocomplete="off"
+              aria-describedby="address-hint address-error"
+            />
+            <p id="address-hint" class="note" data-t="address.hint"></p>
+            <p id="address-error" class="error" role="alert"></p>
+          </div>
+          <label for="apiKey" data-t="key"></label>
+          <input
+            id="apiKey"
+            type="password"
+            spellcheck="false"
+            autocomplete="off"
+            aria-describedby="apiKey-hint apiKey-error"
+          />
+          <p id="apiKey-hint" class="note"></p>
+          <p id="apiKey-error" class="error" role="alert"></p>
+          <button type="button" id="load" data-t="models"></button>
+          <p id="load-error" class="error" role="alert"></p>
+          <label for="model" data-t="model"></label>
+          <select
+            id="model-list"
+            aria-describedby="model-error"
+            hidden
+          ></select>
+          <input
+            id="model"
+            spellcheck="false"
+            autocomplete="off"
+            aria-describedby="model-hint model-error"
+          />
+          <p id="model-hint" class="note" data-t="model.hint"></p>
+          <p id="model-error" class="error" role="alert"></p>
+          <label for="dailyLimit" data-t="limit"></label>
+          <input
+            id="dailyLimit"
+            type="number"
+            min="1"
+            max="50"
+            step="1"
+            aria-describedby="dailyLimit-hint dailyLimit-error"
+          />
+          <p id="dailyLimit-hint" class="note" data-t="limit.hint"></p>
+          <p id="dailyLimit-error" class="error" role="alert"></p>
+          <label class="check"
+            ><input id="isOn" type="checkbox" /><span data-t="on"></span
+          ></label>
+          <div class="row">
+            <button type="submit" id="save" class="main" data-t="save"></button>
+            <button type="button" id="test" data-t="test"></button>
+          </div>
+          <p id="form-status" role="status"></p>
+          <p id="form-error" class="error" role="alert"></p>
+        </form>
+        <section class="card">
+          <h2 data-t="use"></h2>
+          <table>
+            <thead>
+              <tr>
+                <td></td>
+                <th scope="col" data-t="use.today"></th>
+                <th scope="col" data-t="use.month"></th>
+              </tr>
+            </thead>
+            <tbody id="use"></tbody>
+          </table>
+          <p class="note" data-t="use.note"></p>
+        </section>
+      </div>
+    </main>
+  </body>
+</html>

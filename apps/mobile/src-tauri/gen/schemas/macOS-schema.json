@@ -225,30 +225,6 @@
           "markdownDescription": "Enables the activity_update command without any pre-configured scope."
         },
         {
-          "description": "Enables the ai_models command without any pre-configured scope.",
-          "type": "string",
-          "const": "allow-ai-models",
-          "markdownDescription": "Enables the ai_models command without any pre-configured scope."
-        },
-        {
-          "description": "Enables the ai_settings_get command without any pre-configured scope.",
-          "type": "string",
-          "const": "allow-ai-settings-get",
-          "markdownDescription": "Enables the ai_settings_get command without any pre-configured scope."
-        },
-        {
-          "description": "Enables the ai_settings_save command without any pre-configured scope.",
-          "type": "string",
-          "const": "allow-ai-settings-save",
-          "markdownDescription": "Enables the ai_settings_save command without any pre-configured scope."
-        },
-        {
-          "description": "Enables the ai_test command without any pre-configured scope.",
-          "type": "string",
-          "const": "allow-ai-test",
-          "markdownDescription": "Enables the ai_test command without any pre-configured scope."
-        },
-        {
           "description": "Enables the analytics_get command without any pre-configured scope.",
           "type": "string",
           "const": "allow-analytics-get",
@@ -1159,30 +1135,6 @@
           "type": "string",
           "const": "deny-activity-update",
           "markdownDescription": "Denies the activity_update command without any pre-configured scope."
-        },
-        {
-          "description": "Denies the ai_models command without any pre-configured scope.",
-          "type": "string",
-          "const": "deny-ai-models",
-          "markdownDescription": "Denies the ai_models command without any pre-configured scope."
-        },
-        {
-          "description": "Denies the ai_settings_get command without any pre-configured scope.",
-          "type": "string",
-          "const": "deny-ai-settings-get",
-          "markdownDescription": "Denies the ai_settings_get command without any pre-configured scope."
-        },
-        {
-          "description": "Denies the ai_settings_save command without any pre-configured scope.",
-          "type": "string",
-          "const": "deny-ai-settings-save",
-          "markdownDescription": "Denies the ai_settings_save command without any pre-configured scope."
-        },
-        {
-          "description": "Denies the ai_test command without any pre-configured scope.",
-          "type": "string",
-          "const": "deny-ai-test",
-          "markdownDescription": "Denies the ai_test command without any pre-configured scope."
         },
         {
           "description": "Denies the analytics_get command without any pre-configured scope.",

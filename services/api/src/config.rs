@@ -26,6 +26,8 @@ pub struct Config {
     pub contact: Option<String>,
     /// Encrypts the key of the AI service. Without it, the AI coach is off.
     pub ai_secret: Option<Secret>,
+    /// The web client ID of Google that the app is built with. Turns on the administration website.
+    pub google_client: Option<String>,
 }
 
 pub struct AuthConfig {
@@ -99,6 +101,7 @@ impl Config {
             ai_secret: any_set(&["AI_SECRET"])
                 .then(|| Secret::parse(&required("AI_SECRET")?).ok_or(ConfigError("AI_SECRET")))
                 .transpose()?,
+            google_client: env::var("GOOGLE_CLIENT_ID").ok().filter(|v| !v.is_empty()),
         })
     }
 }

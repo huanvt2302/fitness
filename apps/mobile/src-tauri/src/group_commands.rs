@@ -54,10 +54,6 @@ forward! {
     notification_seen => notification_seen(request: NotificationsSeenRequest) -> ();
 
     coach_service => coach_service() -> AiStatus;
-    ai_settings_get => ai_settings_get() -> AiSettings;
-    ai_settings_save => ai_settings_save(request: AiSettingsRequest) -> AiSettings;
-    ai_models => ai_models(request: AiModelsRequest) -> Vec<AiModel>;
-    ai_test => ai_test() -> AiTest;
 }
 
 forward! { now;

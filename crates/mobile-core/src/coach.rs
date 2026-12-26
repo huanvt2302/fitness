@@ -4,15 +4,13 @@
 use std::sync::Arc;
 
 use fitness_contracts::{
-    ActivityKind, AiModel, AiModelsRequest, AiSettings, AiSettingsRequest, AiStatus, AiTest,
-    CoachAgreeRequest, CoachAgreement, CoachAskPlanRequest, CoachAskReviewRequest, CoachDone, CoachDraft,
-    CoachLanguage, CoachPlan, CoachPlanBody, CoachPlanDay, CoachProfile, CoachReview, CoachReviewBody,
-    CoachSavePlanRequest, CoachSet, CoachView, CoachWeight, CoachWorkout, CoachWorkoutRequest,
-    CoachWorkoutReview, Exercise, GymSet, OccurrenceStatus, RoutineExercise, RoutineSaveRequest,
-    ScheduleSaveRequest,
+    ActivityKind, AiStatus, CoachAgreeRequest, CoachAgreement, CoachAskPlanRequest, CoachAskReviewRequest,
+    CoachDone, CoachDraft, CoachLanguage, CoachPlan, CoachPlanBody, CoachPlanDay, CoachProfile, CoachReview,
+    CoachReviewBody, CoachSavePlanRequest, CoachSet, CoachView, CoachWeight, CoachWorkout,
+    CoachWorkoutRequest, CoachWorkoutReview, Exercise, GymSet, OccurrenceStatus, RoutineExercise,
+    RoutineSaveRequest, ScheduleSaveRequest,
 };
 use jiff::{ToSpan, civil::Date};
-use reqwest::Method;
 use sqlx::SqliteConnection;
 use uuid::Uuid;
 
@@ -617,25 +615,5 @@ impl MobileCore {
         let answer = workout_review(&mut tx, now, session, language).await?;
         tx.commit().await?;
         Ok(answer)
-    }
-
-    // Administration. The server refuses everyone else. The key passes through here and is never stored.
-
-    pub async fn ai_settings_get(&self) -> Result<AiSettings, CoreError> {
-        self.call(&self.signed_in().await?, Call::get("/admin/ai")).await
-    }
-
-    pub async fn ai_settings_save(&self, request: AiSettingsRequest) -> Result<AiSettings, CoreError> {
-        let call = Call::new(Method::PUT, "/admin/ai").body(&request)?;
-        self.call(&self.signed_in().await?, call).await
-    }
-
-    pub async fn ai_models(&self, request: AiModelsRequest) -> Result<Vec<AiModel>, CoreError> {
-        let call = Call::post("/admin/ai/models").body(&request)?.patient();
-        self.call(&self.signed_in().await?, call).await
-    }
-
-    pub async fn ai_test(&self) -> Result<AiTest, CoreError> {
-        self.call(&self.signed_in().await?, Call::post("/admin/ai/test").patient()).await
     }
 }

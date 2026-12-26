@@ -2,9 +2,10 @@ use std::{error::Error, io::Write, net::SocketAddr, sync::Arc};
 
 use fitness_api::{
     App, MIGRATOR, account,
+    admin_site::AdminSite,
     ai::{self, Ai},
     auth::{AuthAdmin, Verifier},
-    config::{Config, required},
+    config::{Config, ConfigError, required},
     jobs::{Worker, reapply_deletions},
     limits::Limits,
     reports, router,
@@ -101,7 +102,15 @@ async fn app(config: &Config, verifier: Verifier) -> Result<App, Box<dyn Error>>
         turns: Arc::default(),
         contact: config.contact.as_deref().map(Arc::from),
         ai: Arc::new(Ai::new(config.ai_secret.clone(), ai_test_address())),
+        admin_site: admin_site(config)?.map(Arc::new),
     })
+}
+
+/// People sign in there, so it also needs the address of the sign-in service.
+fn admin_site(config: &Config) -> Result<Option<AdminSite>, ConfigError> {
+    let Some(client) = &config.google_client else { return Ok(None) };
+    let auth = config.auth.as_ref().ok_or(ConfigError("AUTH_ISSUER"))?;
+    AdminSite::new(client, &auth.issuer).map(Some).ok_or(ConfigError("GOOGLE_CLIENT_ID"))
 }
 
 /// An invented AI service on this computer. A release build never reads this variable.

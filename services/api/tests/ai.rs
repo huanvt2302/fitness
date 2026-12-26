@@ -411,3 +411,29 @@ async fn only_the_operator_makes_administrators(db: PgPool) {
             .unwrap();
     assert_eq!(left, 0);
 }
+
+/// The website is public, so it must be the same for everyone and must not run anything foreign.
+#[sqlx::test(migrator = "fitness_api::MIGRATOR")]
+async fn the_website_has_a_strict_policy_and_holds_no_settings(db: PgPool) {
+    use axum::{body::to_bytes, http::Request};
+    use tower::ServiceExt;
+    let world = World::with(db, "GOOGLE").await;
+    for (path, kind) in [("", "text/html"), ("/app.js", "text/javascript"), ("/app.css", "text/css")] {
+        let request = Request::get(format!("/api/v1/pages/admin{path}")).body(axum::body::Body::empty());
+        let answer = world.app.clone().oneshot(request.unwrap()).await.unwrap();
+        assert_eq!(answer.status(), 200, "{path}");
+        let header = |name: &str| answer.headers()[name].to_str().unwrap().to_owned();
+        assert!(header("content-type").starts_with(kind), "{path}");
+        assert_eq!(header("x-content-type-options"), "nosniff");
+        assert_eq!(header("cache-control"), "no-cache");
+        let policy = header("content-security-policy");
+        assert!(policy.contains("default-src 'none'") && policy.contains("frame-ancestors 'none'"));
+        assert!(policy.contains("script-src 'self' https://accounts.google.com/gsi/client;"), "{policy}");
+        assert!(!policy.contains('*'), "{policy}");
+        let bytes = to_bytes(answer.into_body(), 1 << 20).await.unwrap();
+        let text = String::from_utf8(bytes.to_vec()).unwrap();
+        for forbidden in [KEY, "model-1", "7890", "\"{client}\"", "\"{auth}\"", " style=", " onclick="] {
+            assert!(!text.contains(forbidden), "{path} holds {forbidden}");
+        }
+    }
+}

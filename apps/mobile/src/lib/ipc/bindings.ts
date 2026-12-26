@@ -653,10 +653,6 @@ export type Commands = {
   coach_review_get: { request: CoachAskReviewRequest; response: CoachWorkoutReview };
   coach_review_ask: { request: CoachAskReviewRequest; response: CoachWorkoutReview };
   coach_review_use: { request: CoachWorkoutRequest; response: CoachView };
-  ai_settings_get: { request: null; response: AiSettings };
-  ai_settings_save: { request: AiSettingsRequest; response: AiSettings };
-  ai_models: { request: AiModelsRequest; response: Array<AiModel> };
-  ai_test: { request: null; response: AiTest };
   journey_get: { request: JourneyRequest; response: Journey };
   journey_read_photos: { request: null; response: null };
   widget_status: { request: null; response: WidgetStatus };

@@ -8,7 +8,6 @@ import { router, type Route } from '../lib/router.svelte';
 import { an, binh, challenge, closeApp, goBack, group, groupEvent, open, person, post, profile } from './app';
 import {
   activity,
-  aiSettings,
   bench,
   coached,
   coachReview,
@@ -135,7 +134,6 @@ const handlers = {
   coach_service: () => ({ service: 'Google', used: 2, limit: 10, isAdmin: true }),
   coach_get: () => coachView({ ...coached, workouts: coachWorkouts }),
   coach_review_get: () => workoutReview({ review: coachReview, canUse: true }),
-  ai_settings_get: () => aiSettings(),
   session_current: () => session({ source: 'GYM', activityType: 'GYM', gym: workout }),
   exercise_list: () => [bench, own],
   exercise_history: () => ({
@@ -283,7 +281,6 @@ const routes: { [Name in Route['name']]: Extract<Route, { name: Name }> | Route 
   training: { name: 'training' },
   coach: { name: 'coach' },
   'coach-new': { name: 'coach-new' },
-  'ai-admin': { name: 'ai-admin' },
   run: { name: 'run' },
   runs: { name: 'runs' },
   'run-battery': { name: 'run-battery' },

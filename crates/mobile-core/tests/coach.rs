@@ -343,20 +343,3 @@ async fn a_damaged_review_does_not_stop_an_export() {
     let files = export(&core).await;
     assert_eq!(data(&files)["coach"]["workouts"][0]["review"], Value::Null);
 }
-
-#[tokio::test]
-async fn administration_goes_through_without_a_trace() {
-    let (phone, core) = Phone::signed_in().await;
-    let usage = json!({ "requests": 0, "people": 0, "inputTokens": 0, "outputTokens": 0 });
-    let settings = json!({ "hasSecret": true, "isOn": true, "provider": "GOOGLE", "address": "", "model": "m",
-        "keyEnd": "7890", "isKeyReadable": true, "dailyLimit": 10, "today": usage, "month": usage });
-    phone.server.reply("PUT /admin/ai", 200, settings);
-    let request = json!({ "isOn": true, "provider": "GOOGLE", "address": "", "model": "m",
-        "apiKey": "invented-key-7890", "dailyLimit": 10 });
-    let answer = core.ai_settings_save(req(request.clone())).await.unwrap();
-    assert_eq!(answer.key_end.as_deref(), Some("7890"));
-    assert_eq!(phone.server.seen("PUT /admin/ai")[0].body, request);
-    assert_eq!(phone.files_with("invented-key"), [] as [std::path::PathBuf; 0]);
-    phone.server.reply("POST /admin/ai/test", 200, json!({ "ms": 900 }));
-    assert_eq!(core.ai_test().await.unwrap().ms, 900);
-}

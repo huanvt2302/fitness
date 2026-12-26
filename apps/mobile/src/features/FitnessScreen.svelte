@@ -25,7 +25,6 @@
   import BatteryHelp from './run/BatteryHelp.svelte';
   import Runs from './run/Runs.svelte';
   import RunScreen from './run/RunScreen.svelte';
-  import AiAdmin from './settings/AiAdmin.svelte';
   import Recap from './training/Recap.svelte';
   import Training from './training/Training.svelte';
 
@@ -51,7 +50,6 @@
 {:else if route.name === 'training'}<Training />
 {:else if route.name === 'coach'}<Coach />
 {:else if route.name === 'coach-new'}<CoachNew />
-{:else if route.name === 'ai-admin'}<AiAdmin />
 {:else if route.name === 'run'}<RunScreen occurrence={route.occurrence} />
 {:else if route.name === 'runs'}<Runs />
 {:else if route.name === 'run-battery'}<BatteryHelp />

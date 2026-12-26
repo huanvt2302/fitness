@@ -43,8 +43,7 @@ export type FitnessRoute =
         | 'recap'
         | 'training'
         | 'coach'
-        | 'coach-new'
-        | 'ai-admin';
+        | 'coach-new';
     }
   | { name: 'run'; occurrence?: OccurrenceRef }
   | { name: 'runs' | 'run-battery' | 'health' | 'data' | 'data-export' | 'data-import' | 'problems' }

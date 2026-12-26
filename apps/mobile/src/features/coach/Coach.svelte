@@ -54,9 +54,6 @@
   {#if service.value && !service.value.service}
     <Empty text={t(service.value.isAdmin ? 'coach.off.admin' : 'coach.off')} />
   {/if}
-  {#if service.value?.isAdmin}
-    <LinkRows rows={[{ label: t('ai.title'), icon: 'settings', route: { name: 'ai-admin' } }]} />
-  {/if}
   <Loaded source={view}>
     {#snippet children({ agreement, plan, planned, done, workouts, exercises })}
       {#if name && !isAgreed(agreement)}

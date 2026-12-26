@@ -15,6 +15,7 @@ use axum::{
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use fitness_api::{
     App,
+    admin_site::AdminSite,
     ai::{Ai, Secret},
     auth::Verifier,
     config::StorageConfig,
@@ -183,6 +184,7 @@ pub fn app_with_ai(db: &PgPool, store: Option<Store>, ai: Ai) -> Router {
         turns: Arc::default(),
         contact: Some(CONTACT.into()),
         ai: Arc::new(ai),
+        admin_site: AdminSite::new("dev-client", ISSUER).map(Arc::new),
     })
 }
 

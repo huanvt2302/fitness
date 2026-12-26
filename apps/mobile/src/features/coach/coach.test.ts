@@ -2,7 +2,7 @@ import { waitFor } from '@testing-library/svelte';
 import { afterEach, expect, test } from 'vitest';
 
 import { today } from '../../lib/dates';
-import type { AiSettingsRequest, CoachDraft } from '../../lib/ipc';
+import type { CoachDraft } from '../../lib/ipc';
 import { router } from '../../lib/router.svelte';
 import {
   answer,
@@ -19,7 +19,6 @@ import {
   type,
 } from '../../test/app';
 import {
-  aiSettings,
   coached,
   coachReview,
   coachView,
@@ -229,102 +228,9 @@ test('without an agreement a workout only links to the coach', async () => {
   expect(app.asked('coach_review_ask')).toEqual([]);
 });
 
-test('only an administrator sees the administration', async () => {
-  const app = await open('SIGNED_IN', {});
-  await router.push({ name: 'settings' });
-  await waitFor(() => expect(app.asked('coach_service')).toHaveLength(1));
-  expect(page().queryByRole('button', { name: 'AI administration' })).toBeNull();
-  await router.back();
-  app.replace({ coach_service: () => ({ ...status, isAdmin: true }), ai_settings_get: () => aiSettings() });
-  await router.push({ name: 'settings' });
-  await tap('AI administration');
-  await title('AI administration');
-});
-
-test('switching the coach on shows at once on the screen below', async () => {
-  let service: string | null = null;
-  await openCoach({
-    coach_service: () => ({ ...status, service, isAdmin: true }),
-    ai_settings_get: () => aiSettings({ isOn: false }),
-    ai_settings_save: () => {
-      service = 'Google';
-      return aiSettings();
-    },
-  });
-  await tap('AI administration');
-  await title('AI administration');
-  await tap('Save');
-  await page().findByText('Use today');
-  await router.back();
-  await button('Agree and use Google');
-});
-
-test('a key is sent once, then forgotten by the screen', async () => {
-  const app = await open('SIGNED_IN', {
-    ai_settings_get: () => aiSettings({ keyEnd: null, model: '', isOn: false }),
-    ai_models: () => [{ id: 'model-b', name: 'Model B' }],
-    ai_settings_save: () => aiSettings({ provider: 'ANTHROPIC', model: 'model-b', keyEnd: '4321' }),
-    ai_test: () => ({ ms: 1240 }),
-  });
-  await router.push({ name: 'ai-admin' });
-  await choose('Service', 'ANTHROPIC');
-  const key = page().getByLabelText('Secret key');
-  expect(key).toHaveAttribute('type', 'password');
-  await type('Secret key', ' invented-key-4321 ');
-  await tap('Load the models');
-  await waitFor(() => expect(page().getByLabelText('Model').tagName).toBe('SELECT'));
-  await choose('Model', 'model-b');
-  page().getByLabelText<HTMLInputElement>('The AI coach is on for everyone').click();
-  await tap('Save');
-  expect(await page().findByText(/^The saved key ends with 4321/)).toBeInTheDocument();
-  expect(page().getByLabelText('Secret key')).toHaveValue('');
-  const request: AiSettingsRequest = {
-    isOn: true,
-    provider: 'ANTHROPIC',
-    address: '',
-    model: 'model-b',
-    apiKey: 'invented-key-4321',
-    dailyLimit: 10,
-  };
-  expect(app.asked('ai_settings_save')).toEqual([request]);
-  await tap('Test the saved settings');
-  expect(await page().findByText('The service answered in 1.2 s.')).toBeInTheDocument();
-});
-
-test.each([
-  [{ keyEnd: '' }, 'A key is saved. Leave this empty to keep it.', 1],
-  [{ keyEnd: null, isKeyReadable: false }, 'The saved key cannot be read any more. Enter it again.', 0],
-])('the state of the saved key has words (%o)', async (state, text, tests) => {
-  await open('SIGNED_IN', { ai_settings_get: () => aiSettings(state) });
-  await router.push({ name: 'ai-admin' });
-  expect(await page().findByText(text)).toBeInTheDocument();
-  expect(page().queryAllByRole('button', { name: 'Test the saved settings' })).toHaveLength(tests);
-});
-
-test('an own address is only sent for a compatible service, and errors have words', async () => {
-  const app = await open('SIGNED_IN', {
-    ai_settings_get: () => aiSettings(),
-    ai_models: () => fail('CAPABILITY_UNAVAILABLE', ['ai', 'keyRefused']),
-    ai_settings_save: () => fail('VALIDATION', ['address', 'format']),
-  });
-  await router.push({ name: 'ai-admin' });
-  await tap('Load the models');
-  expect(await page().findByText('The service refused the key. Check it.')).toBeInTheDocument();
-  await choose('Service', 'COMPATIBLE');
-  await type('Address', 'http://here');
-  await tap('Save');
-  expect(await page().findByText(/^Enter a public address/)).toBeInTheDocument();
-  await choose('Service', 'GOOGLE');
-  await tap('Save');
-  await waitFor(() => expect(app.asked('ai_settings_save')).toHaveLength(2));
-  expect(app.asked('ai_settings_save')).toMatchObject([{ address: 'http://here' }, { address: '' }]);
-});
-
-test('without the secret of the server there is nothing to enter', async () => {
-  await open('SIGNED_IN', { ai_settings_get: () => aiSettings({ hasSecret: false, keyEnd: null }) });
-  await router.push({ name: 'ai-admin' });
-  expect(await page().findByText(/^The server cannot store a key yet/)).toBeInTheDocument();
-  expect(page().queryByLabelText('Secret key')).toBeNull();
+test('an administrator is sent to the website while the coach is off', async () => {
+  await openCoach({ coach_service: () => ({ ...status, service: null, isAdmin: true }) });
+  expect(await page().findByText(/on the administration website/)).toBeInTheDocument();
 });
 
 test('an answer that arrives after leaving changes nothing', async () => {
