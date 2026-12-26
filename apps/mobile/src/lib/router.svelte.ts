@@ -3,6 +3,7 @@ import { tick } from 'svelte';
 import type {
   Exercise,
   GroupRef,
+  MuscleGroup,
   OccurrenceRef,
   PeopleFilter,
   PersonalStep,
@@ -79,7 +80,10 @@ export type FitnessRoute =
   | { name: 'program'; key: ProgramKey }
   | { name: 'activity-edit'; id: string | null; planned?: PlannedWorkout }
   | { name: 'routine-edit'; id: string | null }
-  | { name: 'exercises'; pick?: (exercise: Exercise) => void }
+  /** `first`: the muscles whose exercises stand on top. */
+  | { name: 'exercises'; pick?: (exercise: Exercise) => void; first?: MuscleGroup }
+  /** A gym workout before it starts. `occurrence`: the planned one. */
+  | { name: 'gym-ready'; occurrence?: OccurrenceRef }
   | ({ name: 'plan-edit'; id: string | null; rest?: boolean } & PlanStart)
   | { name: 'plan-move'; workout: PlannedWorkout };
 

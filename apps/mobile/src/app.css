@@ -161,6 +161,19 @@
   }
 }
 
+/* An item of a list that lib/components/DragHandle moves. The others make room while one is dragged. */
+@utility draggable {
+  :has(> [data-dragged]) > & {
+    transition: transform 150ms var(--ease-soft);
+  }
+  &[data-dragged] {
+    position: relative;
+    z-index: 1;
+    transition: none;
+    box-shadow: var(--shadow-float);
+  }
+}
+
 /* The numbers of a workout: large, with figures of equal width. */
 @utility metric {
   font-size: 2.25rem;

@@ -196,18 +196,22 @@ pub async fn personal_save(
     personal_get(storage, now).await
 }
 
-pub async fn program_list(storage: &Storage, now: &Now) -> Result<Vec<Program>, CoreError> {
-    let profile = profile(&mut *storage.reader().acquire().await?, now).await?;
-    let (weekdays, equipment, minutes) = frame(&profile);
-    let wishes = personal::Wishes {
+/// What a plan or a single workout is made for.
+pub(crate) fn wishes(profile: &PersonalProfile) -> personal::Wishes {
+    let (weekdays, equipment, minutes) = frame(profile);
+    personal::Wishes {
         age: profile.age,
-        bmi_tenths: bmi(&profile),
+        bmi_tenths: bmi(profile),
         goal: profile.goals.first().map_or(personal::Goal::Fitness, |goal| (*goal).into()),
         level: profile.level.unwrap_or(CoachLevel::Beginner).into(),
         equipment,
         minutes,
         weekdays,
         muscles: profile.muscles.iter().filter_map(|group| muscle(*group)).collect(),
-    };
-    Ok(personal::programs(&wishes).into_iter().map(Program::from).collect())
+    }
+}
+
+pub async fn program_list(storage: &Storage, now: &Now) -> Result<Vec<Program>, CoreError> {
+    let profile = profile(&mut *storage.reader().acquire().await?, now).await?;
+    Ok(personal::programs(&wishes(&profile)).into_iter().map(Program::from).collect())
 }

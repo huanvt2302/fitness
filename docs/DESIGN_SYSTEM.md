@@ -47,6 +47,7 @@ The blur of `shadow-card` stays below 12 px. With 16 px and more, WebView 145 on
 | `ExerciseMotion`, `ExerciseThumb` | Start and end of a built-in exercise. The motion can be paused, and without animations both stand side by side. Pictures lie on white, also in the dark theme |
 | `QuestionDialog` | The sheet for questions, menus and a choice between values (`chosen`), opened through the router |
 | `Field` with `bare` | Words on a card that belongs to them: a post, a comment |
+| `DragHandle` | Three lines in front of an item (`li` with `draggable`) that change its place. A tap opens "up" and "down" |
 | `Empty`, `ErrorBox`, `NoticeBar`, `Loaded` | States |
 
 ## Motion

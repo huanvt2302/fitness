@@ -247,7 +247,7 @@ pub async fn gym_start(
     let planned = planned_title(&mut tx, now, request.occurrence.as_ref()).await?;
     let title = match request.routine_id {
         Some(routine) => Some(gym::routine_name(&mut tx, routine).await?),
-        None => planned,
+        None => planned.or(request.title.map(|title| name(&title, MAX_TITLE_CHARS, "title")).transpose()?),
     };
     let new = New {
         source: DataSource::Gym,
@@ -257,8 +257,12 @@ pub async fn gym_start(
         utc_offset_minutes: request.utc_offset_minutes,
     };
     let id = begin(&mut tx, now, new).await?;
+    match (&request.exercises, request.routine_id) {
+        (Some(exercises), _) => gym::add_exercises(&mut tx, id, exercises).await?,
+        (None, Some(routine)) => gym::copy_routine(&mut tx, routine, id).await?,
+        (None, None) => {}
+    }
     if let Some(routine) = request.routine_id {
-        gym::copy_routine(&mut tx, routine, id).await?;
         coach::workout_started(&mut tx, id, routine).await?;
     }
     let open = expect(&mut tx, now, id).await?;

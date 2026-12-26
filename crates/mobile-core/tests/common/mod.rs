@@ -272,3 +272,8 @@ pub fn refusal<T: std::fmt::Debug>(result: Result<T, CoreError>) -> String {
         other => panic!("{other:?}"),
     }
 }
+
+/// An exercise without targets.
+pub fn plain(exercise: uuid::Uuid) -> serde_json::Value {
+    serde_json::json!({ "exerciseId": exercise, "targetSets": null, "targetReps": null, "restSeconds": null })
+}

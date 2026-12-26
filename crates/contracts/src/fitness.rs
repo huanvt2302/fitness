@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 use uuid::Uuid;
 
-use crate::{ActivityDto, ActivityKind, RunState, SourceKind};
+use crate::{ActivityDto, ActivityKind, DayKind, ProgramKey, RunState, SourceKind};
 
 names! {
     // What may be changed: everything; all but type and distance; title and notes; notes.
@@ -62,12 +62,18 @@ requests! {
         rest_seconds: Option<u32>,
     }
     RoutineSaveRequest { id: Option<Uuid>, name: String, exercises: Vec<RoutineExercise> }
+    // `occurrence`: the planned workout. Without it, the one of today.
+    GymSuggestRequest { occurrence: Option<OccurrenceRef> }
+    // `exercises` replace those of the routine, for this workout only. `title` is for a workout without a routine and
+    // without a plan.
     GymStartRequest {
         routine_id: Option<Uuid>,
         occurrence: Option<OccurrenceRef>,
         utc_offset_minutes: i32,
+        exercises: Option<Vec<RoutineExercise>>,
+        title: Option<String>,
     }
-    GymExerciseAddRequest { session_id: Uuid, exercise_id: Uuid }
+    GymExerciseAddRequest { session_id: Uuid, exercises: Vec<RoutineExercise> }
     GymExerciseRemoveRequest { session_id: Uuid, workout_exercise_id: Uuid }
     // `set_id` is null for a new set.
     GymSetSaveRequest {
@@ -163,6 +169,28 @@ answers! {
         is_open: bool,
         exercises: Vec<WorkoutExercise>,
         rest_ends_at_ms: Option<i64>,
+    }
+    // `weight_g`: from the coach or from the last time.
+    ReadyExercise {
+        exercise: Exercise,
+        target_sets: Option<u32>,
+        target_reps: Option<u32>,
+        rest_seconds: Option<u32>,
+        weight_g: Option<i64>,
+    }
+    // A workout that can start at once. It has a `routine_id` with its `name`, or a `kind`.
+    ReadyWorkout {
+        routine_id: Option<Uuid>,
+        name: Option<String>,
+        kind: Option<DayKind>,
+        exercises: Vec<ReadyExercise>,
+    }
+    // The best one first. `title` belongs to the planned workout, `program` to those with a `kind`.
+    GymSuggestion {
+        occurrence: Option<OccurrenceRef>,
+        title: Option<String>,
+        program: Option<ProgramKey>,
+        workouts: Vec<ReadyWorkout>,
     }
     RecordSet { session_id: Uuid, date: String, reps: u32, weight_g: Option<i64> }
     ExercisePoint { session_id: Uuid, date: String, sets: u32, top_reps: u32, top_weight_g: Option<i64> }

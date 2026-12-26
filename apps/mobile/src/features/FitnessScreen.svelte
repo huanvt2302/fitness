@@ -13,6 +13,7 @@
   import ProblemsScreen from './data/ProblemsScreen.svelte';
   import Exercises from './gym/Exercises.svelte';
   import ExerciseView from './gym/ExerciseView.svelte';
+  import Ready from './gym/Ready.svelte';
   import RoutineEdit from './gym/RoutineEdit.svelte';
   import Routines from './gym/Routines.svelte';
   import HealthScreen from './health/HealthScreen.svelte';
@@ -42,7 +43,8 @@
 {:else if route.name === 'timer-start'}<TimerStart />
 {:else if route.name === 'routines'}<Routines />
 {:else if route.name === 'routine-edit'}<RoutineEdit id={route.id} />
-{:else if route.name === 'exercises'}<Exercises pick={route.pick} />
+{:else if route.name === 'exercises'}<Exercises pick={route.pick} first={route.first} />
+{:else if route.name === 'gym-ready'}<Ready occurrence={route.occurrence} />
 {:else if route.name === 'exercise'}<ExerciseView id={route.id} />
 {:else if route.name === 'plan'}<Plan />
 {:else if route.name === 'plan-edit'}<PlanEdit id={route.id} start={route} rest={route.rest} />

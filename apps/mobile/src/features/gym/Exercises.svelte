@@ -9,7 +9,7 @@
   import Section from '../../lib/components/Section.svelte';
   import { Source } from '../../lib/fitness.svelte';
   import { t } from '../../lib/i18n';
-  import { call, type Exercise } from '../../lib/ipc';
+  import { call, type Exercise, type MuscleGroup } from '../../lib/ipc';
   import { router } from '../../lib/router.svelte';
   import { exerciseName } from '../../lib/values';
   import ExerciseForm from './ExerciseForm.svelte';
@@ -17,7 +17,8 @@
   import { MUSCLES } from './muscles';
 
   /** `pick`: the screen closes with the chosen exercise. */
-  let { pick }: { pick?: ((exercise: Exercise) => void) | undefined } = $props();
+  type Props = { pick?: ((exercise: Exercise) => void) | undefined; first?: MuscleGroup | undefined };
+  let { pick, first }: Props = $props();
   const source = new Source(() => call('exercise_list'));
   const choosing = new Action();
   let query = $state('');
@@ -31,14 +32,17 @@
       .normalize('NFD')
       .replace(/\p{Diacritic}/gu, '');
   const groups = $derived(
-    MUSCLES.map((muscle) => ({
-      muscle,
-      exercises: (source.value ?? [])
-        .filter(
-          (item) => item.muscleGroup === muscle && plain(exerciseName(item)).includes(plain(query.trim())),
-        )
-        .sort((a, b) => exerciseName(a).localeCompare(exerciseName(b))),
-    })).filter((group) => group.exercises.length),
+    [...MUSCLES]
+      .sort((a, b) => Number(b === first) - Number(a === first))
+      .map((muscle) => ({
+        muscle,
+        exercises: (source.value ?? [])
+          .filter(
+            (item) => item.muscleGroup === muscle && plain(exerciseName(item)).includes(plain(query.trim())),
+          )
+          .sort((a, b) => exerciseName(a).localeCompare(exerciseName(b))),
+      }))
+      .filter((group) => group.exercises.length),
   );
 
   const choose = (exercise: Exercise) =>

@@ -28,7 +28,7 @@
 
   const start = (routine: Routine) =>
     action.run(async () => {
-      await startGym(routine.id);
+      await startGym({ routineId: routine.id });
       await router.push({ name: 'session' });
     });
 </script>

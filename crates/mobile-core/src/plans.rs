@@ -33,7 +33,7 @@ pub(crate) struct Planned {
     pub id: Uuid,
     pub title: String,
     activity_type: ActivityKind,
-    routine_id: Option<Uuid>,
+    pub routine_id: Option<Uuid>,
     planned_minutes: Option<u32>,
     pub schedule: Schedule,
     /// Records by original date, and whether they are still open.

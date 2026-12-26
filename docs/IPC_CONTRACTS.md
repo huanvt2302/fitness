@@ -105,7 +105,7 @@ Commands of later phases, with their types in the designs:
 |---|---|---|
 | Activities | `activity_create`, `activity_list`, `activity_get`, `activity_update`, `activity_delete` | [Phase 2](../specs/phase-2-design.md#commands) |
 | Timer and open workout | `session_current`, `timer_start`, `session_pause`, `session_resume`, `session_finish`, `session_discard` | Phase 2 |
-| Gym | `exercise_list`, `exercise_save`, `exercise_archive`, `exercise_history`, `routine_list`, `routine_save`, `routine_archive`, `gym_start`, `gym_exercise_add`, `gym_exercise_remove`, `gym_set_save`, `gym_set_delete`, `gym_rest` | Phase 2 |
+| Gym | `exercise_list`, `exercise_save`, `exercise_archive`, `exercise_history`, `routine_list`, `routine_save`, `routine_archive`, `gym_suggest`, `gym_start`, `gym_exercise_add`, `gym_exercise_remove`, `gym_set_save`, `gym_set_delete`, `gym_rest` | Phase 2 |
 | Plan and reminders | `schedule_get`, `schedule_save`, `schedule_end`, `plan_get`, `occurrence_change`, `reminder_status`, `reminder_update`, `reminder_ask_permission`, `phone_page_open` | Phase 2 |
 | Progress, goals, habits | `analytics_get`, `goal_list`, `goal_save`, `goal_end`, `habit_save`, `habit_archive`, `habit_check` | Phase 2 |
 | Health Connect | `health_status`, `health_request_permissions`, `health_sync`, `health_disconnect`, `health_open`, `health_steps`, `activity_origin`, `overlap_resolve` | [Phase 3](../specs/phase-3-design.md#commands) |

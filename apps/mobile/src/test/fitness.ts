@@ -11,6 +11,7 @@ import type {
   CoachView,
   CoachWorkoutReview,
   Exercise,
+  GymSuggestion,
   GymWorkout,
   HealthStatus,
   PlannedWorkout,
@@ -45,6 +46,26 @@ export const gym = (...exercises: WorkoutExercise[]): GymWorkout => ({
   isOpen: true,
   exercises,
   restEndsAtMs: null,
+});
+
+const ready = { targetSets: 3, targetReps: 10, restSeconds: 90, weightG: null };
+export const suggestion = (changes: Partial<GymSuggestion> = {}): GymSuggestion => ({
+  occurrence: null,
+  title: null,
+  program: 'BUILD',
+  workouts: [
+    {
+      routineId: null,
+      name: null,
+      kind: 'FULL_A',
+      exercises: [
+        { ...ready, exercise: squat, weightG: 40_000 },
+        { ...ready, exercise: bench },
+      ],
+    },
+    { routineId: null, name: null, kind: 'UPPER', exercises: [{ ...ready, exercise: bench }] },
+  ],
+  ...changes,
 });
 
 export const session = (changes: Partial<ActiveSession> = {}): ActiveSession => ({

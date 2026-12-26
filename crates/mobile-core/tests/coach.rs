@@ -4,7 +4,7 @@ mod common;
 use common::{
     HOME, Phone, at,
     fake::Fault,
-    later, refusal, req,
+    later, plain, refusal, req,
     transfer::{data, export, open, restore, sql},
 };
 use fitness_contracts::*;
@@ -216,7 +216,7 @@ async fn a_workout_is_checked_and_its_targets_are_used_next_time() {
     set(storage, &now, &workout, 0, Some(60_000)).await;
     let own = json!({ "id": null, "name": "My secret move", "muscleGroup": "CORE" });
     let own = exercise_save(storage, &now, req(own)).await.unwrap().id;
-    let add = json!({ "sessionId": session, "exerciseId": own });
+    let add = json!({ "sessionId": session, "exercises": [plain(own)] });
     let workout = gym_exercise_add(storage, &now, req(add)).await.unwrap();
     set(storage, &now, &workout, 2, None).await;
     assert_eq!(refusal(core.coach_review_ask(&now, about(session)).await), "workout/open");
@@ -281,7 +281,7 @@ async fn other_gym_workouts_get_a_review_without_targets() {
     let session = gym_start(storage, &now, req(request.clone())).await.unwrap().session_id;
     let exercises = exercise_list(storage, &now).await.unwrap();
     let squat = exercises.iter().find(|e| e.name == "back-squat").unwrap().id;
-    let add = json!({ "sessionId": session, "exerciseId": squat });
+    let add = json!({ "sessionId": session, "exercises": [plain(squat)] });
     let workout = gym_exercise_add(storage, &now, req(add)).await.unwrap();
     set(storage, &now, &workout, 0, Some(60_000)).await;
     finish(storage, &later(&now, 10), session).await;

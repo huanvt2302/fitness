@@ -318,6 +318,7 @@ const routes: { [Name in Route['name']]: Extract<Route, { name: Name }> | Route 
   journey: { name: 'journey' },
   widget: { name: 'widget' },
   'plan-move': { name: 'plan-move', workout: planned() },
+  'gym-ready': { name: 'gym-ready' },
 };
 
 const CONTROLS =

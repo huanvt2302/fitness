@@ -27,6 +27,7 @@ pub mod plans;
 mod privacy;
 pub mod problems;
 pub mod progress;
+pub mod ready;
 pub mod redact;
 pub mod reminders;
 pub mod running;

@@ -1,8 +1,6 @@
 <script lang="ts">
-  import { Action } from '../../lib/action.svelte';
   import Bento from '../../lib/components/Bento.svelte';
   import Button from '../../lib/components/Button.svelte';
-  import Empty from '../../lib/components/Empty.svelte';
   import ErrorBox from '../../lib/components/ErrorBox.svelte';
   import Icon from '../../lib/components/Icon.svelte';
   import LinkRows from '../../lib/components/LinkRows.svelte';
@@ -20,14 +18,14 @@
   import { clock } from '../../lib/values';
   import Bell from '../notifications/Bell.svelte';
   import CompanionCard from '../companion/CompanionCard.svelte';
+  import ReadyCard from '../gym/ReadyCard.svelte';
   import { progress } from '../personal/steps';
   import PlannedRow from '../plan/PlannedRow.svelte';
   import { goalText, weekShare } from '../progress/goals';
   import ActivityRow from './ActivityRow.svelte';
-  import { openSession, startGym } from './open';
+  import { openSession } from './open';
   import OpenNow from './OpenNow.svelte';
 
-  const starting = new Action();
   const open = new Source(openSession);
   const plan = new Source(async () => {
     const day = today();
@@ -45,13 +43,14 @@
   );
   const personal = new Source(() => call('personal_get'));
   const companion = new Source(() => call('companion_get'));
+  const ready = new Source(() => call('gym_suggest', { occurrence: null }));
   const isOpen = $derived(Boolean(open.value ?? run.open));
 
-  const gym = () =>
-    starting.run(async () => {
-      await startGym(null);
-      await router.push({ name: 'session' });
-    });
+  /** Someone who only named other activities is not asked to go to the gym. */
+  const likesGym = $derived.by(() => {
+    const liked = personal.value?.profile.activities ?? [];
+    return !liked.length || liked.includes('GYM');
+  });
 
   /** Only until all steps were seen. */
   const unfinished = $derived.by(() => {
@@ -61,7 +60,12 @@
   /** The favorite way to train is the large one. */
   const ways = $derived.by(() => {
     const all = [
-      { type: 'GYM', icon: 'STRONG', label: t('activity.gym'), onclick: gym },
+      {
+        type: 'GYM',
+        icon: 'STRONG',
+        label: t('activity.gym'),
+        onclick: () => router.push({ name: 'gym-ready' }),
+      },
       {
         type: 'RUNNING',
         icon: 'activity',
@@ -111,34 +115,33 @@
             {/each}
           </ul>
         {:else if !day.restScheduleId}
-          <Empty text={t('plan.empty.today')}>
+          <p class="px-1 text-muted">{t('plan.empty.today')}</p>
+          {#if likesGym}
+            <Loaded source={ready}>
+              {#snippet children(suggestion)}<ReadyCard {suggestion} blocked={isOpen} />{/snippet}
+            </Loaded>
+          {/if}
+          <div class="flex flex-wrap gap-2">
             <Button icon="list" onclick={() => void router.push({ name: 'programs' })}>
               {t('program.choose')}
             </Button>
             <Button kind="quiet" onclick={() => void router.push({ name: 'plan-edit', id: null })}>
               {t('plan.make')}
             </Button>
-          </Empty>
+          </div>
         {/if}
       {/snippet}
     </Loaded>
   </Section>
 
   <Section title={t('activity.begin')}>
-    <ErrorBox error={starting.error} />
     {#if isOpen}
       <p>{t('activity.finishFirst')}</p>
     {:else}
       {const [favorite, ...others] = $derived(ways)}
       {#if favorite}
         <Bento>
-          <Tile
-            main
-            icon={favorite.icon}
-            label={favorite.label}
-            busy={favorite.type === 'GYM' && starting.busy}
-            onclick={favorite.onclick}
-          />
+          <Tile main icon={favorite.icon} label={favorite.label} onclick={favorite.onclick} />
         </Bento>
       {/if}
       <details class="group">
@@ -148,7 +151,7 @@
         </summary>
         <div class="flex flex-col gap-3 pt-2">
           {#each others as { type, icon, label, onclick } (type)}
-            <Button {icon} busy={type === 'GYM' && starting.busy} onclick={() => void onclick()}>
+            <Button {icon} onclick={() => void onclick()}>
               {label}
             </Button>
           {/each}

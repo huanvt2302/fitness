@@ -28,6 +28,7 @@
     "allow-routine-list",
     "allow-routine-save",
     "allow-routine-archive",
+    "allow-gym-suggest",
     "allow-gym-start",
     "allow-gym-exercise-add",
     "allow-gym-exercise-remove",

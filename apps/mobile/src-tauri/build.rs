@@ -20,6 +20,7 @@ const COMMANDS: &[&str] = &[
     "routine_list",
     "routine_save",
     "routine_archive",
+    "gym_suggest",
     "gym_start",
     "gym_exercise_add",
     "gym_exercise_remove",

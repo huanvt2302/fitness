@@ -21,6 +21,7 @@ Status: all phases are built. On 2026-12-25 the owner approved Phases 0 and 1, a
 | 12. Women and men, simpler screens | F28 | The owner finds their way on their phone, and accepts the pictures |
 | 13. Companion on the home screen | F29 | The owner has the widget on their phone and has seen it change its color |
 | 14. Calmer look for posts | F30 | The owner has written a post on their phone and finds the look good |
+| 15. Workouts that are ready | F31 | The owner has started a suggested workout on their phone, after changing it to their wishes |
 
 | Phase | Built | Missing for the exit condition |
 |---|---|---|

@@ -41,7 +41,10 @@ async fn agreed_service(connection: &mut SqliteConnection) -> Result<String, Cor
     Ok(agreement.ok_or(CoreError::ConflictIn("coach", "notAgreed"))?.service)
 }
 
-async fn weights(connection: &mut SqliteConnection, routine: Uuid) -> Result<Vec<CoachWeight>, CoreError> {
+pub(crate) async fn weights(
+    connection: &mut SqliteConnection,
+    routine: Uuid,
+) -> Result<Vec<CoachWeight>, CoreError> {
     let rows: Vec<(String, i64)> =
         sqlx::query_as("SELECT exercise_id, weight_g FROM coach_weights WHERE routine_id = ?1")
             .bind(routine.to_string())

@@ -109,7 +109,9 @@ test('an exercise is added from the list and removed after a question', async ()
   await tap(/Barbell squat/);
   await title('Gym');
   expect(await page().findByRole('heading', { name: 'Barbell squat' })).toBeInTheDocument();
-  expect(app.asked('gym_exercise_add')).toEqual([{ sessionId: 's1', exerciseId: 'squat' }]);
+  expect(app.asked('gym_exercise_add')).toEqual([
+    { sessionId: 's1', exercises: [{ exerciseId: 'squat', targetSets: 3, targetReps: 10, restSeconds: 90 }] },
+  ]);
   await tap('Remove Barbell squat');
   await answer('Remove Barbell squat');
   expect(await page().findByText('No exercises yet.')).toBeInTheDocument();
@@ -152,7 +154,9 @@ test('a routine keeps what was typed after an error, and is saved in its order',
   await tap('Add exercise');
   await tap(/Barbell squat/);
   await title('New routine');
-  await tap('Move Barbell squat up');
+  await tap('Move Barbell squat, 2 of 2');
+  await answer('Move up');
+  await page().findByRole('button', { name: 'Move Barbell squat, 1 of 2' });
   const [first] = page().getAllByLabelText('Sets');
   if (!(first instanceof HTMLInputElement)) throw new Error('no field');
   first.value = '40';
@@ -197,7 +201,9 @@ test('an own exercise can be made while choosing', async () => {
   await title('Gym');
   expect(app.asked('exercise_save')).toEqual([{ id: null, name: 'Wall sit', muscleGroup: 'CHEST' }]);
   await waitFor(() =>
-    expect(app.asked('gym_exercise_add')).toEqual([{ sessionId: 's1', exerciseId: 'own' }]),
+    expect(app.asked('gym_exercise_add')).toEqual([
+      { sessionId: 's1', exercises: [{ exerciseId: 'own', targetSets: 3, targetReps: 10, restSeconds: 90 }] },
+    ]),
   );
   expect(await button('Add exercise')).toBeInTheDocument();
 });

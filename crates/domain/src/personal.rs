@@ -270,6 +270,26 @@ pub fn programs(wishes: &Wishes) -> Vec<Program> {
     all
 }
 
+/// Single workouts of the suggested plan, for a day without one. First the one that shares the fewest exercises with
+/// `last`, the workout before. Without weights there are too few exercises to split the body.
+#[must_use]
+pub fn workouts(wishes: &Wishes, last: &[String]) -> (ProgramKey, Vec<Day>) {
+    use DayKind::{FullA, FullB, Lower, Upper};
+    let key = suggested(wishes);
+    let is_split = wishes.weekdays.len() >= 4;
+    let kinds: &[DayKind] = match wishes.equipment {
+        Equipment::BodyWeight => &[FullA, FullB],
+        _ if is_split => &[Upper, Lower, FullA, FullB],
+        _ => &[FullA, FullB, Upper, Lower],
+    };
+    let mut days: Vec<Day> = kinds.iter().map(|kind| day(key, *kind, 1, wishes)).collect();
+    let shared =
+        |day: &Day| day.targets.iter().filter(|t| last.iter().any(|name| name == t.exercise)).count();
+    // Only the two that take turns. The others are for people who want something else.
+    days[..2].sort_by_key(shared);
+    (key, days)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -380,6 +400,37 @@ mod tests {
                             }
                         }
                     }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn single_workouts_take_turns() {
+        use DayKind::{FullA, FullB, Lower, Upper};
+        for equipment in EQUIPMENT {
+            for weekdays in [vec![1, 4], vec![1, 2, 4, 5]] {
+                for minutes in [20, 45, 120] {
+                    let wishes = Wishes { equipment, weekdays: weekdays.clone(), minutes, ..wishes() };
+                    let (key, first) = workouts(&wishes, &[]);
+                    assert_eq!(key, suggested(&wishes));
+                    let kinds: Vec<_> = first.iter().map(|day| day.kind).collect();
+                    let expected: &[DayKind] = match (equipment, weekdays.len()) {
+                        (Equipment::BodyWeight, _) => &[FullA, FullB],
+                        (_, 4) => &[Upper, Lower, FullA, FullB],
+                        _ => &[FullA, FullB, Upper, Lower],
+                    };
+                    assert_eq!(kinds, expected);
+                    for day in &first {
+                        assert!(day.targets.len() >= 3);
+                        assert!(day.targets.iter().all(|t| coach::fits(t.exercise, equipment)));
+                    }
+                    let names =
+                        |day: &Day| day.targets.iter().map(|t| t.exercise.to_owned()).collect::<Vec<_>>();
+                    let second = workouts(&wishes, &names(&first[0])).1;
+                    assert_eq!(second[0].kind, kinds[1], "{equipment:?} {minutes}");
+                    let third = workouts(&wishes, &names(&second[0])).1;
+                    assert_eq!(third[0].kind, kinds[0], "{equipment:?} {minutes}");
                 }
             }
         }

@@ -7,7 +7,7 @@
   import { call, type OccurrenceAction, type PlannedWorkout } from '../../lib/ipc';
   import { router, type Choice } from '../../lib/router.svelte';
   import { run } from '../../lib/run.svelte';
-  import { startGym, startTimer } from '../activity/open';
+  import { startTimer } from '../activity/open';
 
   /** `blocked`: something else is open, so nothing can be started. */
   type Props = { workout: PlannedWorkout; today: string; blocked?: boolean };
@@ -19,10 +19,10 @@
 
   const start = () =>
     action.run(async () => {
-      const { activityType, routineId, occurrence } = workout;
+      const { activityType, occurrence } = workout;
       if (activityType === 'RUNNING') return router.push({ name: 'run', occurrence });
-      if (activityType === 'GYM') await startGym(routineId, occurrence);
-      else await startTimer(activityType, title, occurrence);
+      if (activityType === 'GYM') return router.push({ name: 'gym-ready', occurrence });
+      await startTimer(activityType, title, occurrence);
       await router.push({ name: 'session' });
     });
 

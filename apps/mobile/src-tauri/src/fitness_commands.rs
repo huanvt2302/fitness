@@ -2,7 +2,8 @@
 
 use fitness_contracts::*;
 use fitness_mobile_core::{
-    MobileCore, activities, coach, companion, goals, gym, personal, plans, progress, reminders, training,
+    MobileCore, activities, coach, companion, goals, gym, personal, plans, progress, ready, reminders,
+    training,
     workouts::{self, session_current as open_session},
 };
 use tauri::{AppHandle, State};
@@ -52,6 +53,7 @@ forward! {
     routine_list => gym() -> Vec<Routine>;
     routine_save => gym(request: RoutineSaveRequest) -> Routine;
     routine_archive => gym(request: RoutineRequest) -> (), then set_reminders;
+    gym_suggest => ready(request: GymSuggestRequest) -> GymSuggestion;
     gym_exercise_add => gym(request: GymExerciseAddRequest) -> GymWorkout;
     gym_exercise_remove => gym(request: GymExerciseRemoveRequest) -> GymWorkout;
     gym_set_delete => gym(request: GymSetRequest) -> GymWorkout;

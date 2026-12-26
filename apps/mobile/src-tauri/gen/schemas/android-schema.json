@@ -633,6 +633,12 @@
           "markdownDescription": "Enables the gym_start command without any pre-configured scope."
         },
         {
+          "description": "Enables the gym_suggest command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-gym-suggest",
+          "markdownDescription": "Enables the gym_suggest command without any pre-configured scope."
+        },
+        {
           "description": "Enables the habit_archive command without any pre-configured scope.",
           "type": "string",
           "const": "allow-habit-archive",
@@ -1573,6 +1579,12 @@
           "type": "string",
           "const": "deny-gym-start",
           "markdownDescription": "Denies the gym_start command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the gym_suggest command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-gym-suggest",
+          "markdownDescription": "Denies the gym_suggest command without any pre-configured scope."
         },
         {
           "description": "Denies the habit_archive command without any pre-configured scope.",

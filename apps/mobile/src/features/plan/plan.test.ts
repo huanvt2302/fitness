@@ -17,7 +17,7 @@ import {
   title,
   type,
 } from '../../test/app';
-import { planned, planOf, session } from '../../test/fitness';
+import { planned, planOf, session, suggestion } from '../../test/fitness';
 
 afterEach(closeApp);
 
@@ -47,6 +47,12 @@ test('a planned gym workout starts with its routine and its plan', async () => {
   const app = await open('SIGNED_IN', {
     plan_get: planOf(planned()),
     session_current: () => (isOpen ? session({ title: 'Leg day' }) : null),
+    gym_suggest: ({ occurrence }) => {
+      const [first] = suggestion().workouts;
+      if (!first) throw new Error('no workout');
+      const workouts = [{ ...first, routineId: 'r1', name: 'Legs', kind: null }];
+      return suggestion({ occurrence, title: 'Leg day', program: null, workouts });
+    },
     gym_start: () => {
       isOpen = true;
       return session({ title: 'Leg day' });
@@ -55,6 +61,10 @@ test('a planned gym workout starts with its routine and its plan', async () => {
   await tab('Training');
   await tap('Start Leg day');
   await title('Leg day');
+  expect(await page().findByText('From your plan')).toBeInTheDocument();
+  expect(app.asked('gym_start')).toHaveLength(0);
+  await tap('Start workout');
+  await waitFor(() => expect(page().queryByText('From your plan')).toBeNull());
   expect(app.asked('gym_start')).toMatchObject([
     { routineId: 'r1', occurrence: { scheduleId: 'p1', originalDate: today() } },
   ]);

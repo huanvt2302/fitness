@@ -244,18 +244,11 @@ pub async fn routine_save(
     Ok(routine)
 }
 
-pub(crate) async fn save_routine(
-    tx: &mut SqliteConnection,
-    now: &Now,
-    request: RoutineSaveRequest,
-) -> Result<Routine, CoreError> {
-    let name = name(&request.name, MAX_NAME, "name")?;
-    match request.exercises.len() {
-        0 => return invalid("exercises", "required"),
-        count if count > MAX_EXERCISES => return invalid("exercises", "limit"),
-        _ => {}
+fn check_exercises(exercises: &[RoutineExercise]) -> Result<(), CoreError> {
+    if exercises.len() > MAX_EXERCISES {
+        return invalid("exercises", "limit");
     }
-    for exercise in &request.exercises {
+    for exercise in exercises {
         let ranges = [
             (exercise.target_sets, 1..=20, "targetSets"),
             (exercise.target_reps, 1..=1000, "targetReps"),
@@ -265,6 +258,19 @@ pub(crate) async fn save_routine(
             value.map_or(Ok(()), |value| number(value, range, field))?;
         }
     }
+    Ok(())
+}
+
+pub(crate) async fn save_routine(
+    tx: &mut SqliteConnection,
+    now: &Now,
+    request: RoutineSaveRequest,
+) -> Result<Routine, CoreError> {
+    let name = name(&request.name, MAX_NAME, "name")?;
+    if request.exercises.is_empty() {
+        return invalid("exercises", "required");
+    }
+    check_exercises(&request.exercises)?;
     let routine = request.id.unwrap_or_else(Uuid::now_v7);
     if request.id.is_some() {
         routine_name(tx, routine).await?;
@@ -328,8 +334,19 @@ pub(crate) async fn copy_routine(
     routine: Uuid,
     session: Uuid,
 ) -> Result<(), CoreError> {
-    for exercise in routine_exercises(tx, &routine.to_string()).await? {
-        add_exercise(tx, session, &exercise).await?;
+    let exercises = routine_exercises(tx, &routine.to_string()).await?;
+    add_exercises(tx, session, &exercises).await
+}
+
+pub(crate) async fn add_exercises(
+    tx: &mut SqliteConnection,
+    session: Uuid,
+    exercises: &[RoutineExercise],
+) -> Result<(), CoreError> {
+    check_exercises(exercises)?;
+    for exercise in exercises {
+        find_exercise(tx, exercise.exercise_id).await?;
+        add_exercise(tx, session, exercise).await?;
     }
     Ok(())
 }
@@ -494,21 +511,14 @@ pub async fn gym_exercise_add(
     let session = request.session_id;
     let mut tx = storage.writer().begin().await?;
     is_open(&mut tx, session).await?;
-    let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM workout_exercises WHERE session_id = ?1")
+    let count: u32 = sqlx::query_scalar("SELECT COUNT(*) FROM workout_exercises WHERE session_id = ?1")
         .bind(session.to_string())
         .fetch_one(&mut *tx)
         .await?;
-    if count >= MAX_EXERCISES as i64 {
+    if count as usize + request.exercises.len() > MAX_EXERCISES {
         return invalid("exercises", "limit");
     }
-    find_exercise(&mut tx, request.exercise_id).await?;
-    let plain = RoutineExercise {
-        exercise_id: request.exercise_id,
-        target_sets: None,
-        target_reps: None,
-        rest_seconds: None,
-    };
-    add_exercise(&mut tx, session, &plain).await?;
+    add_exercises(&mut tx, session, &request.exercises).await?;
     let workout = workout(&mut tx, now, session).await?;
     tx.commit().await?;
     Ok(workout)

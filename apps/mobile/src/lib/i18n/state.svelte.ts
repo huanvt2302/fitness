@@ -119,6 +119,7 @@ type Counted =
   | 'count.sets'
   | 'count.people'
   | 'gym.set.reps'
+  | 'ready.count'
   | 'groups.waiting'
   | 'challenge.imported'
   | 'challenge.noDistance'

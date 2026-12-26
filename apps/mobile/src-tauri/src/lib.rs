@@ -55,6 +55,7 @@ pub fn run() {
             fitness_commands::routine_list,
             fitness_commands::routine_save,
             fitness_commands::routine_archive,
+            fitness_commands::gym_suggest,
             fitness_commands::gym_start,
             fitness_commands::gym_exercise_add,
             fitness_commands::gym_exercise_remove,

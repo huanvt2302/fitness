@@ -5,6 +5,7 @@ import {
   call,
   type ActiveSession,
   type ActivityType,
+  type GymStartRequest,
   type GymWorkout,
   type OccurrenceRef,
 } from '../../lib/ipc';
@@ -34,8 +35,18 @@ export async function startTimer(
   fitness.changed();
 }
 
-export async function startGym(routineId: string | null, occurrence: OccurrenceRef | null = null) {
-  await call('gym_start', { routineId, occurrence, utcOffsetMinutes: utcOffsetMinutes() });
+/** What a gym workout begins with. `exercises`: instead of those of the routine. */
+type GymStart = Partial<Omit<GymStartRequest, 'utcOffsetMinutes'>>;
+
+export async function startGym(start: GymStart) {
+  await call('gym_start', {
+    routineId: null,
+    occurrence: null,
+    exercises: null,
+    title: null,
+    ...start,
+    utcOffsetMinutes: utcOffsetMinutes(),
+  });
   fitness.changed();
 }
 

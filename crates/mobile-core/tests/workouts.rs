@@ -1,7 +1,7 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 mod common;
 
-use common::{HOME, at, later, refusal, req, storage};
+use common::{HOME, at, later, plain, refusal, req, storage};
 use fitness_contracts::{ActiveSession, EditScope, Exercise, GymWorkout, RunState};
 use fitness_domain::{ActivityType, DataSource, NewActivity};
 use fitness_mobile_core::{
@@ -272,7 +272,7 @@ async fn wrong_gym_values_are_refused() {
     }
     let empty = json!({ "id": null, "name": "Empty", "exercises": [] });
     assert_eq!(refusal(gym::routine_save(&store, &now, req(empty)).await), "exercises/required");
-    let add = json!({ "sessionId": workout.session_id, "exerciseId": bench.id });
+    let add = json!({ "sessionId": workout.session_id, "exercises": [plain(bench.id)] });
     for _ in 1..30 {
         gym::gym_exercise_add(&store, &now, req(add.clone())).await.unwrap();
     }
