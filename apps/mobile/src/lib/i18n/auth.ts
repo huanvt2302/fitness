@@ -1,5 +1,5 @@
 const en = {
-  'auth.tagline': 'Share your training with people you trust.',
+  'auth.tagline': 'Train with a plan that fits you.',
   'auth.point.private': 'Every photo starts visible only to you.',
   'auth.point.friends': 'Only friends you accept can see what you share.',
   'auth.point.phone':
@@ -55,7 +55,7 @@ const en = {
 };
 
 const vi: Record<keyof typeof en, string> = {
-  'auth.tagline': 'Chia sẻ việc tập luyện với những người bạn tin tưởng.',
+  'auth.tagline': 'Tập luyện theo lịch hợp với bạn.',
   'auth.point.private': 'Mọi ảnh ban đầu chỉ mình bạn xem được.',
   'auth.point.friends': 'Chỉ bạn bè bạn đã đồng ý mới xem được những gì bạn chia sẻ.',
   'auth.point.phone':

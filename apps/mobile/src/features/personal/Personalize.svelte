@@ -30,7 +30,10 @@
     // Typed text stays when something else changes the records.
     form ??= read(view.profile);
     // Opened for the first time, so it does not open by itself again.
-    if (view.step === null && !queue) await call('personal_save', { ...view, step });
+    if (view.step === null && !queue) {
+      const { profile, isFinished } = view;
+      await call('personal_save', { profile, step, isFinished });
+    }
     return view;
   });
 

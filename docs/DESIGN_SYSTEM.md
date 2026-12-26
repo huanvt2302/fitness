@@ -42,9 +42,10 @@ The blur of `shadow-card` stays below 12 px. With 16 px and more, WebView 145 on
 | `Ring` | Progress of a goal. Decoration only: the value stands beside it in words |
 | `LinkRows`, `IconTile` | A list of ways to go on |
 | `Button`, `IconButton`, `Tabs`, `Switch`, `Choices`, `Field`, `Select` | Input |
+| `Cards` | Large choices with a picture, one or several. Real inputs, so TalkBack and a keyboard work. `BodyMap` draws the muscles; the same choices stand below it |
 | `QuestionDialog` | The sheet for questions and menus, opened through the router |
 | `Empty`, `ErrorBox`, `NoticeBar`, `Loaded` | States |
 
 ## Motion
 
-120 ms for a press, 220 ms for a new screen, 280 ms for the sheet. The rule in `app.css` and `moves()` in `lib/motion.ts` switch everything off when animations are removed in Android. The app reads this setting when it starts.
+120 ms for a press, 220 ms for a new screen, 260 ms from the side for the next of several steps, 280 ms for the sheet. The rule in `app.css` and `moves()` in `lib/motion.ts` switch everything off when animations are removed in Android. The app reads this setting when it starts.

@@ -11,7 +11,8 @@ Status: describes what is built. AI coaching (Phase 8) is on the server since 20
 | Route points | Sensitive | Yes | Never | No |
 | Workouts, sets, notes, goals, habits, plans | Personal | Yes | Never, apart from the next two rows | No |
 | Number shared in a challenge | Sensitive | Counted from one's own records, without imported ones | One whole number, after the person has seen and confirmed it. Deleted when taken back and 30 days after the challenge | Members of the group |
-| Height, weight, goal, one gym workout at a time, for the AI coach | Sensitive | Yes | Passed on to the AI service after an agreement. Not stored and not logged. Only the number of requests and tokens for each person and day, for 60 days | With the AI service that the screen names. See [AI coach](#ai-coach) |
+| Age, height, weight, experience, goals, target muscles, favorite activities, equipment, days, time and reminder ([F25](../specs/024-personalization/spec.md)) | Sensitive | Yes, with the year of birth instead of the age | Never, except the next row | No |
+| Height, weight, goal, target muscles, one gym workout at a time, for the AI coach | Sensitive | Yes | Passed on to the AI service after an agreement. Not stored and not logged. Only the number of requests and tokens for each person and day, for 60 days | With the AI service that the screen names. See [AI coach](#ai-coach) |
 | Groups, challenges, events and answers | Personal | Copy for reading without a connection | Yes | Members of the group |
 | Notifications inside the app | Personal | No | Who, what kind and when, without text. 90 days | No |
 | Problems of the app | Operational | At most 20, for 30 days, without messages, names or values | Never | Only if the person copies the text |
@@ -56,7 +57,7 @@ Status: describes what is built. AI coaching (Phase 8) is on the server since 20
 Built at the owner's request of 2026-12-26 ([design](../specs/phase-8-design.md)). It is the only function that sends measured fitness values of a person to another company, so these rules hold:
 
 1. Nothing is sent before the person has agreed, for one named service. After a change of the service the phone asks again, and the server refuses requests that name the old one.
-2. For a plan: height, weight, goal, experience, equipment, minutes, days and the language. For a review: these values, one gym workout with its sets, the sets of the time before, and how many gym workouts were planned and done in 28 days. The page of the workout shows every value.
+2. For a plan: height, weight, goal, experience, equipment, minutes, days, target muscles and the language. For a review: these values without the target muscles, one gym workout with its sets, the sets of the time before, and how many gym workouts were planned and done in 28 days. The page of the workout shows every value.
 3. Never sent: name, account, email, age, notes, titles, names of own exercises, runs, routes, heart rate, steps and records from Health Connect. The service sees the address of the server, not of the phone.
 4. A review is asked for with a tap, or after each gym workout if the person chose that separately.
 5. The FitnessCircle server passes values and answers on and keeps neither. What the service does with them follows its own terms. Google uses content sent without a paid plan to improve its products, and people may read it, so the administration advises a paid plan.

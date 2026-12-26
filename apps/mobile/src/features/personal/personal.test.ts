@@ -26,9 +26,11 @@ const pick = async (role: 'radio' | 'checkbox', name: string) =>
   void (await fireEvent.click(await page().findByRole(role, { name })));
 
 test('the steps open once by themselves, are saved one by one and end with a plan', async () => {
-  const { state } = await start(fresh(), { health_status: () => healthStatus() });
+  const { state, asked } = await start(fresh(), { health_status: () => healthStatus() });
   await title('What do you want to reach?');
   await waitFor(() => expect(state.view.step).toBe('GOALS'));
+  // Rust refuses a request with other fields.
+  expect(asked('personal_save')).toEqual([{ profile: NOTHING, step: 'GOALS', isFinished: false }]);
   expect(page().getByText('Step 1 of 9')).toBeInTheDocument();
   await pick('checkbox', 'Lose weight');
   await pick('checkbox', 'Build muscle');

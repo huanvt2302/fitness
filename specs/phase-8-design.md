@@ -2,7 +2,7 @@
 
 On 2026-12-26 the owner asked: "Phần tập luyện hãy thêm mục AI coaching. AI sẽ cho user nhập số kg và chiều cao, để AI có thể đưa ra được lịch tập luyện và theo sát từng buổi tập để kiểm tra. Bổ sung thêm phần admin để setup AI, có thể sử dụng của google, anthrobic, …". This replaces the decision "AI fitness assistant: not at all" of [Phase 7](phase-7-design.md). It is taken as approval to build and test on this computer. A deployment, an account with a provider, a key and any cost stay the owner's decision. The owner has not reviewed this text.
 
-The specification is in [021-ai-coaching](021-ai-coaching/spec.md). Where they differ, this file wins.
+The specification is in [021-ai-coaching](021-ai-coaching/spec.md). Where they differ, this file wins. [F25](024-personalization/plan.md) later moved the values to `personal_profile`, added target muscles and gave the coach a tab.
 
 ## Decisions
 

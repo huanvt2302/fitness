@@ -28,6 +28,7 @@ Status: F01 to F20 and two ideas of F21 are built, and their automated tests pas
 | F22 | AI Coaching | P2 | F07, F09 | L | 8 | Built, not accepted. Tried only with an invented AI service |
 | F23 | UI Redesign | P1 | All screens | M | 9 | Built, not accepted. Tried on an emulator |
 | F24 | Administration Website | P1 | F22 | S | 9 | Built, not accepted. Tried in a browser against local services |
+| F25 | Personalization and Ready-made Plans | P1 | F06, F09, F22 | M | 10 | Built, not accepted. Tried on an emulator |
 
 ## Parts that ship across phases
 
@@ -49,4 +50,4 @@ Reasons are in the [design of Phase 7](../specs/phase-7-design.md#decision-for-e
 
 ## Specification folders
 
-`001` to `006` belong to Phases 0 and 1. `007` to `011` are Phase 2, `012` Phase 3 (F10, F11), `013` Phase 4, `014` Phase 5, `015` to `019` Phase 6, `020` Phase 7, `021` Phase 8, `022` and `023` Phase 9. Each phase has one shared design, `specs/phase-<n>-design.md`.
+`001` to `006` belong to Phases 0 and 1. `007` to `011` are Phase 2, `012` Phase 3 (F10, F11), `013` Phase 4, `014` Phase 5, `015` to `019` Phase 6, `020` Phase 7, `021` Phase 8, `022` and `023` Phase 9, `024` Phase 10. Each phase has one shared design, `specs/phase-<n>-design.md`.

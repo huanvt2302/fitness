@@ -63,10 +63,10 @@
             <path
               d={path}
               data-muscle={muscle}
-              class="stroke-surface transition-colors duration-200 {muscle
+              class="transition-colors duration-200 {muscle
                 ? value.includes(muscle)
-                  ? 'cursor-pointer fill-accent'
-                  : 'cursor-pointer fill-bar/45'
+                  ? 'cursor-pointer fill-accent stroke-surface'
+                  : 'cursor-pointer fill-bar/45 stroke-surface'
                 : 'fill-soft'}"
             />
           {/each}

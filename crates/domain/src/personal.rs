@@ -227,7 +227,13 @@ fn day(key: ProgramKey, kind: DayKind, weekday: u8, wishes: &Wishes) -> Day {
     };
     let mut slots = slots(key, kind, wishes.level);
     // After the first two movements, so that a short workout still has them.
-    let wanted: Vec<Slot> = wishes.muscles.iter().take(2).map(|muscle| extra(*muscle)).collect();
+    let is_of_day = |muscle: &&Muscle| match kind {
+        DayKind::FullA | DayKind::FullB => true,
+        DayKind::Lower => matches!(muscle, Muscle::Legs | Muscle::Core),
+        DayKind::Upper => !matches!(muscle, Muscle::Legs | Muscle::Core),
+    };
+    let wanted: Vec<Slot> =
+        wishes.muscles.iter().filter(is_of_day).take(2).map(|muscle| extra(*muscle)).collect();
     slots.splice(2..2, wanted);
     let mut names: Vec<&'static str> = Vec::new();
     for slot in slots {
@@ -243,9 +249,8 @@ fn day(key: ProgramKey, kind: DayKind, weekday: u8, wishes: &Wishes) -> Day {
 }
 
 fn program(key: ProgramKey, wishes: &Wishes) -> Program {
-    let is_split = matches!(key, ProgramKey::Build | ProgramKey::Strength)
-        && wishes.weekdays.len() >= 4
-        && wishes.equipment != Equipment::BodyWeight;
+    // From four days on, two of them follow each other. Then the same muscles should not work on both.
+    let is_split = wishes.weekdays.len() >= 4 && wishes.equipment != Equipment::BodyWeight;
     let kinds = if is_split { [DayKind::Upper, DayKind::Lower] } else { [DayKind::FullA, DayKind::FullB] };
     let days = wishes.weekdays.iter().zip(kinds.into_iter().cycle());
     Program {
@@ -395,8 +400,9 @@ mod tests {
         let kinds = |equipment| -> Vec<DayKind> {
             let wishes = Wishes { equipment, weekdays: vec![1, 2, 4, 5], ..wishes() };
             let all = programs(&wishes);
-            let build = all.iter().find(|p| p.key == ProgramKey::Build).unwrap();
-            build.days.iter().map(|day| day.kind).collect()
+            let kinds = |of: &Program| -> Vec<DayKind> { of.days.iter().map(|day| day.kind).collect() };
+            assert!(all.iter().all(|one| kinds(one) == kinds(&all[0])));
+            kinds(&all[0])
         };
         use DayKind::{FullA, FullB, Lower, Upper};
         assert_eq!(kinds(Equipment::Gym), [Upper, Lower, Upper, Lower]);
