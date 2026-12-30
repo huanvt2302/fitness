@@ -20,4 +20,3 @@ A private Android app for planning and recording physical activity, with optiona
 | [Validation of Phases 2 to 7](specs/validation-phases-2-to-7.md) | What was tested, and what was not |
 
 Setup steps are in the [Phase 0 quickstart](specs/001-project-foundation/quickstart.md). `services/dev/up.sh` starts the local services, with a stand-in for Google that only debug builds accept.
-# fitness
